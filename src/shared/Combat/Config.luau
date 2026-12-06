@@ -16,8 +16,8 @@ local Config = {
 		PerDamageTaken = 0.25,
 		Counter = 2,
 		Kill = 10,
-		AwakenDuration = 45, -- seconds of awakened play; meter drains linearly across this
-		TransformTime = 10, -- cinematic (spec said 4.5; owner asked for a 10s build-up); awakened clock starts after it
+		AwakenDuration = 60, -- seconds of awakened play (owner: at least 1 minute); meter drains linearly across this
+		TransformTime = 18, -- cinematic (spec said 4.5; owner wants 15-20s); awakened clock starts after it
 	},
 
 	M1 = {

@@ -15,6 +15,9 @@ local player = Players.LocalPlayer
 
 local WHITE = Color3.fromRGB(255, 255, 255)
 local GOLD = Color3.fromRGB(255, 215, 90)
+local RubberArm = require(script.Parent.Lib.RubberArm)
+local ImpactFrame = require(script.Parent.Lib.ImpactFrame)
+
 local ID = "around_the_world"
 local ALL = { "AtwWindup", "AtwOrbit", "AtwStrike", "AtwSlam", "AtwLaunch" }
 
@@ -147,22 +150,8 @@ local function sound(id: string, parent: Instance, volume: number, pitch: number
 	Debris:AddItem(s, 2)
 end
 
-local shakeLeft = 0
-local shakeMag = 0
-RunService.RenderStepped:Connect(function(dt)
-	if shakeLeft <= 0 then
-		return
-	end
-	shakeLeft -= dt
-	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if hum then
-		local m = shakeMag * math.max(shakeLeft, 0) / 0.3
-		hum.CameraOffset += Vector3.new((math.random() - 0.5) * m, (math.random() - 0.5) * m, 0)
-	end
-end)
 local function shake(mag: number)
-	shakeMag = mag
-	shakeLeft = 0.3
+	ImpactFrame.Shake(mag)
 end
 
 local function involvesMe(model: Model): boolean
@@ -175,96 +164,410 @@ local function involvesMe(model: Model): boolean
 	end
 	local a = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local b = c:FindFirstChild("HumanoidRootPart") :: BasePart?
-	return a ~= nil and b ~= nil and (a.Position - b.Position).Magnitude < 40
+	return a ~= nil and b ~= nil and (a.Position - b.Position).Magnitude < 80
 end
 
--- A rubbery stretched arm: a gold bar from the caster's shoulder toward the front, tweened longer.
-local function rubberArm(root: BasePart, length: number, down: boolean)
-	local origin = root.CFrame * CFrame.new(1.2, 1, -1)
-	local target = root.CFrame * CFrame.new(0, if down then -2.5 else 1, -length)
-	local len = (target.Position - origin.Position).Magnitude
-	local arm =
-		part(Vector3.new(0.9, 0.9, 1), CFrame.lookAt(origin.Position, target.Position), WHITE)
-	arm.Transparency = 0.1
-	TweenService
-		:Create(arm, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Size = Vector3.new(0.9, 0.9, len),
-			CFrame = CFrame.lookAt(origin.Position, target.Position) * CFrame.new(0, 0, -len / 2),
-		})
-		:Play()
-	TweenService:Create(
-		arm,
-		TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.15),
-		{
-			Transparency = 1,
-		}
-	):Play()
-	Debris:AddItem(arm, 0.5)
-	return target.Position
+-- Freeze the caster's animation for a beat on heavy hits.
+local function hitstop(model: Model, seconds: number)
+	local per = cache[model]
+	if not per then
+		return
+	end
+	local playing: { AnimationTrack } = {}
+	for _, t in per do
+		if t.IsPlaying then
+			t:AdjustSpeed(0.05)
+			table.insert(playing, t)
+		end
+	end
+	task.delay(seconds, function()
+		for _, t in playing do
+			t:AdjustSpeed(1)
+		end
+	end)
+end
+
+type Cast = { Arms: { RubberArm.Arm }, Conns: { RBXScriptConnection }, Junk: { Instance } }
+local casts: { [Model]: Cast } = setmetatable({}, { __mode = "k" }) :: any
+
+local function cast(model: Model): Cast
+	local c = casts[model]
+	if not c then
+		c = { Arms = {}, Conns = {}, Junk = {} }
+		casts[model] = c
+	end
+	return c :: Cast
+end
+
+local function cleanup(model: Model)
+	local c = casts[model]
+	if not c then
+		return
+	end
+	casts[model] = nil
+	for _, a in c.Arms do
+		a:Destroy()
+	end
+	for _, k in c.Conns do
+		k:Disconnect()
+	end
+	for _, i in c.Junk do
+		i:Destroy()
+	end
+end
+
+local function newArm(model: Model, side: string, thick: number, fist: number): RubberArm.Arm
+	local c = cast(model)
+	-- cap simultaneous arms per caster
+	while #c.Arms >= 4 do
+		local old = table.remove(c.Arms, 1)
+		if old then
+			old:Destroy()
+		end
+	end
+	local arm = RubberArm.new(model, side, { Thickness = thick, FistSize = fist })
+	table.insert(c.Arms, arm)
+	return arm
+end
+
+local function rootOf(m: Instance?): BasePart?
+	if m and m:IsA("Model") then
+		return m:FindFirstChild("HumanoidRootPart") :: BasePart?
+	end
+	return nil
+end
+
+local function groundRingAt(pos: Vector3, radius: number, color: Color3, delay: number?)
+	task.delay(delay or 0, function()
+		ringAt(pos, radius, color)
+	end)
+end
+
+-- Ground shockwave: 3 staggered rings, dust ring, dark crater disc.
+local function groundShock(pos: Vector3, big: number)
+	groundRingAt(pos, 10 * big, WHITE)
+	groundRingAt(pos, 16 * big, GOLD, 0.06)
+	groundRingAt(pos, 23 * big, WHITE, 0.12)
+	local crater = part(
+		Vector3.new(0.3, 9 * big, 9 * big),
+		CFrame.new(pos + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		Color3.fromRGB(40, 36, 34),
+		Enum.PartType.Cylinder
+	)
+	crater.Material = Enum.Material.SmoothPlastic
+	crater.Transparency = 0.2
+	TweenService:Create(crater, TweenInfo.new(0.9), { Transparency = 1 }):Play()
+	Debris:AddItem(crater, 1)
+	for i = 1, 8 do
+		local a = i / 8 * math.pi * 2
+		puff(pos + Vector3.new(math.cos(a) * 5 * big, 1.5, math.sin(a) * 5 * big), 1.5 * big, WHITE)
+	end
+end
+
+local function near(model: Model): boolean
+	return involvesMe(model)
+end
+
+local handlers: { [string]: (model: Model, root: BasePart, n: any, a: any) -> () } = {}
+
+handlers.Windup = function(model, root)
+	play(model, "AtwWindup")
+	local floorPos = root.Position - Vector3.new(0, 2.8, 0)
+	ringAt(floorPos, 7, GOLD)
+	groundRingAt(floorPos, 11, WHITE, 0.15)
+	for i = 1, 5 do
+		local ang = i / 5 * math.pi * 2
+		puff(floorPos + Vector3.new(math.cos(ang) * 2.5, 0.8, math.sin(ang) * 2.5), 0.9, WHITE)
+	end
+	sound("rbxasset://sounds/swordlunge.wav", root, 0.5, 0.6)
+end
+
+-- Stage 1: lasso orbit. Both rubber arms circle the victim while a helix of white beads wraps them.
+handlers.Orbit = function(model, root, n, victimModel)
+	play(model, "AtwOrbit")
+	trailOn(root, 0.9)
+	sound("rbxasset://sounds/swordlunge.wav", root, 0.7, 1.4)
+	local vroot = rootOf(victimModel)
+	if not vroot then
+		return
+	end
+	local c = cast(model)
+	local duration = if type(n) == "number" then n else 0.75
+	local armR = newArm(model, "Right", 0.9, 1.7)
+	local armL = newArm(model, "Left", 0.9, 1.7)
+	local beads: { Part } = {}
+	for _ = 1, 12 do
+		local b = part(Vector3.one * 0.9, CFrame.new(), WHITE, Enum.PartType.Ball)
+		b.Transparency = 0.25
+		table.insert(beads, b)
+		table.insert(c.Junk, b)
+	end
+	local t0 = os.clock()
+	local lastPuff = 0
+	local conn: RBXScriptConnection
+	conn = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - t0
+		if t > duration + 0.1 or not vroot.Parent or not root.Parent then
+			conn:Disconnect()
+			for _, b in beads do
+				TweenService
+					:Create(b, TweenInfo.new(0.2), { Transparency = 1, Size = Vector3.one * 0.2 })
+					:Play()
+				Debris:AddItem(b, 0.25)
+			end
+			return
+		end
+		local f = math.clamp(t / duration, 0, 1)
+		local r = 9 - 5.5 * f
+		local phi = t * 15
+		local center = vroot.Position
+		armR:SetTarget(center + Vector3.new(math.cos(phi) * r, 1.2, math.sin(phi) * r), 1)
+		armL:SetTarget(
+			center + Vector3.new(math.cos(phi + math.pi) * r, -0.6, math.sin(phi + math.pi) * r),
+			1
+		)
+		for i, b in beads do
+			local a = phi + i * 0.55
+			local h = (i - 6.5) * 0.42
+			local rr = (r * 0.55) * (1 - 0.35 * f) + 1.2
+			b.Position = center + Vector3.new(math.cos(a) * rr, h, math.sin(a) * rr)
+		end
+		if t - lastPuff > 0.07 then
+			lastPuff = t
+			puff(root.Position - Vector3.new(0, 1.8, 0), 0.8, WHITE)
+		end
+	end)
+	table.insert(c.Conns, conn)
+end
+
+-- Opener: the lasso snaps tight and the right arm whips into the victim.
+handlers.Strike = function(model, root, _n, victimModel)
+	play(model, "AtwStrike")
+	local vroot = rootOf(victimModel)
+	local c = casts[model]
+	if c then
+		for _, a in c.Arms do
+			a:Destroy()
+		end
+		c.Arms = {}
+	end
+	if not vroot then
+		return
+	end
+	local arm = newArm(model, "Right", 1.1, 2.2)
+	arm:Punch(
+		function()
+			return vroot.Position + Vector3.new(0, 0.8, 0)
+		end,
+		0.08,
+		0.12,
+		0.2,
+		function()
+			puff(vroot.Position, 1.2, GOLD)
+			ringAt(vroot.Position - Vector3.new(0, 2.8, 0), 6, WHITE)
+			if near(model) then
+				shake(1.5)
+			end
+			sound("rbxasset://sounds/kerplunk.wav", root, 0.6, 1.2)
+		end,
+		1.2
+	)
+end
+
+-- Stage 2: rocket slingshot slam. Arm shoots out and grabs, he is slung in, a huge overhead slam follows.
+handlers.Slam = function(model, root, _n, victimModel)
+	play(model, "AtwSlam")
+	local vroot = rootOf(victimModel)
+	if not vroot then
+		return
+	end
+	local c = cast(model)
+	local grab = newArm(model, "Right", 1.2, 2.4)
+	grab:Punch(
+		function()
+			return vroot.Position
+		end,
+		0.2,
+		0.1,
+		0.12,
+		function()
+			puff(vroot.Position, 1.4, GOLD)
+			sound("rbxasset://sounds/swordlunge.wav", root, 0.6, 0.8)
+		end,
+		1.3
+	)
+	sound("rbxasset://sounds/swordlunge.wav", root, 0.7, 0.5)
+
+	-- the slingshot: speed trail while he is flung in
+	task.delay(0.3, function()
+		if not root.Parent then
+			return
+		end
+		trailOn(root, 0.35)
+		sound("rbxasset://sounds/swordslash.wav", root, 0.8, 0.6)
+	end)
+
+	-- the overhead slam arm (custom path: up and over, then crashing down)
+	task.delay(0.3, function()
+		if not root.Parent or not vroot.Parent or casts[model] ~= c then
+			return
+		end
+		local arm = newArm(model, "Left", 1.7, 4.2)
+		local t0 = os.clock()
+		local impacted = false
+		local conn: RBXScriptConnection
+		conn = RunService.RenderStepped:Connect(function()
+			local t = os.clock() - t0
+			if t > 0.55 or not root.Parent or not vroot.Parent then
+				conn:Disconnect()
+				arm:Destroy()
+				return
+			end
+			local floorPos = vroot.Position - Vector3.new(0, 2.8, 0)
+			local up = root.Position + Vector3.new(0, 18, 0) + root.CFrame.LookVector * 1.5
+			local goal: Vector3
+			if t < 0.15 then
+				local a = t / 0.15
+				a = a * a * (3 - 2 * a)
+				goal = arm:Shoulder():Lerp(up, a)
+			elseif t < 0.25 then
+				local a = (t - 0.15) / 0.1
+				a = a * a
+				goal = up:Lerp(floorPos + Vector3.new(0, 1.2, 0), a)
+			else
+				goal = floorPos + Vector3.new(0, 1.2, 0)
+				if not impacted then
+					impacted = true
+					groundShock(floorPos, 1)
+					if near(model) then
+						ImpactFrame.Flash(0.4)
+						shake(4)
+						ImpactFrame.FovPunch(8, 0.3)
+					end
+					hitstop(model, 0.08)
+					sound("rbxasset://sounds/bass.wav", root, 1, 0.7)
+					sound("rbxasset://sounds/kerplunk.wav", root, 1, 0.6)
+				end
+			end
+			arm:SetTarget(goal, 1)
+		end)
+		table.insert(c.Conns, conn)
+	end)
+end
+
+-- Stage 3: spinning gale launch. Both arms windmill around him, then sweep up through the victim.
+handlers.Launch = function(model, root, _n, victimModel)
+	play(model, "AtwLaunch")
+	local vroot = rootOf(victimModel)
+	local c = cast(model)
+	local armR = newArm(model, "Right", 1.3, 2.4)
+	local armL = newArm(model, "Left", 1.3, 2.4)
+	local gale = part(Vector3.new(0.5, 6, 6), root.CFrame, WHITE, Enum.PartType.Cylinder)
+	gale.Transparency = 0.65
+	table.insert(c.Junk, gale)
+	sound("rbxasset://sounds/swordlunge.wav", root, 0.8, 0.5)
+	local t0 = os.clock()
+	local SPIN_START, HIT_AT = 0.2, 0.7
+	local conn: RBXScriptConnection
+	conn = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - t0
+		if not root.Parent or t > HIT_AT + 0.45 then
+			conn:Disconnect()
+			gale:Destroy()
+			return
+		end
+		local pivot = root.Position + Vector3.new(0, 0.5, 0)
+		if t < HIT_AT then
+			local f = math.clamp((t - SPIN_START) / (HIT_AT - SPIN_START), 0, 1)
+			local r = 4 + 9 * f
+			local phi = math.max(t - SPIN_START, 0) * 24
+			armR:SetTarget(
+				pivot + Vector3.new(math.cos(phi) * r, 0.5 * math.sin(phi * 0.5), math.sin(phi) * r),
+				1
+			)
+			armL:SetTarget(
+				pivot
+					+ Vector3.new(
+						math.cos(phi + math.pi) * r,
+						-0.5 * math.sin(phi * 0.5),
+						math.sin(phi + math.pi) * r
+					),
+				1
+			)
+			local s = 6 + 18 * f
+			gale.Size = Vector3.new(0.5, s, s)
+			gale.CFrame = CFrame.new(pivot) * CFrame.Angles(phi * 0.3, 0, math.pi / 2)
+			gale.Transparency = 0.8 - 0.25 * f
+			if f > 0.1 and math.random() < 0.5 then
+				puff(
+					pivot + Vector3.new((math.random() - 0.5) * s, -1, (math.random() - 0.5) * s),
+					0.8,
+					WHITE
+				)
+			end
+		else
+			gale.Transparency = math.min(gale.Transparency + 0.1, 1)
+		end
+	end)
+	table.insert(c.Conns, conn)
+
+	task.delay(HIT_AT, function()
+		if not root.Parent or casts[model] ~= c then
+			return
+		end
+		local from = (if vroot then vroot.Position else root.Position + root.CFrame.LookVector * 5)
+		armR:Destroy()
+		armL:Destroy()
+		local up = newArm(model, "Right", 1.7, 4)
+		up:Punch(from + Vector3.new(0, 16, 0), 0.1, 0.15, 0.25, nil, 1.3)
+		local floorPos = from - Vector3.new(0, 2.8, 0)
+		groundShock(floorPos, 0.8)
+		puff(from + Vector3.new(0, 1, 0), 3, GOLD)
+		for i = 1, 4 do
+			puff(from + Vector3.new(0, i * 3.5, 0), 2.2, WHITE) -- launch column
+		end
+		if near(model) then
+			ImpactFrame.Flash(0.5)
+			shake(6)
+			ImpactFrame.FovPunch(14, 0.4)
+		end
+		hitstop(model, 0.1)
+		sound("rbxasset://sounds/bass.wav", root, 1, 0.5)
+		sound("rbxasset://sounds/kerplunk.wav", root, 1, 0.5)
+	end)
+end
+
+handlers.ArenaImpact = function(_model, _root, n, pos)
+	if typeof(pos) == "Vector3" then
+		ImpactFrame.Arena(pos, if type(n) == "number" then n else 120, 5)
+	end
+end
+
+handlers.Whiff = function(model, root)
+	play(model, "AtwStrike")
+	puff(root.Position - Vector3.new(0, 2.8, 0), 1, WHITE)
+end
+
+handlers.End = function(model)
+	cleanup(model)
+	stopAll(model)
 end
 
 Fx.OnClientEvent:Connect(
-	function(kind: unknown, model: unknown, id: unknown, stage: unknown, _n: unknown)
+	function(kind: unknown, model: unknown, id: unknown, stage: unknown, n: unknown, a: unknown)
 		if
 			kind ~= "Ability"
 			or id ~= ID
 			or typeof(model) ~= "Instance"
 			or not model:IsA("Model")
+			or type(stage) ~= "string"
 		then
 			return
 		end
 		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if not root then
-			return
-		end
-		local floorPos = root.Position - Vector3.new(0, 2.8, 0)
-		if stage == "Windup" then
-			play(model, "AtwWindup")
-			ringAt(floorPos, 7, GOLD)
-			sound("rbxasset://sounds/swordlunge.wav", root, 0.5, 0.6)
-		elseif stage == "Orbit" then
-			play(model, "AtwOrbit")
-			trailOn(root, 0.7)
-			sound("rbxasset://sounds/swordlunge.wav", root, 0.7, 1.4)
-			task.spawn(function()
-				for _ = 1, 6 do
-					if not root.Parent then
-						return
-					end
-					puff(root.Position - Vector3.new(0, 1.5, 0), 0.8, WHITE) -- cloud trail
-					task.wait(0.08)
-				end
-			end)
-		elseif stage == "Strike" then
-			play(model, "AtwStrike")
-			puff(root.Position + root.CFrame.LookVector * 3, 1, GOLD)
-			sound("rbxasset://sounds/kerplunk.wav", root, 0.6, 1.2)
-		elseif stage == "Slam" then
-			play(model, "AtwSlam")
-			local hit = rubberArm(root, 12, true)
-			task.delay(0.12, function()
-				ringAt(Vector3.new(hit.X, floorPos.Y, hit.Z), 9, WHITE)
-				puff(Vector3.new(hit.X, floorPos.Y + 1, hit.Z), 1.6, WHITE)
-				if involvesMe(model) then
-					shake(0.6)
-				end
-				sound("rbxasset://sounds/bass.wav", root, 0.8, 1)
-			end)
-		elseif stage == "Launch" then
-			play(model, "AtwLaunch")
-			task.delay(0.12, function()
-				ringAt(floorPos, 11, GOLD)
-				puff(root.Position + root.CFrame.LookVector * 3, 2, WHITE)
-				if involvesMe(model) then
-					shake(1.0)
-				end
-				sound("rbxasset://sounds/bass.wav", root, 1, 0.8)
-			end)
-		elseif stage == "Whiff" then
-			play(model, "AtwStrike")
-			puff(floorPos, 1, WHITE)
-		elseif stage == "End" then
-			stopAll(model)
+		local h = handlers[stage]
+		if root and h then
+			h(model, root, n, a)
 		end
 	end
 )

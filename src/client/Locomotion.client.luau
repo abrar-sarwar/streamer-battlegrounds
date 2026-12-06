@@ -89,13 +89,20 @@ local FADE = 0.18
 local MOVE_ON, MOVE_OFF = 2.5, 1.5
 local SPRINT_WALKSPEED = 22
 
-type Ctl = { tracks: { [string]: AnimationTrack }, moving: boolean, weights: { [string]: number } }
+type Ctl = {
+	tracks: { [string]: AnimationTrack },
+	moving: boolean,
+	weights: { [string]: number },
+	rates: { [string]: number },
+}
+local frameDt = 1 / 60
+local BLEND_RATE = 9 -- weight chase speed (1/s): ~0.25s to settle, so changing speed/direction never pops
 local controllers: { [Humanoid]: Ctl } = setmetatable({}, { __mode = "k" }) :: any
 
 local function getCtl(hum: Humanoid): Ctl
 	local c = controllers[hum]
 	if not c then
-		c = { tracks = {}, moving = false, weights = {} }
+		c = { tracks = {}, moving = false, weights = {}, rates = {} }
 		controllers[hum] = c
 	end
 	return c :: Ctl
@@ -121,32 +128,43 @@ local function getTrack(hum: Humanoid, name: string): AnimationTrack?
 	return t
 end
 
--- Drive one track toward a target weight (0 = stopped).
+-- Drive one track toward a target weight (0 = stopped). Weight and playback rate are low-passed per frame
+-- (exponential chase) instead of jumping, so speed/direction changes blend instead of popping.
 local function setTrack(hum: Humanoid, name: string, weight: number, rate: number?)
 	local ctl = getCtl(hum)
 	local t = getTrack(hum, name)
 	if not t then
 		return
 	end
-	if weight <= 0.02 then
+	local k = math.min(1, frameDt * BLEND_RATE)
+	local cur = ctl.weights[name] or 0
+	if weight <= 0.001 and cur <= 0.03 then
 		if t.IsPlaying then
-			t:Stop(FADE)
+			t:Stop(0.12)
 		end
 		ctl.weights[name] = 0
 		return
 	end
-	if not t.IsPlaying then
-		t:Play(FADE, weight, rate or 1)
-		ctl.weights[name] = weight
-		return
+	local nextW = cur + (weight - cur) * k
+	if nextW < 0.03 and weight <= 0.001 then
+		nextW = 0
 	end
+	local r = ctl.rates[name] or rate or 1
 	if rate then
-		t:AdjustSpeed(rate)
+		r += (rate - r) * math.min(1, frameDt * 7)
+		ctl.rates[name] = r
 	end
-	if math.abs((ctl.weights[name] or 0) - weight) > 0.04 then
-		t:AdjustWeight(weight, 0.1)
-		ctl.weights[name] = weight
+	if not t.IsPlaying then
+		t:Play(FADE, math.max(nextW, 0.01), r)
+	else
+		if rate then
+			t:AdjustSpeed(r)
+		end
+		if math.abs(nextW - cur) > 0.003 then
+			t:AdjustWeight(math.max(nextW, 0.01), 0)
+		end
 	end
+	ctl.weights[name] = nextW
 end
 
 local ALL_LOCO = { "Walk", "WalkBack", "StrafeL", "StrafeR", "Run", "FightStance" }
@@ -212,7 +230,8 @@ local function animate(hum: Humanoid, root: BasePart, stateName: string?)
 	end
 end
 
-RunService.RenderStepped:Connect(function()
+RunService.RenderStepped:Connect(function(dt)
+	frameDt = math.clamp(dt, 1 / 240, 0.1)
 	local c = player.Character
 	local hum = c and c:FindFirstChildOfClass("Humanoid")
 	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?

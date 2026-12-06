@@ -1,23 +1,26 @@
 --!strict
 -- WORLD CUP (key 3, Awakened): golden-glow telegraph -> kick launches a giant football that rolls forward as a
 -- server-simulated swept projectile (a virtual ball: the server owns position/hits, clients draw it from the
--- Launch/Stop events). One hit of 32 per enemy; the end shockwave is purely visual (no extra damage).
+-- Launch/Stop events). One hit of Hits[1] per enemy; shockwaves are purely visual (no extra damage).
+-- Timeline: golden windup + ground lane (leg stretches back) -> overhead scissor kick -> giant ball flies.
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
 
 local CombatService = require("../../Combat/CombatService")
 
-local WINDUP = 0.6 -- clear telegraph; the kick connects at the end of it
-local BALL_SPEED = 60
-local BALL_RANGE = 55
-local BALL_RADIUS = 4 -- ~8 stud ball
-local HIT_HALF = Vector3.new(4.5, 4.5, 4.5) -- ~9 stud wide hitbox, centred on the ball each step
+local WINDUP = 0.9 -- clear telegraph (glow + ground lane); the kick animation starts at the end of it
+local KICK_IMPACT = 0.3 -- from the Kick event to the foot meeting the ball
+local BALL_SPEED = 70
+local BALL_RANGE = 70
+local BALL_RADIUS = 5 -- ~10 stud ball
+local ARENA_RADIUS = 150 -- client side radius; the server only sends the position
+local HIT_HALF = Vector3.new(5.5, 5.5, 5.5) -- ~11 stud wide hitbox, centred on the ball each step
 local HIT_SLACK = 1.5 -- entity root is a point; pad it so limbs count
-local BALL_HEIGHT = 1.5 -- ball centre above the caster root
-local RECOVERY = 0.6
-local RAGDOLL = 1.3
-local KNOCKBACK = 55
-local KNOCKUP = 20
+local BALL_HEIGHT = 2 -- ball centre above the caster root
+local RECOVERY = 0.9
+local RAGDOLL = 1.6
+local KNOCKBACK = 65
+local KNOCKUP = 26
 
 local castParams = RaycastParams.new()
 castParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -94,6 +97,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 						if CombatService.OnBoxImpact then
 							CombatService.OnBoxImpact(cf, HIT_HALF * 2, look, 1)
 						end
+						fx("Ability", ent.Model, id, "ArenaImpact", ARENA_RADIUS, pos, 1)
 					end
 				end
 			end
@@ -103,6 +107,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		end
 		-- visual-only end shockwave (no damage)
 		fx("Ability", ent.Model, id, "Stop", 0, pos, stopReason)
+		fx("Ability", ent.Model, id, "ArenaImpact", ARENA_RADIUS, pos, 0)
 	end
 
 	task.spawn(function()
@@ -115,6 +120,14 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		local look = CombatService.FlatLook(ent.Root)
 		local origin = ent.Root.Position + look * 4 + Vector3.new(0, BALL_HEIGHT - 1, 0)
 		fx("Ability", ent.Model, id, "Kick")
+		task.wait(KICK_IMPACT)
+		if not alive() then
+			-- interrupted during the swing: the ball is not kicked (no free projectile from a stunned caster)
+			fx("Ability", ent.Model, id, "Cancel")
+			return
+		end
+		look = CombatService.FlatLook(ent.Root)
+		origin = ent.Root.Position + look * 5 + Vector3.new(0, BALL_HEIGHT - 1, 0)
 		task.spawn(flyBall, origin, look)
 		task.wait(RECOVERY)
 		if ent.Seq == seq and ent.State == "Casting" then

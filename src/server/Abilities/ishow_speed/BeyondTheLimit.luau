@@ -1,29 +1,32 @@
 --!strict
--- BEYOND THE LIMIT (key 4, Awakened): the finisher barrage. Total 40 = 5 (gap-closing grab) + 15 (rapid jab
--- flurry, ONE damage application drawn as 6 visual jabs) + 20 (huge launching uppercut, ragdoll).
--- The grab is the only blockable gate: if it is blocked or whiffs the move ends in a long recovery.
--- Once the grab lands the rest is a guaranteed combo (victim is held in hitstun between hits), but the whole
--- move is finite (~2s) and the final hit ragdolls, so there is no stun-lock beyond the move itself.
--- No armor: skipped on purpose to keep the move simple and readable (documented gap).
+-- BEYOND THE LIMIT (key 4, Awakened): the ultimate finisher, three stages, damage from ability.Hits {10,25,45}.
+--  1. SLINGSHOT GRAB (Hits[1]): a rubber arm shoots at the target; the only blockable gate. Blocked or missed
+--     => the move ends in recovery. On a hit the caster is yanked in (server-simulated push, collision-safe).
+--  2. DRUM GATLING (Hits[2]): 12 equal sub-hits (last takes the remainder) over ~1.5s; each re-applies short
+--     hitstun so the victim stays locked in, the last one holds them through the next stage's coil.
+--  3. COLOSSAL UPPERCUT (Hits[3]): coil, giant fist, sky launch (~70 studs) + 1.8s ragdoll, arena-wide impact.
+-- Everything is cancelable via ent.Seq / state checks. Caster armor skipped on purpose (documented gap).
 local CombatService = require("../../Combat/CombatService")
 
-local WINDUP = 0.3
-local DASH_SPEED = 105
-local DASH_MAX = 0.3 -- ~31 studs, physics collision stops it at walls
+local WINDUP = 0.36 -- BtlSling: coil + throw (impact marker at 0.38)
+local GRAB_RANGE = 40 -- max studs the rubber arm reaches
 local CONTACT_DISTANCE = 4.6
-local FOLLOWUP_RANGE = 10
-local FLURRY_START = 0.3 -- grab -> first jab
-local FLURRY_JABS = 6
-local JAB_GAP = 0.075
-local UPPERCUT_WINDUP = 0.34 -- crouch + coil
-local UPPERCUT_CONTACT = 0.1
-local MISS_RECOVERY = 0.9
+local YANK_SPEED = 130
+local YANK_MAX = 0.34
+local FOLLOWUP_RANGE = 11
+local GATLING_HITS = 12
+local GATLING_GAP = 0.125 -- 12 * 0.125 = 1.5s
+local COIL = 0.62 -- BtlColossal: gather + coil until the launch frame
+local CONTACT = 0.08
+local MISS_RECOVERY = 1.0
 local BLOCKED_RECOVERY = 0.6
-local END_RECOVERY = 0.75
+local END_RECOVERY = 0.8
+local LAUNCH_HEIGHT_VELOCITY = 120 -- v*0.3s + v^2/2g ~ 36 + 37 = ~72 studs
+local ARENA_RADIUS = 250
 
 return function(ent: CombatService.Entity, ability: any, _ctx: any)
 	local seq = ent.Seq
-	CombatService.SetState(ent, "Casting", 4) -- safety cap; cleared explicitly below
+	CombatService.SetState(ent, "Casting", 8) -- safety cap; cleared explicitly below
 	CombatService.StartCooldown(ent, ability)
 	CombatService.TakeControl(ent)
 	local bonus = CombatService.PassiveBonus(ent) -- snapshot once for the whole move
@@ -53,31 +56,14 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		end
 
 		local look = CombatService.FlatLook(ent.Root)
-		CombatService.Push(ent, look * DASH_SPEED, DASH_MAX, true)
-		fx("Ability", ent.Model, id, "Dash")
-
-		local victim: CombatService.Entity? = nil
-		local reached = false
-		local t0 = os.clock()
-		while os.clock() - t0 < DASH_MAX do
-			task.wait()
-			if not alive() then
-				fx("Ability", ent.Model, id, "End")
-				return
-			end
-			if not victim then
-				victim = CombatService.QueryBox(ent, 7, Vector3.new(5, 6, 16), nil, 15)[1]
-			end
-			if victim then
-				local gap = victim.Root.Position - ent.Root.Position
-				if Vector3.new(gap.X, 0, gap.Z).Magnitude <= CONTACT_DISTANCE then
-					reached = true
-					break
-				end
-			end
-		end
-		CombatService.Push(ent, Vector3.zero, 0.08, false)
-		if not reached or not victim then
+		local victim: CombatService.Entity? = CombatService.QueryBox(
+			ent,
+			GRAB_RANGE / 2 + 2,
+			Vector3.new(9, 8, GRAB_RANGE),
+			nil,
+			GRAB_RANGE
+		)[1]
+		if not victim then
 			fx("Ability", ent.Model, id, "Whiff")
 			finish(MISS_RECOVERY)
 			return
@@ -104,68 +90,91 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 				and target.Alive
 				and (target.Root.Position - ent.Root.Position).Magnitude <= FOLLOWUP_RANGE
 		end
-		-- Re-tighten spacing without teleporting: a short push toward the victim if they drifted away.
-		local function closeIn()
-			local gap = target.Root.Position - ent.Root.Position
-			local flat = Vector3.new(gap.X, 0, gap.Z)
-			if flat.Magnitude > CONTACT_DISTANCE + 0.8 then
-				CombatService.Push(ent, flat.Unit * 60, 0.06, true)
-			end
-		end
 
-		-- HIT 1: grab / opener (blockable gate for the whole move)
-		fx("Ability", ent.Model, id, "Grab")
-		local opener = dealt(hits[1], { Tag = "grab", Hitstun = 1.3, Brake = true })
+		-- STAGE 1: slingshot grab (blockable gate)
+		fx("Ability", ent.Model, id, "Grab", 0, target.Model)
+		local opener = dealt(hits[1], { Tag = "grab", Hitstun = 1.3, Brake = true, Strength = 1 })
 		if opener.Blocked or not opener.Hit or opener.Applied <= 0 then
 			fx("Ability", ent.Model, id, "Blocked")
 			finish(BLOCKED_RECOVERY)
 			return
 		end
+		-- yank the caster in; stop at contact distance (physics collision still applies, no teleport)
+		local gap = target.Root.Position - ent.Root.Position
+		local flat = Vector3.new(gap.X, 0, gap.Z)
+		if flat.Magnitude > CONTACT_DISTANCE then
+			local travel = flat.Magnitude - CONTACT_DISTANCE
+			local dur = math.min(travel / YANK_SPEED, YANK_MAX)
+			CombatService.Push(ent, flat.Unit * YANK_SPEED, dur, true)
+			fx("Ability", ent.Model, id, "Yank", 0, target.Model)
+			local t0 = os.clock()
+			while os.clock() - t0 < dur + 0.08 do
+				task.wait()
+				if not alive() or not target.Alive then
+					fx("Ability", ent.Model, id, "End")
+					return
+				end
+			end
+		end
+		if not canContinue() then
+			finish(0.3)
+			return
+		end
 
-		-- HIT 2: flurry (six visual jabs, one damage application of 15 on the last jab)
-		task.wait(FLURRY_START)
-		if not canContinue() then
-			finish(0.3)
-			return
+		-- STAGE 2: drum gatling, 12 equal sub-hits, remainder on the last
+		fx("Ability", ent.Model, id, "Barrage", GATLING_HITS, target.Model)
+		local each = math.floor(hits[2] / GATLING_HITS)
+		local spent = 0
+		for i = 1, GATLING_HITS do
+			task.wait(GATLING_GAP)
+			if not canContinue() then
+				fx("Ability", ent.Model, id, "BarrageEnd")
+				finish(0.3)
+				return
+			end
+			local base = if i == GATLING_HITS then hits[2] - spent else each
+			spent += base
+			local last = i == GATLING_HITS
+			dealt(base, {
+				Tag = "gatling",
+				Hitstun = if last then 1.0 else 0.4,
+				Brake = true,
+				Strength = if i % 4 == 0 then 1.0 else 0.4,
+				Velocity = look * 3,
+				PushTime = 0.05,
+			})
+			fx("Ability", ent.Model, id, "Punch", i, target.Model)
 		end
-		closeIn()
-		fx("Ability", ent.Model, id, "Flurry", FLURRY_JABS)
-		task.wait(JAB_GAP * (FLURRY_JABS - 1) + 0.04)
-		if not canContinue() then
-			finish(0.3)
-			return
-		end
-		dealt(hits[2], { Tag = "flurry", Hitstun = 0.95, Brake = true, Strength = 1.0 })
-		fx("Ability", ent.Model, id, "FlurryEnd")
+		fx("Ability", ent.Model, id, "BarrageEnd")
 
-		-- HIT 3: the launching uppercut slam
-		task.wait(0.05)
+		-- STAGE 3: colossal uppercut
 		if not canContinue() then
 			finish(0.3)
 			return
 		end
-		closeIn()
-		fx("Ability", ent.Model, id, "Uppercut")
-		task.wait(UPPERCUT_WINDUP)
+		fx("Ability", ent.Model, id, "Colossal")
+		task.wait(COIL)
 		if not canContinue() then
 			finish(0.3)
 			return
 		end
-		CombatService.Push(ent, Vector3.new(0, 34, 0), 0.22, false) -- the leap that carries the uppercut
-		task.wait(UPPERCUT_CONTACT)
+		CombatService.Push(ent, Vector3.new(0, 38, 0), 0.2, false) -- the leap that carries the fist
+		task.wait(CONTACT)
 		if canContinue() then
 			dealt(hits[3], {
-				Tag = "uppercut",
-				Ragdoll = 1.5,
-				Velocity = look * 14 + Vector3.new(0, 62, 0),
-				PushTime = 0.38,
+				Tag = "colossal",
+				Ragdoll = 1.8,
+				Velocity = look * 6 + Vector3.new(0, LAUNCH_HEIGHT_VELOCITY, 0),
+				PushTime = 0.3,
 				Strength = 2,
 			})
-			fx("Ability", ent.Model, id, "Burst", 0, target.Root.Position)
+			local pos = target.Root.Position
+			fx("Ability", ent.Model, id, "Impact", 0, pos)
+			fx("Ability", ent.Model, id, "ArenaImpact", ARENA_RADIUS, pos)
 			if CombatService.OnBoxImpact then
 				CombatService.OnBoxImpact(
 					ent.Root.CFrame * CFrame.new(0, 0, -3),
-					Vector3.new(9, 9, 9),
+					Vector3.new(10, 10, 10),
 					look,
 					1
 				)

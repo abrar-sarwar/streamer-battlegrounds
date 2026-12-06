@@ -57,10 +57,16 @@ local function getTrack(model: Model, name: string): AnimationTrack?
 	return track
 end
 
-local function play(model: Model, name: string, speed: number?)
+-- Fades: actions blend in quickly but out slowly, so clip-to-clip changes cross-fade and never pop to the default pose.
+local FADE_IN = 0.08
+local FADE_OUT = 0.16
+local baseSpeed: { [AnimationTrack]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+local function play(model: Model, name: string, speed: number?, fadeIn: number?)
 	local t = getTrack(model, name)
 	if t then
-		t:Play(0.04, 1, speed or 1)
+		baseSpeed[t] = speed or 1
+		t:Play(fadeIn or FADE_IN, 1, speed or 1)
 	end
 	return t
 end
@@ -69,7 +75,7 @@ local function stop(model: Model, name: string)
 	local perModel = cache[model]
 	local t = perModel and perModel[name]
 	if t then
-		t:Stop(0.1)
+		t:Stop(FADE_OUT)
 	end
 end
 
@@ -78,7 +84,7 @@ local function stopAllActions(model: Model)
 	if perModel then
 		for name, t in perModel do
 			if name ~= "Block" then
-				t:Stop(0.05)
+				t:Stop(FADE_OUT)
 			end
 		end
 	end
@@ -91,9 +97,12 @@ local function hitstop(models: { Model }, seconds: number)
 		if perModel then
 			for _, t in perModel do
 				if t.IsPlaying then
-					t:AdjustSpeed(0.05)
+					local restore = baseSpeed[t] or 1
+					t:AdjustSpeed(0.04)
 					task.delay(seconds, function()
-						t:AdjustSpeed(1)
+						if t.IsPlaying then
+							t:AdjustSpeed(restore)
+						end
 					end)
 				end
 			end
@@ -119,6 +128,53 @@ local function burst(pos: Vector3, strength: number, color: Color3)
 	TweenService:Create(p, info, { Size = Vector3.one * (3 + 4 * strength), Transparency = 1 })
 		:Play()
 	Debris:AddItem(p, 0.25)
+
+	-- Impact flash: a hot white-yellow core that snaps big then vanishes, plus a short spark spray (bounded count).
+	local core = Instance.new("Part")
+	core.Shape = Enum.PartType.Ball
+	core.Anchored = true
+	core.CanCollide = false
+	core.CanQuery = false
+	core.CanTouch = false
+	core.CastShadow = false
+	core.Material = Enum.Material.Neon
+	core.Color = Color3.fromRGB(255, 252, 200)
+	core.Size = Vector3.one * 0.8
+	core.Position = pos
+	core.Transparency = 0
+	core.Parent = Workspace
+	TweenService
+		:Create(core, TweenInfo.new(0.09, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Size = Vector3.one * (2.6 + 3.2 * strength),
+			Transparency = 1,
+		})
+		:Play()
+	Debris:AddItem(core, 0.12)
+	local sparks = if strength >= 1 then 8 else 5
+	for i = 1, sparks do
+		local a = (i / sparks) * math.pi * 2 + math.random() * 0.6
+		local dir = Vector3.new(math.cos(a), (math.random() - 0.3) * 0.8, math.sin(a)).Unit
+		local sp = Instance.new("Part")
+		sp.Anchored = true
+		sp.CanCollide = false
+		sp.CanQuery = false
+		sp.CanTouch = false
+		sp.CastShadow = false
+		sp.Material = Enum.Material.Neon
+		sp.Color = if i % 2 == 0 then Color3.fromRGB(255, 255, 255) else color
+		local len = 0.9 + strength * 0.8
+		sp.Size = Vector3.new(0.12, 0.12, len)
+		sp.CFrame = CFrame.lookAt(pos + dir * 0.6, pos + dir * 2)
+		sp.Parent = Workspace
+		TweenService
+			:Create(sp, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				CFrame = CFrame.lookAt(pos + dir * (2.4 + strength * 1.6), pos + dir * 5),
+				Size = Vector3.new(0.04, 0.04, len * 1.6),
+				Transparency = 1,
+			})
+			:Play()
+		Debris:AddItem(sp, 0.2)
+	end
 end
 
 local function dust(pos: Vector3, scale: number)
@@ -161,16 +217,27 @@ local SFX = {
 
 -- Camera feedback: bounded, only for events involving the local player.
 local shakeMag = 0
+local SHAKE_CAP = 1.6
+local leanOffset = Vector3.zero -- camera-space push along the attack direction; springs back to zero
 RunService.RenderStepped:Connect(function(dt)
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if hum then
-		local base = if player:GetAttribute("CombatLock") == true
-			then Vector3.new(1.9, 0.5, 0)
-			else Vector3.zero
+		leanOffset = leanOffset:Lerp(Vector3.zero, math.min(1, dt * 9))
+		local base = (
+			if player:GetAttribute("CombatLock") == true
+				then Vector3.new(1.9, 0.5, 0)
+				else Vector3.zero
+		) + leanOffset
+		shakeMag = math.min(shakeMag, SHAKE_CAP)
+		local add = player:GetAttribute("ShakeAdd")
+		if type(add) == "number" and add > 0 then
+			shakeMag = math.max(shakeMag, add)
+			player:SetAttribute("ShakeAdd", 0)
+		end
 		if shakeMag > 0.01 then
 			hum.CameraOffset = base
 				+ Vector3.new((math.random() - 0.5) * shakeMag, (math.random() - 0.5) * shakeMag, 0)
-			shakeMag = math.max(0, shakeMag - dt * 6)
+			shakeMag = math.max(0, shakeMag - dt * 5)
 		elseif hum.CameraOffset ~= base then
 			hum.CameraOffset = hum.CameraOffset:Lerp(base, math.min(1, dt * 10))
 		end
@@ -212,7 +279,7 @@ handlers.Hit = function(
 	victim: Model,
 	kind: string,
 	pos: Vector3,
-	_dir: Vector3,
+	dir: Vector3,
 	strength: number,
 	attacker: Model?
 )
@@ -232,9 +299,24 @@ handlers.Hit = function(
 	if attacker then
 		table.insert(list, attacker)
 	end
-	hitstop(list, 0.05 + 0.04 * strength)
+	-- Heavy hits (finishers, uppercut, downslam, guard-break class strength) freeze longer, shake harder and lean the camera.
+	local finisher = kind == "M1_4" or kind == "Uppercut" or kind == "Downslam" or heavy
+	hitstop(list, if finisher then 0.09 + 0.03 * math.min(strength, 2) else 0.045 + 0.02 * strength)
 	if involvesMe(victim, attacker) then
-		shakeMag = math.max(shakeMag, 0.25 + 0.4 * strength)
+		shakeMag = math.max(
+			shakeMag,
+			math.min(SHAKE_CAP, if finisher then 0.7 + 0.35 * strength else 0.25 + 0.3 * strength)
+		)
+		local cam = Workspace.CurrentCamera
+		if cam and dir.Magnitude > 0.01 then
+			local d = cam.CFrame:VectorToObjectSpace(dir.Unit)
+			local push = (if finisher then 0.7 else 0.3) * math.min(strength + 0.5, 2)
+			leanOffset = Vector3.new(
+				math.clamp(d.X * push, -1.2, 1.2),
+				math.clamp(-0.15 * push, -0.3, 0),
+				math.clamp(d.Z * push * 0.8, -1.2, 1.2)
+			)
+		end
 	end
 	if kind == "speed_blitz_kick" then
 		ring(pos + Vector3.new(0, 0.5, 0), 9, Color3.fromRGB(255, 190, 70))
@@ -260,6 +342,10 @@ handlers.GuardBreak = function(model: Model, pos: Vector3)
 	burst(pos + Vector3.new(0, 1.5, 0), 1.5, Color3.fromRGB(255, 120, 80))
 	stop(model, "Block")
 	play(model, "Stagger")
+	hitstop({ model }, 0.12)
+	if involvesMe(model) then
+		shakeMag = math.max(shakeMag, 1.1)
+	end
 end
 
 handlers.Dash = function(model: Model, dirKey: string)
