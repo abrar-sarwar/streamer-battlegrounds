@@ -8,8 +8,8 @@
 -- Timeline in DESIGN seconds (the cinematic is 18 s; real time = design * duration / 18):
 --   0.0-1.6   green apple pops into his hand            (clip AwakenApple)
 --   1.6-5.0   eats it: 4 bites, chewing, close-up        (clip AwakenEat)
---   5.0-8.0   laughing, world dims, low rumble           (clip AwakenLaugh)
---   8.0-12.5  haki goes crazy (black/red lightning)      (clip AwakenCharge)
+--   5.0-9.0   laughing (fold, stomach hurts, lean back), world dims, rumble (clip AwakenLaugh)
+--   9.0-12.5  haki goes crazy (black/red lightning)      (clip AwakenCharge)
 --   12.5-15.5 rubber bouncing, haki turns white          (clip AwakenBounce)
 --   15.5-17.0 coil, 16.0-16.2 launch + arena pop         (clip AwakenReveal; pop = flashMoment at T_FLASH)
 --   17.0-     hero pose                                  (clip AwakenPose)
@@ -43,7 +43,7 @@ local TEX_SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 
 -- design-time beats
 local CINEMATIC = 18
-local T_EAT, T_LAUGH, T_HAKI, T_BOUNCE, T_FLASH = 1.6, 5.0, 8.0, 12.5, 16.0
+local T_EAT, T_LAUGH, T_HAKI, T_BOUNCE, T_FLASH = 1.6, 5.0, 9.0, 12.5, 16.0
 local T_REVEAL = 15.5 -- the coil/launch clip starts here (the pop lands at T_FLASH, mid-launch)
 local T_POSE = 17.0
 local HOP = 0.5 -- bounce clip loop length (design seconds); "Land" marker sits at 0.03
@@ -158,6 +158,9 @@ type Run = {
 	Clouds: { Puff },
 	Ring: { RingCloud },
 	Hair: { HairCloud },
+	LaughGui: SurfaceGui?,
+	LaughMouth: Frame?,
+	LaughTears: { Frame },
 	Streams: { StreamCloud },
 	RingDir: Vector3?,
 	LastRing: number,
@@ -1554,8 +1557,8 @@ local SHOTS: { Shot } = {
 		Keys = {
 			K(0, 36, 9.5, 1.6, 1.3, 0, 58),
 			K(0.3, 34, 9.2, 1.5, 1.35, 0, 57),
-			K(1.5, 3, 4.9, 0.7, 1.85, 0, 45),
-			K(2.1, 0, 4.4, 0.6, 1.85, 0, 42),
+			K(1.5, 12, 4.9, 0.7, 1.85, 0, 45),
+			K(2.1, 24, 4.4, 0.6, 1.85, 0, 42),
 		},
 	},
 	-- quick cut to the hand and apple on the first bite
@@ -1569,52 +1572,63 @@ local SHOTS: { Shot } = {
 		T = 2.75,
 		Blend = 0,
 		Keys = {
-			K(2.75, 8, 4.3, 0.5, 1.85, 0, 40),
-			K(3.8, -2, 3.7, 0.4, 1.85, 1, 37),
-			K(5.0, -8, 3.2, 0.3, 1.85, 2, 34),
+			K(2.75, 28, 4.3, 0.5, 1.85, 0, 40),
+			K(3.8, 26, 3.7, 0.4, 1.85, 1, 37),
+			K(5.0, 22, 3.4, 0.3, 1.85, 2, 36),
 		},
 	},
-	-- (c) laugh: low angle looking up with a dutch roll, then a second low angle from the other side
+	-- (c) laugh: A tighter and lower, B (folded over, stomach hurts) low front, C/D (leaning far back, legs up) a low
+	-- angle looking UP at him with a slow dutch roll
 	{
 		T = 5.0,
 		Blend = 0.25,
-		Keys = { K(5.0, -20, 6.4, -2.2, 2.4, 8, 58), K(6.6, -34, 7.6, -2.7, 2.6, 5, 66) },
+		Keys = { K(5.0, 12, 4.6, 0.2, 1.6, 4, 44), K(6.0, 16, 5.2, -0.6, 1.2, 6, 50) },
 	},
 	{
-		T = 6.6,
+		T = 6.0,
+		Blend = 0.2,
+		Keys = { K(6.0, 20, 5.0, -0.8, 1.0, -5, 52), K(7.6, 10, 4.6, -1.0, 0.9, -8, 50) },
+	},
+	{
+		T = 7.6,
+		Blend = 0.25,
+		Keys = { K(7.6, 24, 6.2, -2.5, 2.2, 6, 66), K(8.5, 16, 5.6, -2.6, 2.4, 10, 70) },
+	},
+	{
+		T = 8.5,
 		Blend = 0,
-		Keys = { K(6.6, 28, 6.8, -2.4, 2.5, -9, 62), K(8.0, 18, 8.6, -2.9, 2.8, -6, 72) },
+		Keys = { K(8.5, 16, 5.6, -2.6, 2.4, 10, 70), K(9.0, 10, 5.2, -2.6, 2.6, 13, 74) },
 	},
 	-- (d) haki: fast orbits cut with punch-ins
 	{
-		T = 8.0,
+		T = 9.0,
 		Blend = 0.2,
-		Keys = { K(8.0, 70, 9, 1, 1.5, 6, 70), K(9.3, 170, 8.5, 1.2, 1.4, -8, 76) },
+		Keys = { K(9.0, 70, 9, 1, 1.5, 6, 70), K(10.01, 170, 8.5, 1.2, 1.4, -8, 76) },
 	},
 	{
-		T = 9.3,
+		T = 10.01,
 		Blend = 0,
-		Keys = { K(9.3, 6, 3.3, 0.4, 1.9, 0, 38), K(9.8, 4, 2.9, 0.4, 1.9, -3, 34) },
+		Keys = { K(10.01, 6, 3.3, 0.4, 1.9, 0, 38), K(10.4, 4, 2.9, 0.4, 1.9, -3, 34) },
 	},
 	{
-		T = 9.8,
+		T = 10.4,
 		Blend = 0.1,
-		Keys = { K(9.8, 220, 8, 0.5, 1.6, 10, 78), K(10.9, 330, 7.2, 0.9, 1.5, -6, 82) },
+		Keys = { K(10.4, 220, 8, 0.5, 1.6, 10, 78), K(11.26, 330, 7.2, 0.9, 1.5, -6, 82) },
 	},
 	{
-		T = 10.9,
+		T = 11.26,
 		Blend = 0,
-		Keys = { K(10.9, -35, 3.6, -0.8, 1.1, 12, 34), K(11.3, -28, 3.2, -0.6, 1.1, 14, 32) },
+		Keys = { K(11.26, -35, 3.6, -0.8, 1.1, 12, 34), K(11.57, -28, 3.2, -0.6, 1.1, 14, 32) },
 	},
 	{
-		T = 11.3,
+		T = 11.57,
 		Blend = 0.08,
-		Keys = { K(11.3, 440, 7, 0.6, 1.5, -10, 84), K(12.1, 560, 8, 1.2, 1.4, 6, 80) },
+		Keys = { K(11.57, 440, 7, 0.6, 1.5, -10, 84), K(12.19, 560, 8, 1.2, 1.4, 6, 80) },
 	},
 	{
-		T = 12.1,
+		T = 12.19,
 		Blend = 0,
-		Keys = { K(12.1, 0, 2.6, 0.2, 2.0, 0, 32), K(12.5, 0, 2.2, 0.2, 2.0, -4, 28) },
+		Keys = { K(12.19, 0, 2.6, 0.2, 2.0, 0, 32), K(12.5, 0, 2.2, 0.2, 2.0, -4, 28) },
 	},
 	-- (e) bounce: side, low, high, side-push, front-push, alternating with the hops
 	{
@@ -2449,6 +2463,178 @@ local function endCinematic(run: Run)
 	table.clear(run.CinStuff)
 end
 
+-- ───────────── the laugh: face swap + HAHAHA pops ─────────────
+-- an open laughing face painted over the head front for the whole laugh: skin patch hiding the normal face, closed
+-- arched "^ ^" eyes, tears, and a big open mouth (teeth + tongue) that opens and closes with the laugh tremor
+local function makeLaughFace(run: Run)
+	local head = bodyPart(run.Model, "Head")
+	if not head or run.LaughGui then
+		return
+	end
+	local sg = Instance.new("SurfaceGui")
+	sg.Name = "AwakenLaughFace"
+	sg.Face = Enum.NormalId.Front
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	sg.CanvasSize = Vector2.new(200, 200)
+	sg.LightInfluence = 0
+	sg.Parent = head
+	run.LaughGui = owned(run, sg)
+	local function frame(
+		parent: Instance,
+		color: Color3,
+		pos: UDim2,
+		size: UDim2,
+		anchor: Vector2,
+		round: number
+	)
+		local f = Instance.new("Frame")
+		f.AnchorPoint = anchor
+		f.Position = pos
+		f.Size = size
+		f.BackgroundColor3 = color
+		f.BorderSizePixel = 0
+		if round > 0 then
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(round, 0)
+			c.Parent = f
+		end
+		f.Parent = parent
+		return f
+	end
+	frame(sg, head.Color, UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), Vector2.zero, 0)
+	for _, ex in { 0.3, 0.7 } do
+		local eye = Instance.new("TextLabel")
+		eye.AnchorPoint = Vector2.new(0.5, 0.5)
+		eye.Position = UDim2.fromScale(ex, 0.38)
+		eye.Size = UDim2.fromScale(0.3, 0.3)
+		eye.BackgroundTransparency = 1
+		eye.Text = "^"
+		eye.Font = Enum.Font.GothamBlack
+		eye.TextScaled = true
+		eye.TextColor3 = Color3.fromRGB(25, 15, 15)
+		eye.Parent = sg
+	end
+	local mouth = frame(
+		sg,
+		Color3.fromRGB(70, 8, 18),
+		UDim2.fromScale(0.5, 0.68),
+		UDim2.fromScale(0.62, 0.2),
+		Vector2.new(0.5, 0.5),
+		0.5
+	)
+	frame(
+		mouth,
+		WHITE,
+		UDim2.fromScale(0.5, 0.03),
+		UDim2.fromScale(0.86, 0.34),
+		Vector2.new(0.5, 0),
+		0.3
+	)
+	frame(
+		mouth,
+		Color3.fromRGB(240, 100, 125),
+		UDim2.fromScale(0.5, 0.98),
+		UDim2.fromScale(0.5, 0.42),
+		Vector2.new(0.5, 1),
+		0.5
+	)
+	run.LaughMouth = mouth
+	for _, tx in { 0.22, 0.78 } do
+		table.insert(
+			run.LaughTears,
+			frame(
+				sg,
+				Color3.fromRGB(140, 205, 255),
+				UDim2.fromScale(tx, 0.5),
+				UDim2.fromScale(0.07, 0.11),
+				Vector2.new(0.5, 0.5),
+				0.5
+			)
+		)
+	end
+end
+
+local function endLaughFace(run: Run)
+	if run.LaughGui then
+		run.LaughGui:Destroy()
+		run.LaughGui = nil
+		run.LaughMouth = nil
+		table.clear(run.LaughTears)
+	end
+end
+
+local function updateLaughFace(run: Run, t: number, now: number)
+	local mouth = run.LaughMouth
+	if not mouth then
+		return
+	end
+	local env = smooth(seg(t, 5.2, 6.2))
+	local open = 0.18 + 0.3 * env + 0.12 * env * math.sin(now * math.pi * 16) -- 8 Hz chatter
+	mouth.Size =
+		UDim2.fromScale(0.62 + 0.04 * env * math.sin(now * math.pi * 16), math.max(open, 0.12))
+	for i, tear in run.LaughTears do
+		local u = (now * 0.9 + i * 0.47) % 1
+		tear.Position = UDim2.fromScale(if i == 1 then 0.22 else 0.78, 0.5 + 0.22 * u)
+		tear.BackgroundTransparency = if t < 6.0 then 1 else u * u
+	end
+end
+
+-- bouncing "HAHAHA" / "SHISHISHI" text that pops out beside his head (placeholder sound: built-in whoosh, pitched up)
+local function hahaPop(run: Run, text: string, n: number)
+	local head = bodyPart(run.Model, "Head")
+	if not head or run.Dead then
+		return
+	end
+	local side = if n % 2 == 0 then 1 else -1
+	local origin = head.Position + head.CFrame.RightVector * (1.5 * side) + Vector3.new(0, 1.3, 0)
+	local anchor = mkPart(run, Vector3.one * 0.2, WHITE, Enum.Material.SmoothPlastic)
+	anchor.Transparency = 1
+	anchor.Position = origin
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(4.2, 1.6)
+	gui.AlwaysOnTop = true
+	gui.LightInfluence = 0
+	gui.MaxDistance = 250
+	gui.Adornee = anchor
+	gui.Parent = anchor
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	label.TextColor3 = WHITE
+	label.Rotation = 6 * side
+	label.Parent = gui
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.new(0, 0, 0)
+	stroke.Thickness = 4
+	stroke.Parent = label
+	local us = Instance.new("UIScale")
+	us.Scale = 0.2
+	us.Parent = label
+	TweenService
+		:Create(
+			us,
+			TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		)
+		:Play()
+	TweenService
+		:Create(anchor, TweenInfo.new(1.0, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = origin + Vector3.new(0, 1.2, 0),
+		})
+		:Play()
+	task.delay(0.7, function()
+		if label.Parent then
+			TweenService:Create(label, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+			TweenService:Create(stroke, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+		end
+	end)
+	Debris:AddItem(anchor, 1.2)
+	sound(run.Root, SOUND_WHOOSH, 0.5, 1.6 + 0.12 * n) -- PLACEHOLDER laugh "ha" (no built-in laugh sound available)
+end
+
 local function step(run: Run, dt: number)
 	if run.Dead then
 		return
@@ -2522,6 +2708,7 @@ local function step(run: Run, dt: number)
 
 	if not run.LookOnly and t < CINEMATIC + 0.5 then
 		updateApple(run, t, now)
+		updateLaughFace(run, t, now)
 		-- rumble swells while the world dims
 		local rumble = run.Rumble
 		if rumble and rumble.IsPlaying then
@@ -2563,7 +2750,7 @@ local function step(run: Run, dt: number)
 			end
 		end
 		-- floating rocks
-		if t >= 8.3 and t < T_FLASH - 0.5 and now - run.LastRock >= 0.28 * run.S then
+		if t >= 9.3 and t < T_FLASH - 0.5 and now - run.LastRock >= 0.28 * run.S then
 			run.LastRock = now
 			spawnRock(run, now)
 		end
@@ -2695,6 +2882,7 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 		Clouds = {},
 		Ring = {},
 		Hair = {},
+		LaughTears = {},
 		Streams = {},
 		LastRing = 0,
 		HiddenHair = {},
@@ -2827,13 +3015,22 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 		run.Rumble = owned(run, r)
 		sound(root, SOUND_WHOOSH, 0.6, 0.4)
 	end)
+	schedule(run, 5.2, function()
+		makeLaughFace(run)
+	end)
+	for i, lt in { 6.05, 6.7, 7.3, 7.95 } do
+		schedule(run, lt, function()
+			hahaPop(run, if i % 2 == 1 then "HAHAHA" else "SHISHISHI", i)
+		end)
+	end
 	schedule(run, T_HAKI, function()
+		endLaughFace(run)
 		stopClip(run, "AwakenLaugh", 0.5)
 		playClip(run, "AwakenCharge", 0.5)
 		startHaki(run)
 		sound(root, SOUND_BASS, 1.4, 0.4)
 	end)
-	for _, ct in { 8.4, 9.2, 10.0, 10.8, 11.6, 12.2 } do
+	for _, ct in { 9.3, 9.9, 10.5, 11.1, 11.7, 12.2 } do
 		schedule(run, ct, function()
 			for _ = 1, 3 do
 				spawnCrack(run, ct > 10, RED)

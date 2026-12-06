@@ -1,24 +1,41 @@
 --!strict
--- SPEED BLITZ (key 1): crouch wind-up -> explosive dash -> on contact: opening hit, two rapid punches,
--- spinning kick finisher. Damage budget comes from streamers/ishow_speed (4 + 3 + 3 + 6 = 16).
--- Misses play the full dash and then a long, punishable recovery. Blocked openers end the combo.
+-- SPEED BLITZ (key 1): sprinter's "set" crouch and rock-back -> explosive sprint at the target -> he hooks the
+-- victim's legs as he passes (TRIP: small damage, short ragdoll) and runs on ~12 studs -> brakes, skids and turns
+-- around -> sprints back and throws one heavy punch that slams the victim DOWN onto the ground (KNOCKDOWN: long
+-- ragdoll, velocity mostly downward, tiny horizontal push; not launched). Damage budget from streamers/ishow_speed
+-- (4 trip + 12 punch = 16). A miss (no target / dodged) plays the dash and a long punishable recovery; a blocked trip
+-- ends the move. If the victim dies mid-move the sequence still plays out on their last position (damage skipped);
+-- only the caster dying / being interrupted ends it early.
 local CombatService = require("../../Combat/CombatService")
 
-local WINDUP = 0.28
-local DASH_SPEED = 105
-local DASH_MAX = 0.3 -- ~31 studs; physics collision stops it at walls (no teleporting)
-local OPEN_IMPACT = 0.045 -- clip start -> fist connects (BlitzOpen / BlitzPunch "Impact" marker)
-local CYCLE = 0.16 -- one punch clip; each clip starts on the previous clip's last pose
-local KICK_CONTACT = 0.18 -- BlitzKick start -> foot connects ("Impact" marker)
-local KICK_RECOVERY = 0.37 -- rest of the 0.55 s kick clip after contact
+local WINDUP = 0.55 -- BlitzSet clip: drop into the set pose (~0.35), hold, rock back
+local DASH_SPEED = 125
+local DASH_FIND_RANGE = 32
+local DASH_MAX = 0.7 -- with a target (~85 studs worst case; walls stop it, no teleporting)
+local DASH_MAX_MISS = 0.25
+local TRIP_LEAD = 0.07 -- BlitzTrip start -> legs hooked ("Impact" marker)
+local TRIP_REACH = 6 -- flat distance between roots at contact; further = dodged
+local TRIP_RAGDOLL = 1.1
+local RUN_PAST = 12 -- keeps running this far beyond the victim after the trip
+local SKID_SPEED = 35
+local TURN_TIME = 0.28 -- BlitzTurn clip length
+local RETURN_SPEED = 120
+local RETURN_MAX = 0.65
+local PUNCH_RANGE = 4.2 -- brake when this close on the way back
+local PUNCH_IMPACT = 0.2 -- BlitzPunchHeavy start -> fist lands ("Impact" marker); clip is 0.55 s
+local PUNCH_REACH = 16 -- victim is mid-ragdoll and tumbling; be generous
+local PUNCH_RECOVERY = 0.35
+local KNOCKDOWN = 1.2
 local MISS_RECOVERY = 0.7
 local BLOCKED_RECOVERY = 0.5
-local CONTACT_DISTANCE = 4.8 -- brake when the target is this close (flat distance between roots)
-local FOLLOWUP_RANGE = 9 -- victim must stay this close for the combo to continue
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
 
 return function(ent: CombatService.Entity, ability: any, _ctx: any)
 	local seq = ent.Seq
-	CombatService.SetState(ent, "Casting", 3) -- safety cap; cleared explicitly below
+	CombatService.SetState(ent, "Casting", 4) -- safety cap; cleared explicitly below
 	CombatService.StartCooldown(ent, ability)
 	CombatService.TakeControl(ent) -- server simulates the dash so contact checks use real positions
 	local bonus = CombatService.PassiveBonus(ent) -- snapshot once for the whole move
@@ -28,6 +45,9 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 
 	local function alive(): boolean
 		return ent.Alive and ent.Seq == seq and ent.State == "Casting"
+	end
+	local function stopMoving()
+		CombatService.Push(ent, Vector3.zero, 0.1, false)
 	end
 	local function finish(extra: number)
 		if extra > 0 then
@@ -47,125 +67,150 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 			return
 		end
 
+		-- pick the target and face it
 		local look = CombatService.FlatLook(ent.Root)
-		CombatService.Push(ent, look * DASH_SPEED, DASH_MAX, true)
+		local victim: CombatService.Entity? =
+			CombatService.QueryBox(ent, 16, Vector3.new(10, 6, 32), nil, DASH_FIND_RANGE)[1]
+		local dir = look
+		if victim then
+			local d = flat(victim.Root.Position - ent.Root.Position)
+			if d.Magnitude > 1e-3 then
+				dir = d.Unit
+			end
+		end
+		ent.Root.CFrame = CFrame.lookAt(ent.Root.Position, ent.Root.Position + dir)
+		local maxT = if victim then DASH_MAX else DASH_MAX_MISS
+		CombatService.Push(ent, dir * DASH_SPEED, maxT + 0.1, false)
 		fx("Ability", ent.Model, id, "Dash")
 
-		-- Detect a target from far out, then keep dashing only until we are in punching range, so the
-		-- dash never bulldozes (and shoves out of range) the person we are trying to combo.
-		local victim: CombatService.Entity? = nil
-		local reached = false
+		-- sprint; sweep the legs as we pass
+		local lastPos = if victim then victim.Root.Position else ent.Root.Position + dir * 20
+		local tripStart: number? = nil
+		local tripResult: CombatService.HitResult? = nil
+		local tripped = false
+		local passedFrom: Vector3? = nil
 		local t0 = os.clock()
-		while os.clock() - t0 < DASH_MAX do
+		while os.clock() - t0 < maxT do
 			task.wait()
 			if not alive() then
 				fx("Ability", ent.Model, id, "End")
 				return
 			end
-			if not victim then
-				victim = CombatService.QueryBox(ent, 7, Vector3.new(5, 6, 16), nil, 15)[1]
+			if victim and victim.Alive then
+				lastPos = victim.Root.Position
 			end
-			if victim then
-				local gap = victim.Root.Position - ent.Root.Position
-				if Vector3.new(gap.X, 0, gap.Z).Magnitude <= CONTACT_DISTANCE then
-					reached = true
-					break
+			local here = ent.Root.Position
+			if victim and not tripStart then
+				if (lastPos - here):Dot(dir) <= TRIP_LEAD * DASH_SPEED + 0.5 then
+					tripStart = os.clock()
+					fx("Ability", ent.Model, id, "Trip")
 				end
+			elseif victim and tripStart and not tripped and os.clock() - tripStart >= TRIP_LEAD then
+				tripped = true
+				if victim.Alive and flat(victim.Root.Position - here).Magnitude <= TRIP_REACH then
+					local side = dir:Cross(Vector3.new(0, 1, 0))
+					tripResult = CombatService.ApplyHit(ent, victim, {
+						Base = hits[1],
+						Bonus = bonus,
+						Direction = dir,
+						Kind = id .. "_trip",
+						Strength = 0.9,
+						Ragdoll = TRIP_RAGDOLL,
+						Velocity = side * 5 + dir * 4 + Vector3.new(0, 7, 0), -- stumbles over, not launched
+						PushTime = 0.2,
+					})
+				end
+				passedFrom = here
+			end
+			if passedFrom and (here - passedFrom):Dot(dir) >= RUN_PAST then
+				break
+			end
+			if tripped and not tripResult then
+				break -- dodged: stop where we are
 			end
 		end
-		CombatService.Push(ent, Vector3.zero, 0.08, false) -- stop where we are
-		if not reached then
-			victim = nil -- never got into range: counts as a miss
-		end
+		stopMoving()
 
-		if not victim then
-			finish(MISS_RECOVERY) -- whiff: no combo, long recovery
+		local trip = tripResult
+		if not trip then
+			finish(MISS_RECOVERY) -- no target / dodged
 			return
 		end
-
-		-- The victim dying mid-combo does NOT cancel the move: the remaining stages still play out (anchored to the
-		-- last known position) and only damage on a corpse is skipped. Only the caster dying/being interrupted ends it.
+		if trip.Blocked or not trip.Hit or trip.Applied <= 0 then
+			finish(BLOCKED_RECOVERY)
+			return
+		end
 		local target = victim :: CombatService.Entity
-		local function dealt(base: number, extra: { [string]: any }): CombatService.HitResult?
-			if not target.Alive then
-				return nil
-			end
-			local spec: any = {
-				Base = base,
-				Bonus = bonus,
-				Direction = look,
-				Kind = id .. "_" .. (extra.Tag or "hit"),
-				Strength = extra.Strength or 0.7,
-				Hitstun = extra.Hitstun,
-				Ragdoll = extra.Ragdoll,
-				Velocity = extra.Velocity,
-				PushTime = extra.PushTime,
-				Brake = extra.Brake,
-			}
-			return CombatService.ApplyHit(ent, target, spec)
-		end
-		local function canContinue(): boolean
-			if not alive() then
-				return false
-			end
-			if not target.Alive then
-				return true -- play the rest of the combo out on the empty spot
-			end
-			return (target.Root.Position - ent.Root.Position).Magnitude <= FOLLOWUP_RANGE
-		end
 
-		-- opening contact (the only hit that can be blocked and stop the whole move)
-		fx("Ability", ent.Model, id, "Open")
-		task.wait(OPEN_IMPACT)
+		-- brake, skid and turn around
+		CombatService.Push(ent, dir * SKID_SPEED, TURN_TIME * 0.8, true)
+		fx("Ability", ent.Model, id, "Turn")
+		task.wait(TURN_TIME)
 		if not alive() then
 			fx("Ability", ent.Model, id, "End")
 			return
 		end
-		local opener = dealt(hits[1], { Tag = "open", Hitstun = 1.0, Brake = true, Strength = 0.9 })
-		if not opener or opener.Blocked or not opener.Hit or opener.Applied <= 0 then
-			finish(BLOCKED_RECOVERY)
-			return
+		if target.Alive then
+			lastPos = target.Root.Position
 		end
-		task.wait(CYCLE - OPEN_IMPACT)
+		local back = flat(lastPos - ent.Root.Position)
+		back = if back.Magnitude > 1e-3 then back.Unit else -dir
+		ent.Root.CFrame = CFrame.lookAt(ent.Root.Position, ent.Root.Position + back)
 
-		for i = 2, 3 do
-			if not canContinue() then
-				finish(0.2)
-				return
-			end
-			fx("Ability", ent.Model, id, "Punch", i)
-			task.wait(OPEN_IMPACT)
+		-- sprint back
+		CombatService.Push(ent, back * RETURN_SPEED, RETURN_MAX + 0.1, false)
+		fx("Ability", ent.Model, id, "Return")
+		local r0 = os.clock()
+		while os.clock() - r0 < RETURN_MAX do
+			task.wait()
 			if not alive() then
 				fx("Ability", ent.Model, id, "End")
 				return
 			end
-			dealt(hits[i], { Tag = "punch" .. i, Hitstun = 0.5, Brake = true, Strength = 0.85 })
-			task.wait(CYCLE - OPEN_IMPACT)
+			if target.Alive then
+				lastPos = target.Root.Position
+			end
+			local toward = flat(lastPos - ent.Root.Position)
+			if toward.Magnitude <= PUNCH_RANGE then
+				break
+			end
+			back = toward.Unit -- steer at the tumbling victim every frame
+			ent.Root.CFrame = CFrame.lookAt(ent.Root.Position, ent.Root.Position + back)
+			CombatService.Push(ent, back * RETURN_SPEED, 0.15, false)
 		end
+		CombatService.Push(ent, Vector3.zero, 0.1, true)
 
-		if not canContinue() then
-			finish(0.2)
+		-- heavy punch: slams the victim into the ground
+		fx("Ability", ent.Model, id, "Punch")
+		task.wait(PUNCH_IMPACT)
+		if not alive() then
+			fx("Ability", ent.Model, id, "End")
 			return
 		end
-		fx("Ability", ent.Model, id, "Kick")
-		task.wait(KICK_CONTACT)
-		if canContinue() then
-			dealt(hits[4], {
-				Tag = "kick",
-				Ragdoll = 1.3,
-				Velocity = look * 55 + Vector3.new(0, 16, 0),
-				PushTime = 0.3,
-				Strength = 1.4,
+		if
+			target.Alive
+			and flat(target.Root.Position - ent.Root.Position).Magnitude <= PUNCH_REACH
+		then
+			CombatService.ApplyHit(ent, target, {
+				Base = hits[2],
+				Bonus = bonus,
+				Direction = back,
+				Kind = id .. "_punch",
+				GuardBreak = true,
+				Strength = 1.6,
+				Ragdoll = KNOCKDOWN,
+				Velocity = back * 5 + Vector3.new(0, -8, 0), -- down, tiny horizontal push (too hard a shove pops them back out of the floor)
+				PushTime = 0.1,
 			})
-			if CombatService.OnBoxImpact then
-				CombatService.OnBoxImpact(
-					ent.Root.CFrame * CFrame.new(0, 0, -3),
-					Vector3.new(7, 6, 7),
-					look,
-					1
-				)
-			end
 		end
-		finish(KICK_RECOVERY)
+		if CombatService.OnBoxImpact then
+			CombatService.OnBoxImpact(
+				ent.Root.CFrame * CFrame.new(0, 0, -3),
+				Vector3.new(7, 6, 7),
+				back,
+				1
+			)
+		end
+		finish(PUNCH_RECOVERY)
 	end)
 end

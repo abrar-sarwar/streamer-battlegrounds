@@ -329,9 +329,16 @@ handlers.Hit = function(
 			)
 		end
 	end
-	if kind == "speed_blitz_kick" then
-		ring(pos + Vector3.new(0, 0.5, 0), 9, Color3.fromRGB(240, 240, 245))
-		dust(pos - Vector3.new(0, 2.5, 0), 1.6)
+	if kind == "speed_blitz_punch" then
+		-- knockdown: shockwave on the ground and a big dust cloud under the victim
+		ring(pos - Vector3.new(0, 2.4, 0), 11, Color3.fromRGB(240, 240, 245))
+		dust(pos - Vector3.new(0, 2.5, 0), 2.2)
+		if involvesMe(victim, attacker) then
+			ImpactFrame.Flash(0.3, nil, victim) -- red/black impact frame
+			ImpactFrame.FovPunch(9, 0.3)
+		end
+	elseif kind == "speed_blitz_trip" then
+		dust(pos - Vector3.new(0, 2.5, 0), 1.4)
 	end
 	if kind == "Downslam" and root then
 		dust(root.Position - Vector3.new(0, 2.5, 0), 1.5)
@@ -457,43 +464,67 @@ end
 
 local abilityFx: { [string]: (model: Model, stage: string, n: number?) -> () } = {}
 
-abilityFx.speed_blitz = function(model, stage, n)
+abilityFx.speed_blitz = function(model, stage)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
 		return
 	end
 	local floorPos = root.Position - Vector3.new(0, 2.8, 0)
+	-- dust kicked up at the feet while sprinting (self-cleaning, bounded)
+	local function sprintDust(seconds: number)
+		task.spawn(function()
+			local t0 = os.clock()
+			while os.clock() - t0 < seconds do
+				dust(root.Position - Vector3.new(0, 2.8, 0), 0.9)
+				task.wait(0.07)
+			end
+		end)
+	end
 	if stage == "Windup" then
 		stopAllActions(model)
-		play(model, "BlitzWindup")
-		dust(floorPos, 1.2)
+		play(model, "BlitzSet", 1, 0.1)
+		dust(floorPos, 1.0)
 		sound(SFX.Dash, root, 0.5, 0.7)
+		task.delay(0.43, function() -- rock back: loading
+			dust(root.Position - Vector3.new(0, 2.8, 0), 1.3)
+		end)
 	elseif stage == "Dash" then
-		stop(model, "BlitzWindup")
-		play(model, "BlitzRun", 1, 0.1)
-		dust(floorPos, 1.6)
-		sound(SFX.Dash, root, 0.8, 1.2)
+		stop(model, "BlitzSet")
+		play(model, "BlitzRun", 1, 0.08)
+		dust(floorPos, 2.2)
+		sprintDust(0.6)
+		sound(SFX.Dash, root, 0.9, 1.3)
 		task.spawn(function()
 			for _ = 1, 4 do
 				ghost(model, Color3.fromRGB(205, 225, 255))
 				task.wait(0.06)
 			end
 		end)
-	elseif stage == "Open" then
+	elseif stage == "Trip" then
+		play(model, "BlitzTrip", 1, 0.04)
+		sound(SFX.Swing, root, 0.7, 1.1)
+	elseif stage == "Turn" then
+		stop(model, "BlitzTrip")
 		stop(model, "BlitzRun")
-		play(model, "BlitzOpen", 1, 0.05)
-		sound(SFX.Swing, root, 0.6, 1.3)
+		play(model, "BlitzTurn", 1, 0.05)
+		dust(floorPos, 2.4)
+		sprintDust(0.25)
+		sound(SFX.Dash, root, 0.7, 0.8)
+	elseif stage == "Return" then
+		stop(model, "BlitzTurn")
+		play(model, "BlitzRun", 1, 0.06)
+		dust(floorPos, 1.8)
+		sprintDust(0.45)
+		sound(SFX.Dash, root, 0.8, 1.2)
 	elseif stage == "Punch" then
-		-- the opener was the right hand, so the combo continues left, right (clips chain pose to pose)
-		play(model, if (n or 2) % 2 == 0 then "BlitzPunchB" else "BlitzPunchA", 1, 0.02)
-		sound(SFX.Swing, root, 0.5, 1.5)
-	elseif stage == "Kick" then
-		play(model, "BlitzKick", 1, 0.02)
-		sound(SFX.Swing, root, 0.7, 0.8)
-		ghost(model, Color3.fromRGB(205, 225, 255))
+		stop(model, "BlitzRun")
+		play(model, "BlitzPunchHeavy", 1, 0.04)
+		sound(SFX.Swing, root, 0.8, 0.7)
 	elseif stage == "End" then
 		stop(model, "BlitzRun")
-		stop(model, "BlitzWindup")
+		stop(model, "BlitzSet")
+		stop(model, "BlitzTrip")
+		stop(model, "BlitzTurn")
 	end
 end
 

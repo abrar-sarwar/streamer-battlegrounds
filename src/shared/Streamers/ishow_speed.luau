@@ -42,7 +42,7 @@ local streamer: Types.Streamer = {
 			Id = "speed_blitz",
 			Name = "SPEED BLITZ",
 			Damage = 16,
-			Hits = { 4, 3, 3, 6 },
+			Hits = { 4, 12 }, -- trip 4, knockdown punch 12
 			Cooldown = 12,
 		},
 		{
