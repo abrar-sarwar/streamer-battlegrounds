@@ -19,6 +19,11 @@ local function root(): BasePart?
 	return c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
+local function lookPitch(): number
+	local cam = workspace.CurrentCamera
+	return if cam then math.deg(math.asin(math.clamp(cam.CFrame.LookVector.Y, -1, 1))) else 0
+end
+
 local function upHeld(): boolean
 	return UserInputService:IsKeyDown(Enum.KeyCode.Space)
 end
@@ -33,7 +38,7 @@ local function onM1(_, state: Enum.UserInputState)
 		m1Held = true
 		task.spawn(function()
 			while m1Held do
-				Action:FireServer("M1", nil, upHeld())
+				Action:FireServer("M1", nil, upHeld(), lookPitch())
 				task.wait(0.07)
 			end
 		end)

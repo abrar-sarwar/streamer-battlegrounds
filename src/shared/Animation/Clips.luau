@@ -2089,30 +2089,42 @@ do
 	}
 end
 
-DEFS.BlitzRun = {
-	Length = 0.3,
-	Looped = true,
-	Frames = gait({
-		len = 0.3,
-		n = 6,
-		amp = 58,
-		mid = 4,
-		lift = 24,
-		kStance = 20,
-		kSwing = 105,
-		kLoad = 22,
-		lean = 40,
-		bob = -0.15,
-		hipYaw = 4,
-		torsoLean = 6,
-		armMid = -15,
-		armSwing = 68,
-		armOut = 8,
-		elbowMid = 82,
-		headPitch = 38,
-		headLook = 0,
-	}),
-}
+local blitzGait = gait({
+	len = 0.34,
+	n = 8,
+	amp = 62, -- long strides
+	mid = 6,
+	lift = 34, -- high knee drive
+	kStance = 22,
+	kSwing = 120, -- heel kicks up behind
+	kLoad = 18,
+	lean = 36, -- strong forward lean
+	bob = -0.24, -- feet barely touching: a small hover bounce each step
+	sway = 0.1,
+	hipYaw = 5,
+	hipRoll = 3,
+	torsoLean = 6,
+	torsoYaw = 10, -- shoulders counter-rotate against the hips
+	shoulderRoll = 4,
+	chestPop = 1.5,
+	armMid = -18,
+	armSwing = 80, -- big pumping arm drive
+	armOut = 10,
+	elbowMid = 90,
+	headPitch = 30,
+	headLook = 0,
+})
+-- Start the cycle a quarter stride in so the arms are mid-swing when it blends in from the
+-- BlitzSet rock-back pose (first frame == last frame, so the loop stays seamless).
+do
+	local frames: { Frame } = {}
+	local n = #blitzGait - 1
+	for i = 0, n do
+		frames[i + 1] =
+			{ T = blitzGait[i + 1].T, Pose = blitzGait[((i + n // 4) % n) + 1].Pose, Ease = LIN }
+	end
+	DEFS.BlitzRun = { Length = 0.34, Looped = true, Frames = frames }
+end
 -- Primal Bark clips
 -- Primal Bark: LEAN (hunched, wide) is the loaded pose. Lean -> Shout -> Shout -> Final all pass through it.
 do

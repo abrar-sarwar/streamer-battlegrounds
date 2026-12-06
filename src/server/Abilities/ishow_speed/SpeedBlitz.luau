@@ -279,7 +279,6 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 					and flat(rel - dir * along).Magnitude <= TRIP_REACH
 					and math.abs(along) <= 10
 				then
-					local side = dir:Cross(Vector3.new(0, 1, 0))
 					tripResult = CombatService.ApplyHit(ent, victim, {
 						Base = hits[1],
 						Bonus = bonus,
@@ -287,8 +286,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 						Kind = id .. "_trip",
 						Strength = 0.9,
 						Ragdoll = TRIP_RAGDOLL,
-						Velocity = side * 5 + dir * 4 + Vector3.new(0, 7, 0), -- stumbles over, not launched
-						PushTime = 0.2,
+						Slam = true, -- trips straight to the floor and lies there (no hop, no rebound)
 					})
 				end
 				passedFrom = here
@@ -391,8 +389,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 				GuardBreak = true,
 				Strength = 1.6,
 				Ragdoll = KNOCKDOWN,
-				Velocity = back * 5 + Vector3.new(0, -8, 0), -- down, tiny horizontal push (too hard a shove pops them back out of the floor)
-				PushTime = 0.1,
+				Slam = true, -- pinned flat on the floor for the knockdown, then stands up with zero velocity
 			})
 		end
 		if CombatService.OnBoxImpact then

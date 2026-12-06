@@ -36,6 +36,7 @@ local Config = {
 		UppercutRagdoll = 1.8,
 		DownslamRagdoll = 1.2,
 		DownslamVelocity = -90,
+		DownslamReachDown = 10, -- extra hitbox height so an aerial slam reaches the victim below
 		Reach = 4.5, -- box centre distance in front of the root
 		HitboxWidth = 6.5, -- plain numbers (not Vector3) so Lune can load this module in tests
 		HitboxHeight = 6,
@@ -61,6 +62,8 @@ local Config = {
 		Side = { Speed = 100, Decay = 4.5, Duration = 0.5 },
 		LungeRange = 45, -- forward dash homes toward an enemy this close...
 		LungeDot = 0.5, -- ...inside this cone (cos of half-angle: 60 degrees)
+		SteerRate = 260, -- deg/s the forward lunge can bend toward the player's move input (flat only)
+		SteerDeadAngle = 15, -- input within this angle of the heading counts as straight (homing still allowed)
 		StopDistance = 4.5, -- and stops here so the follow-up M1 connects
 		ContactStun = 1.0, -- a lunge that reaches an enemy stuns them this long (blocked lunges just stop)
 		ContactDamage = 0, -- the lunge is a gap-closer: stun only

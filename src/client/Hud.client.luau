@@ -350,6 +350,11 @@ RunService.RenderStepped:Connect(function()
 	if not c then
 		return
 	end
+	-- The ultimate cinematic owns the screen: hide the whole HUD while transforming.
+	local cinematic = c:GetAttribute("State") == "Awakening"
+	if gui.Enabled == cinematic then
+		gui.Enabled = not cinematic
+	end
 	local hf = c:GetAttribute("HealthFrac") or 1
 	if math.abs(hf - lastHealth) > 1e-3 then
 		setHealth(hf)

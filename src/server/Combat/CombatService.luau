@@ -36,6 +36,7 @@ export type Entity = {
 	NextM1At: number,
 	Buffered: boolean,
 	UpHeld: boolean,
+	LookPitch: number, -- degrees the player's camera looks up (+) / down (-), last value sent with an M1
 	Sprinting: boolean,
 	BlockReadyAt: number,
 	DashReadyAt: number,
@@ -233,8 +234,90 @@ local function setRagdoll(ent: Entity, on: boolean)
 	end
 end
 
+-- Slam pins: a slammed victim falls straight down (no horizontal drift, no upward velocity), is laid flat
+-- on the floor and held anchored for the whole knockdown, then stood back up with zero velocity.
+local pins: { [Entity]: { Landed: boolean, Yaw: number, FloorY: number } } = {}
+local pinRay = RaycastParams.new()
+pinRay.FilterType = Enum.RaycastFilterType.Exclude
+local LYING_HEIGHT = 1.0 -- root centre above the floor while lying
+local PIN_LAND_GAP = 3.6 -- root height above the floor at which a falling victim is laid flat
+
+local function floorUnder(ent: Entity): number?
+	-- ignore every fighter: a caster overlapping the victim must not count as "floor"
+	local skip: { Instance } = {}
+	for model in entities do
+		table.insert(skip, model)
+	end
+	pinRay.FilterDescendantsInstances = skip
+	local r = Workspace:Raycast(ent.Root.Position, Vector3.new(0, -60, 0), pinRay)
+	return if r then r.Position.Y else nil
+end
+CombatService.FloorUnder = floorUnder
+
+local function releasePin(ent: Entity, dead: boolean)
+	local p = pins[ent]
+	if not p then
+		return
+	end
+	pins[ent] = nil
+	local root = ent.Root
+	if p.Landed then
+		root.Anchored = false
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		if not dead then
+			local up = ent.Humanoid.HipHeight + root.Size.Y / 2
+			local pos = root.Position
+			root.CFrame = CFrame.new(pos.X, p.FloorY + up, pos.Z) * CFrame.Angles(0, p.Yaw, 0)
+		end
+	else
+		root.AssemblyLinearVelocity = Vector3.new(0, math.min(root.AssemblyLinearVelocity.Y, 0), 0)
+	end
+end
+
+local function pinVictim(ent: Entity)
+	if pins[ent] or not ent.Alive then
+		return
+	end
+	local look = ent.Root.CFrame.LookVector
+	pins[ent] = { Landed = false, Yaw = math.atan2(-look.X, -look.Z), FloorY = 0 }
+	ent.Root.AssemblyLinearVelocity = Vector3.new(0, -60, 0)
+end
+
+local function tickPin(ent: Entity)
+	local p = pins[ent]
+	if not p then
+		return
+	end
+	if ent.State ~= "Ragdolled" then
+		releasePin(ent, ent.State == "Dead")
+		return
+	end
+	local root = ent.Root
+	if p.Landed then
+		return -- anchored: nothing can move it
+	end
+	local v = root.AssemblyLinearVelocity
+	root.AssemblyLinearVelocity = Vector3.new(0, math.min(v.Y, 0), 0)
+	local floorY = floorUnder(ent)
+	if floorY == nil or root.Position.Y - floorY <= PIN_LAND_GAP then
+		local pos = root.Position
+		p.Landed = true
+		p.FloorY = floorY or (pos.Y - 3)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		root.CFrame = CFrame.new(pos.X, p.FloorY + LYING_HEIGHT, pos.Z)
+			* CFrame.Angles(0, p.Yaw, 0)
+			* CFrame.Angles(math.rad(-90), 0, 0)
+		root.Anchored = true
+	end
+end
+
 local function setState(ent: Entity, state: string, duration: number?)
 	local prev = ent.State
+	if prev == "Ragdolled" and state ~= "Ragdolled" then
+		releasePin(ent, state == "Dead")
+	end
 	if prev == "Dead" and state ~= "Idle" then
 		return
 	end
@@ -331,6 +414,8 @@ export type HitSpec = {
 	Brake: boolean?, -- stop dead after the push (light hits); false/nil keeps knockback momentum
 	Kind: string, -- "M1_1".."M1_4", "Uppercut", "Downslam", ability ids
 	Strength: number?, -- 0..2 presentation weight for hitstop/shake
+	Slam: boolean?, -- ragdolled victim drops straight down, lies flat and stays pinned (also implied by Velocity.Y < 0 + Ragdoll)
+	Crater: boolean?, -- slam also fires the Crater fx at the victim's feet
 }
 
 export type HitResult = {
@@ -464,7 +549,20 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 	elseif spec.Hitstun and spec.Hitstun > 0 and not r.GuardBroken then
 		setState(target, "Stunned", spec.Hitstun)
 	end
-	if spec.Velocity then
+	local slam = target.State == "Ragdolled"
+		and (spec.Slam == true or (spec.Velocity ~= nil and spec.Velocity.Y < 0))
+	if slam then
+		pinVictim(target)
+		if spec.Crater then
+			local floorY = floorUnder(target) or (target.Root.Position.Y - 3)
+			fx(
+				"Crater",
+				target.Model,
+				Vector3.new(target.Root.Position.X, floorY, target.Root.Position.Z),
+				strength
+			)
+		end
+	elseif spec.Velocity then
 		CombatService.Push(target, spec.Velocity, spec.PushTime or 0.25, spec.Brake)
 	end
 	CombatService.Hit:Fire(attacker, target, spec, result)
@@ -507,7 +605,10 @@ function CombatService.QueryBox(
 	maxRange: number? -- defaults to Config.M1.MaxRange; abilities with long reach pass their own
 ): { Entity }
 	local range = maxRange or Config.M1.MaxRange
-	local cf = ent.Root.CFrame * CFrame.new(0, 0, -forward)
+	-- flat box: camera/root pitch never tilts or shifts the hitbox
+	local look = flatLook(ent.Root)
+	local cf =
+		CFrame.lookAt(ent.Root.Position + look * forward, ent.Root.Position + look * (forward + 1))
 	overlap.FilterDescendantsInstances = { ent.Model }
 	local found: { [Entity]: boolean } = {}
 	local list: { Entity } = {}
@@ -526,12 +627,40 @@ function CombatService.QueryBox(
 	return list
 end
 
+-- Airborne = Humanoid says so, is in a jump/fall state, or the root is clearly above standing height.
+-- (FloorMaterial lags on the server for client-owned characters, so the height check is the reliable one.)
+local function isAirborne(ent: Entity): boolean
+	local h = ent.Humanoid
+	if h.FloorMaterial == Enum.Material.Air then
+		return true
+	end
+	local st = h:GetState()
+	if st == Enum.HumanoidStateType.Jumping or st == Enum.HumanoidStateType.Freefall then
+		return true
+	end
+	local floorY = floorUnder(ent)
+	return floorY ~= nil and ent.Root.Position.Y - floorY > h.HipHeight + ent.Root.Size.Y / 2 + 1
+end
+
 local function resolveM1(ent: Entity, idx: number, variant: string, seq: number)
 	if ent.Seq ~= seq or not ent.Alive then
 		return -- interrupted or dead during wind-up
 	end
 	local size = Vector3.new(Config.M1.HitboxWidth, Config.M1.HitboxHeight, Config.M1.HitboxDepth)
-	local victims = CombatService.QueryBox(ent, Config.M1.Reach, size)
+	if idx == 4 and variant == "Normal" and isAirborne(ent) then
+		variant = "Downslam" -- the jump reached the server after the swing started
+	end
+	if variant == "Downslam" then
+		-- the caster is in the air above the victim: reach well below the root so the slam always connects
+		size = Vector3.new(size.X, size.Y + Config.M1.DownslamReachDown, size.Z)
+	end
+	local victims = CombatService.QueryBox(
+		ent,
+		Config.M1.Reach,
+		size,
+		nil,
+		if variant == "Downslam" then Config.M1.MaxRange + 4 else nil
+	)
 	local bonus = passiveBonus(ent) -- snapshot at resolution start
 	local look = flatLook(ent.Root)
 	if idx >= 3 and CombatService.OnBoxImpact then
@@ -566,6 +695,8 @@ local function resolveM1(ent: Entity, idx: number, variant: string, seq: number)
 				spec.Kind = "Downslam"
 				spec.Ragdoll = Config.M1.DownslamRagdoll
 				spec.Velocity = Vector3.new(0, Config.M1.DownslamVelocity, 0)
+				spec.Slam = true
+				spec.Crater = true
 				spec.PushTime = 0.25
 			else
 				spec.Ragdoll = Config.M1.FinisherRagdoll
@@ -582,7 +713,7 @@ local function resolveM1(ent: Entity, idx: number, variant: string, seq: number)
 	end
 end
 
-function CombatService.TryM1(ent: Entity, upHeld: boolean?): boolean
+function CombatService.TryM1(ent: Entity, upHeld: boolean?, pitch: number?): boolean
 	local t = now()
 	if not ent.Alive then
 		return false
@@ -603,13 +734,14 @@ function CombatService.TryM1(ent: Entity, upHeld: boolean?): boolean
 	end
 	ent.M1Index = idx
 	ent.M1LastStart = t
-	local airborne = ent.Humanoid.FloorMaterial == Enum.Material.Air
+	local airborne = isAirborne(ent)
 	local variant = "Normal"
 	if idx == 4 then
 		if airborne then
 			variant = "Downslam"
 		elseif upHeld then
-			variant = "Uppercut"
+			-- jump held while looking down is the aerial slam even if the jump has not reached the server yet
+			variant = if (pitch or ent.LookPitch) <= -15 then "Downslam" else "Uppercut"
 		end
 	end
 	ent.Buffered = false
@@ -682,6 +814,30 @@ local function contactEnemy(ent: Entity, dir: Vector3): Entity?
 	return best
 end
 
+-- Live move input of the dasher as a flat unit vector (magnitude never matters), or nil when it is within
+-- SteerDeadAngle of the current heading (or absent): straight-ahead input is not steering.
+local function steerInput(ent: Entity, heading: Vector3): Vector3?
+	local md = ent.Humanoid.MoveDirection
+	local flat = Vector3.new(md.X, 0, md.Z)
+	if flat.Magnitude < 0.1 then
+		return nil
+	end
+	flat = flat.Unit
+	if flat:Dot(heading) >= math.cos(math.rad(Config.Dash.SteerDeadAngle)) then
+		return nil
+	end
+	return flat
+end
+
+-- Rotate flat unit vector `from` toward `to` by at most maxRad.
+local function turnToward(from: Vector3, to: Vector3, maxRad: number): Vector3
+	local cross = from.X * to.Z - from.Z * to.X
+	local ang = math.atan2(cross, from:Dot(to)) -- signed, + = counter-clockwise from above
+	local step = math.clamp(ang, -maxRad, maxRad)
+	local c, sn = math.cos(step), math.sin(step)
+	return Vector3.new(from.X * c - from.Z * sn, 0, from.X * sn + from.Z * c).Unit
+end
+
 function CombatService.Dash(ent: Entity, dirKey: string): boolean
 	local t = now()
 	local local_ = dashDirs[dirKey]
@@ -698,6 +854,9 @@ function CombatService.Dash(ent: Entity, dirKey: string): boolean
 	local dir = ent.Root.CFrame:VectorToWorldSpace(local_)
 	dir = Vector3.new(dir.X, 0, dir.Z).Unit
 	local target = if dirKey == "F" then lungeTarget(ent, dir) else nil
+	if target and steerInput(ent, dir) then
+		target = nil -- the player is steering: no homing at all
+	end
 	if target then
 		local gap = target.Root.Position - ent.Root.Position
 		dir = Vector3.new(gap.X, 0, gap.Z).Unit -- lunge starts already aimed at them
@@ -719,6 +878,7 @@ function CombatService.Dash(ent: Entity, dirKey: string): boolean
 
 	task.spawn(function()
 		local t0 = os.clock()
+		local lastT = t0
 		local hitVictim: Entity? = nil
 		while ent.Alive and ent.Mover == lv and ent.Seq == seq do
 			local el = os.clock() - t0
@@ -731,11 +891,30 @@ function CombatService.Dash(ent: Entity, dirKey: string): boolean
 					break -- reached someone: stop on them
 				end
 			end
-			if target and target.Alive then
-				local gap = target.Root.Position - ent.Root.Position
-				local flatGap = Vector3.new(gap.X, 0, gap.Z)
-				if flatGap.Magnitude > 0.1 then
-					dir = dir:Lerp(flatGap.Unit, 0.3).Unit -- steer into the target
+			if dirKey == "F" then
+				local dt = math.min(os.clock() - lastT, 0.05)
+				lastT = os.clock()
+				local want = steerInput(ent, dir)
+				local newDir = dir
+				if want then
+					-- player steering: bend the path toward the input at a capped rate (flat only)
+					newDir = turnToward(dir, want, math.rad(Config.Dash.SteerRate) * dt)
+				elseif target and target.Alive then
+					-- weak homing, only with no steering input
+					local gap = target.Root.Position - ent.Root.Position
+					local flatGap = Vector3.new(gap.X, 0, gap.Z)
+					if flatGap.Magnitude > 0.1 then
+						newDir = turnToward(
+							dir,
+							flatGap.Unit,
+							math.rad(Config.Dash.SteerRate) * 0.4 * dt
+						)
+					end
+				end
+				if newDir ~= dir then
+					dir = newDir
+					local pos = ent.Root.Position
+					ent.Root.CFrame = CFrame.lookAt(pos, pos + dir) -- face the heading
 				end
 			end
 			lv.VectorVelocity = dir * (profile.Speed * math.exp(-profile.Decay * el))
@@ -949,6 +1128,7 @@ function CombatService.Register(
 		NextM1At = 0,
 		Buffered = false,
 		UpHeld = false,
+		LookPitch = 0,
 		Sprinting = false,
 		BlockReadyAt = 0,
 		DashReadyAt = 0,
@@ -1025,7 +1205,7 @@ local function takeToken(ent: Entity): boolean
 end
 
 Remotes.Action.OnServerEvent:Connect(
-	function(player: Player, action: unknown, arg: unknown, arg2: unknown)
+	function(player: Player, action: unknown, arg: unknown, arg2: unknown, arg3: unknown)
 		local ent = CombatService.ForPlayer(player)
 		if not ent or type(action) ~= "string" or not ent.Alive then
 			return
@@ -1036,7 +1216,10 @@ Remotes.Action.OnServerEvent:Connect(
 		if action == "M1" then
 			local upHeld = type(arg2) == "boolean" and arg2
 			ent.UpHeld = upHeld
-			CombatService.TryM1(ent, upHeld)
+			if type(arg3) == "number" and arg3 == arg3 then
+				ent.LookPitch = math.clamp(arg3, -90, 90) -- intent only: never trusted beyond variant choice
+			end
+			CombatService.TryM1(ent, upHeld, ent.LookPitch)
 		elseif action == "Block" then
 			if type(arg) == "boolean" then
 				CombatService.SetBlock(ent, arg)
@@ -1102,6 +1285,8 @@ RunService.Heartbeat:Connect(function(dt: number)
 					CombatService.EndAwakening(ent)
 				end
 			end
+
+			tickPin(ent)
 
 			-- state expiry
 			if ent.State ~= "Idle" and t >= ent.StateUntil then

@@ -345,6 +345,102 @@ handlers.Hit = function(
 	end
 end
 
+handlers.Crater = function(model: Model, pos: Vector3, strength: number)
+	-- Mini crater under a slammed victim: dark depression disc, radial cracks, flying rocks that settle on the
+	-- rim, a dust ring. Self-cleaning (folder is removed ~3s after) and bounded (<= 36 parts incl. dust).
+	local folder = Instance.new("Folder")
+	folder.Name = "Crater"
+	folder.Parent = Workspace
+	Debris:AddItem(folder, 3.4)
+	local solid: { BasePart } = {}
+	local function part(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?): Part
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Material = Enum.Material.Slate
+		p.Color = color
+		p.Size = size
+		p.CFrame = cf
+		if shape then
+			p.Shape = shape
+		end
+		p:SetAttribute("CraterPart", true)
+		p.Parent = folder
+		table.insert(solid, p)
+		return p
+	end
+	local base = CFrame.new(pos + Vector3.new(0, 0.06, 0))
+	local radius = 4.2 + 0.8 * math.min(strength, 2)
+	part(
+		Vector3.new(0.12, radius * 2, radius * 2),
+		base * CFrame.Angles(0, 0, math.rad(90)),
+		Color3.fromRGB(45, 40, 38),
+		Enum.PartType.Cylinder
+	)
+	part(
+		Vector3.new(0.14, radius * 1.1, radius * 1.1),
+		base * CFrame.new(0, 0.02, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color3.fromRGB(22, 20, 20),
+		Enum.PartType.Cylinder
+	)
+	local rng = Random.new()
+	for i = 1, 10 do
+		local a = (i / 10) * math.pi * 2 + (rng:NextNumber() - 0.5) * 0.4
+		local len = radius * (0.9 + rng:NextNumber() * 0.9)
+		local cf = base
+			* CFrame.Angles(0, a, 0)
+			* CFrame.new(0, 0.04, -len / 2 - 0.4)
+			* CFrame.Angles(0, (rng:NextNumber() - 0.5) * 0.35, 0)
+		part(Vector3.new(0.3, 0.12, len), cf, Color3.fromRGB(14, 12, 12))
+	end
+	for i = 1, 12 do
+		local a = (i / 12) * math.pi * 2 + rng:NextNumber()
+		local s = 0.5 + rng:NextNumber() * 0.7
+		local rock = part(
+			Vector3.new(s, s, s),
+			CFrame.new(pos + Vector3.new(math.cos(a) * 1.5, 0.8, math.sin(a) * 1.5))
+				* CFrame.Angles(rng:NextNumber() * 6, rng:NextNumber() * 6, 0),
+			Color3.fromRGB(70, 64, 60)
+		)
+		rock.Anchored = false
+		rock.CanCollide = true
+		rock.AssemblyLinearVelocity = Vector3.new(
+			math.cos(a) * (9 + rng:NextNumber() * 8),
+			12 + rng:NextNumber() * 8,
+			math.sin(a) * (9 + rng:NextNumber() * 8)
+		)
+		task.delay(0.5, function()
+			if rock.Parent then
+				rock.AssemblyLinearVelocity = Vector3.zero
+				rock.Anchored = true
+				rock.CanCollide = false
+			end
+		end)
+	end
+	for i = 1, 6 do
+		local a = (i / 6) * math.pi * 2
+		dust(pos + Vector3.new(math.cos(a) * radius * 0.8, 0.8, math.sin(a) * radius * 0.8), 1.1)
+	end
+	ring(pos + Vector3.new(0, 0.2, 0), radius * 1.6, Color3.fromRGB(230, 230, 235))
+	local me = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if involvesMe(model) or (me and (me.Position - pos).Magnitude < 40) then
+		shakeMag = math.max(shakeMag, 2.2)
+	end
+	task.delay(2.4, function()
+		for _, p in solid do
+			if p.Parent then
+				TweenService:Create(
+					p,
+					TweenInfo.new(0.7),
+					{ Transparency = 1, Position = p.Position - Vector3.new(0, 0.3, 0) }
+				):Play()
+			end
+		end
+	end)
+end
+
 handlers.Block = function(model: Model, pos: Vector3, strength: number)
 	burst(pos + Vector3.new(0, 1.5, 0), 0.3, Color3.fromRGB(120, 180, 255))
 	local root = model:FindFirstChild("HumanoidRootPart")
