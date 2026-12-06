@@ -58,9 +58,9 @@ local Config = {
 	Dash = {
 		Cooldown = 2.5,
 		Recovery = 0.08,
-		Forward = { Speed = 170, Decay = 4.5, Duration = 0.65 },
+		Forward = { Speed = 260, Decay = 3.4, Duration = 1.1 }, -- ~75 studs: bursts out at 260 studs/s, bleeds off to a crawl
 		Side = { Speed = 100, Decay = 4.5, Duration = 0.5 },
-		LungeRange = 45, -- forward dash homes toward an enemy this close...
+		LungeRange = 70, -- forward dash homes toward an enemy this close...
 		LungeDot = 0.5, -- ...inside this cone (cos of half-angle: 60 degrees)
 		SteerRate = 260, -- deg/s the forward lunge can bend toward the player's move input (flat only)
 		SteerDeadAngle = 15, -- input within this angle of the heading counts as straight (homing still allowed)
