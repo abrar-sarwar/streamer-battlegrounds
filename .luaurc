@@ -1,0 +1,1 @@
+{ "languageMode": "strict", "aliases": { "Shared": "src/shared" } }
