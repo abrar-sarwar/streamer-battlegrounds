@@ -60,10 +60,8 @@ local Config = {
 		Recovery = 0.08,
 		Forward = { Speed = 260, Decay = 3.4, Duration = 1.1 }, -- ~75 studs: bursts out at 260 studs/s, bleeds off to a crawl
 		Side = { Speed = 100, Decay = 4.5, Duration = 0.5 },
-		LungeRange = 70, -- forward dash homes toward an enemy this close...
-		LungeDot = 0.5, -- ...inside this cone (cos of half-angle: 60 degrees)
 		SteerRate = 260, -- deg/s the forward lunge can bend toward the player's move input (flat only)
-		SteerDeadAngle = 15, -- input within this angle of the heading counts as straight (homing still allowed)
+		SteerDeadAngle = 15, -- input within this angle of the heading counts as straight
 		StopDistance = 4.5, -- and stops here so the follow-up M1 connects
 		ContactStun = 1.0, -- a lunge that reaches an enemy stuns them this long (blocked lunges just stop)
 		ContactDamage = 0, -- the lunge is a gap-closer: stun only

@@ -780,23 +780,6 @@ local dashDirs: { [string]: Vector3 } = {
 	R = Vector3.new(1, 0, 0),
 }
 
--- Nearest enemy inside the lunge cone in front of the dasher (stale-position tolerant: it only steers).
-local function lungeTarget(ent: Entity, dir: Vector3): Entity?
-	local best: Entity? = nil
-	local bestDist = Config.Dash.LungeRange
-	for _, e in entities do
-		if e ~= ent and e.Alive then
-			local gap = e.Root.Position - ent.Root.Position
-			local flatGap = Vector3.new(gap.X, 0, gap.Z)
-			local d = flatGap.Magnitude
-			if d > 0.5 and d < bestDist and flatGap.Unit:Dot(dir) >= Config.Dash.LungeDot then
-				best, bestDist = e, d
-			end
-		end
-	end
-	return best
-end
-
 -- First enemy the dasher is touching (flat distance <= StopDistance, roughly in front).
 local function contactEnemy(ent: Entity, dir: Vector3): Entity?
 	local best: Entity? = nil
@@ -853,14 +836,7 @@ function CombatService.Dash(ent: Entity, dirKey: string): boolean
 	end
 	local dir = ent.Root.CFrame:VectorToWorldSpace(local_)
 	dir = Vector3.new(dir.X, 0, dir.Z).Unit
-	local target = if dirKey == "F" then lungeTarget(ent, dir) else nil
-	if target and steerInput(ent, dir) then
-		target = nil -- the player is steering: no homing at all
-	end
-	if target then
-		local gap = target.Root.Position - ent.Root.Position
-		dir = Vector3.new(gap.X, 0, gap.Z).Unit -- lunge starts already aimed at them
-	end
+	-- No auto-lock: the lunge goes exactly where he faces and only bends with the player's own move input.
 
 	clearMover(ent)
 	local att = Instance.new("Attachment")
@@ -875,7 +851,14 @@ function CombatService.Dash(ent: Entity, dirKey: string): boolean
 	lv.Parent = ent.Root
 	ent.Mover = lv
 	fx("Dash", ent.Model, dirKey, dir)
+	local dashHum = ent.Humanoid
+	if dirKey == "F" then -- lunge speed must not be able to knock the character over
+		dashHum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+		dashHum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+	end
 
+	local wallParams = RaycastParams.new()
+	wallParams.FilterType = Enum.RaycastFilterType.Exclude
 	task.spawn(function()
 		local t0 = os.clock()
 		local lastT = t0
@@ -890,6 +873,14 @@ function CombatService.Dash(ent: Entity, dirKey: string): boolean
 				if hitVictim then
 					break -- reached someone: stop on them
 				end
+				-- walls: stop short instead of slamming into them at lunge speed (that tumbles the character)
+				local speedNow = profile.Speed * math.exp(-profile.Decay * el)
+				wallParams.FilterDescendantsInstances = { ent.Model }
+				if
+					workspace:Raycast(ent.Root.Position, dir * (speedNow * 0.06 + 4), wallParams)
+				then
+					break
+				end
 			end
 			if dirKey == "F" then
 				local dt = math.min(os.clock() - lastT, 0.05)
@@ -899,17 +890,6 @@ function CombatService.Dash(ent: Entity, dirKey: string): boolean
 				if want then
 					-- player steering: bend the path toward the input at a capped rate (flat only)
 					newDir = turnToward(dir, want, math.rad(Config.Dash.SteerRate) * dt)
-				elseif target and target.Alive then
-					-- weak homing, only with no steering input
-					local gap = target.Root.Position - ent.Root.Position
-					local flatGap = Vector3.new(gap.X, 0, gap.Z)
-					if flatGap.Magnitude > 0.1 then
-						newDir = turnToward(
-							dir,
-							flatGap.Unit,
-							math.rad(Config.Dash.SteerRate) * 0.4 * dt
-						)
-					end
 				end
 				if newDir ~= dir then
 					dir = newDir
@@ -919,6 +899,24 @@ function CombatService.Dash(ent: Entity, dirKey: string): boolean
 			end
 			lv.VectorVelocity = dir * (profile.Speed * math.exp(-profile.Decay * el))
 			task.wait()
+		end
+		if dirKey == "F" then
+			dashHum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
+			dashHum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
+			if ent.Alive and ent.Seq == seq and ent.State == "Dashing" then
+				-- upright again (yaw kept), no leftover spin
+				local root = ent.Root
+				local look = flatLook(root)
+				root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
+				root.AssemblyAngularVelocity = Vector3.zero
+				local st = dashHum:GetState()
+				if
+					st == Enum.HumanoidStateType.FallingDown
+					or st == Enum.HumanoidStateType.Ragdoll
+				then
+					dashHum:ChangeState(Enum.HumanoidStateType.GettingUp)
+				end
+			end
 		end
 		if ent.Mover == lv then
 			lv.VectorVelocity = Vector3.zero -- hold still briefly so owner-simulated characters brake too
