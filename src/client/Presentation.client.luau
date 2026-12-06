@@ -189,6 +189,7 @@ local hitboxFolder = Instance.new("Folder")
 hitboxFolder.Name = "HitboxViz"
 hitboxFolder.Parent = Workspace
 
+local ring: (pos: Vector3, radius: number, color: Color3) -> () -- defined with the ability helpers below
 local handlers: { [string]: (...any) -> () } = {}
 
 handlers.M1 = function(model: Model, idx: number, variant: string)
@@ -231,6 +232,10 @@ handlers.Hit = function(
 	hitstop(list, 0.05 + 0.04 * strength)
 	if involvesMe(victim, attacker) then
 		shakeMag = math.max(shakeMag, 0.25 + 0.4 * strength)
+	end
+	if kind == "speed_blitz_kick" then
+		ring(pos + Vector3.new(0, 0.5, 0), 9, Color3.fromRGB(255, 190, 70))
+		dust(pos - Vector3.new(0, 2.5, 0), 1.6)
 	end
 	if kind == "Downslam" and root then
 		dust(root.Position - Vector3.new(0, 2.5, 0), 1.5)
@@ -310,6 +315,217 @@ handlers.Awaken = function(model: Model)
 end
 handlers.AwakenEnd = function(model: Model)
 	setAura(model, false)
+end
+
+-- ───────────── ability presentation ─────────────
+function ring(pos: Vector3, radius: number, color: Color3)
+	local p = Instance.new("Part")
+	p.Shape = Enum.PartType.Cylinder
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Size = Vector3.new(0.4, 2, 2)
+	p.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.pi / 2)
+	p.Transparency = 0.2
+	p.Parent = Workspace
+	TweenService:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.2, radius * 2, radius * 2),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(p, 0.4)
+end
+
+local R15_PARTS = {
+	"Head",
+	"UpperTorso",
+	"LowerTorso",
+	"LeftUpperArm",
+	"RightUpperArm",
+	"LeftLowerArm",
+	"RightLowerArm",
+	"LeftUpperLeg",
+	"RightUpperLeg",
+	"LeftLowerLeg",
+	"RightLowerLeg",
+}
+-- Short-lived neon silhouette of the character's current pose.
+local function ghost(model: Model, color: Color3)
+	local folder = Instance.new("Folder")
+	folder.Name = "Afterimage"
+	for _, n in R15_PARTS do
+		local src = model:FindFirstChild(n)
+		if src and src:IsA("BasePart") then
+			local g = Instance.new("Part")
+			g.Anchored = true
+			g.CanCollide = false
+			g.CanQuery = false
+			g.CanTouch = false
+			g.Material = Enum.Material.Neon
+			g.Color = color
+			g.Transparency = 0.45
+			g.Size = src.Size
+			g.CFrame = src.CFrame
+			g.Parent = folder
+			TweenService:Create(g, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+		end
+	end
+	folder.Parent = Workspace
+	Debris:AddItem(folder, 0.35)
+end
+
+local function speedLines(root: BasePart, dir: Vector3)
+	for _ = 1, 6 do
+		local side = Vector3.new(math.random() - 0.5, math.random() - 0.3, math.random() - 0.5) * 6
+		local start = root.Position + side - dir * 2
+		local l = Instance.new("Part")
+		l.Anchored = true
+		l.CanCollide = false
+		l.CanQuery = false
+		l.CanTouch = false
+		l.Material = Enum.Material.Neon
+		l.Color = if math.random() > 0.5
+			then Color3.fromRGB(255, 70, 50)
+			else Color3.fromRGB(255, 200, 80)
+		l.Size = Vector3.new(0.15, 0.15, 7)
+		l.CFrame = CFrame.lookAt(start, start + dir)
+		l.Transparency = 0.2
+		l.Parent = Workspace
+		TweenService
+			:Create(
+				l,
+				TweenInfo.new(0.25),
+				{ Transparency = 1, Size = Vector3.new(0.05, 0.05, 12) }
+			)
+			:Play()
+		Debris:AddItem(l, 0.3)
+	end
+end
+
+local function trailOn(root: BasePart, seconds: number)
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Position, a1.Position = Vector3.new(0, 2, 0), Vector3.new(0, -2, 0)
+	a0.Parent, a1.Parent = root, root
+	local t = Instance.new("Trail")
+	t.Attachment0, t.Attachment1 = a0, a1
+	t.Lifetime = 0.3
+	t.LightEmission = 1
+	t.Color = ColorSequence.new(Color3.fromRGB(255, 70, 50), Color3.fromRGB(255, 210, 90))
+	t.Transparency = NumberSequence.new(0.1, 1)
+	t.Parent = root
+	task.delay(seconds, function()
+		t.Enabled = false
+		Debris:AddItem(t, 0.4)
+		Debris:AddItem(a0, 0.4)
+		Debris:AddItem(a1, 0.4)
+	end)
+end
+
+local abilityFx: { [string]: (model: Model, stage: string, n: number?) -> () } = {}
+
+abilityFx.speed_blitz = function(model, stage, n)
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local floorPos = root.Position - Vector3.new(0, 2.8, 0)
+	if stage == "Windup" then
+		stopAllActions(model)
+		play(model, "BlitzWindup")
+		dust(floorPos, 1.2)
+		sound(SFX.Dash, root, 0.5, 0.7)
+	elseif stage == "Dash" then
+		stop(model, "BlitzWindup")
+		play(model, "BlitzRun")
+		dust(floorPos, 1.6)
+		trailOn(root, 0.5)
+		speedLines(root, root.CFrame.LookVector)
+		sound(SFX.Dash, root, 0.8, 1.2)
+		task.spawn(function()
+			for _ = 1, 5 do
+				ghost(model, Color3.fromRGB(255, 80, 60))
+				task.wait(0.05)
+			end
+		end)
+	elseif stage == "Punch" then
+		stop(model, "BlitzRun")
+		play(model, if (n or 2) % 2 == 0 then "BlitzPunchA" else "BlitzPunchB")
+		sound(SFX.Swing, root, 0.5, 1.5)
+	elseif stage == "Kick" then
+		stop(model, "BlitzRun")
+		play(model, "BlitzKick")
+		sound(SFX.Swing, root, 0.7, 0.8)
+		ghost(model, Color3.fromRGB(255, 200, 80))
+	elseif stage == "End" then
+		stop(model, "BlitzRun")
+		stop(model, "BlitzWindup")
+	end
+end
+
+-- Expanding vertical "sound ring" facing `look`.
+local function soundRing(pos: Vector3, look: Vector3, radius: number, color: Color3, life: number)
+	local p = Instance.new("Part")
+	p.Shape = Enum.PartType.Cylinder
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Size = Vector3.new(0.3, 2, 2)
+	p.CFrame = CFrame.lookAt(pos, pos + look) * CFrame.Angles(0, math.pi / 2, 0)
+	p.Transparency = 0.25
+	p.Parent = Workspace
+	TweenService:Create(p, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.15, radius * 2, radius * 2),
+		Transparency = 1,
+		CFrame = CFrame.lookAt(pos + look * 6, pos + look * 7) * CFrame.Angles(0, math.pi / 2, 0),
+	}):Play()
+	Debris:AddItem(p, life + 0.05)
+end
+
+abilityFx.primal_bark = function(model, stage, n)
+	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
+	end
+	local look = root.CFrame.LookVector
+	local head = root.Position + Vector3.new(0, 1.2, 0) + look * 1.5
+	if stage == "Windup" then
+		stopAllActions(model)
+		play(model, "BarkLean")
+		dust(root.Position - Vector3.new(0, 2.8, 0), 1.0)
+	elseif stage == "Bark" then
+		local i = n or 1
+		stop(model, "BarkLean")
+		play(model, if i == 3 then "BarkFinal" else "BarkShout", if i == 2 then 1.15 else 1)
+		sound("rbxasset://sounds/bass.wav", root, 0.5 + 0.2 * i, 0.9 + 0.2 * i)
+		local gold, red = Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 70, 50)
+		if i < 3 then
+			soundRing(head, look, 5 + 2 * i, if i == 1 then gold else red, 0.35)
+		else
+			for k = 0, 2 do
+				task.delay(k * 0.06, function()
+					soundRing(head, look, 10 + k * 3, if k == 1 then red else gold, 0.45)
+				end)
+			end
+			dust(root.Position - Vector3.new(0, 2.8, 0) + look * 3, 2)
+			if involvesMe(model) then
+				shakeMag = math.max(shakeMag, 0.7)
+			end
+		end
+	elseif stage == "End" then
+		stop(model, "BarkLean")
+	end
+end
+
+handlers.Ability = function(model: Model, id: string, stage: string, n: number?)
+	local f = abilityFx[id]
+	if f then
+		f(model, stage, n)
+	end
 end
 
 handlers.DevState = function(s: { Markers: boolean })

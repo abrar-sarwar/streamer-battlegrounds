@@ -46,6 +46,7 @@ export type Entity = {
 	AwakenEndsAt: number,
 	Alive: boolean,
 	Mover: LinearVelocity?,
+	ServerOwned: boolean, -- server simulates this character (validated fast movement)
 	Tokens: number,
 	TokenAt: number,
 	Dev: { NoCooldowns: boolean, PassiveEnabled: boolean },
@@ -56,6 +57,11 @@ export type Entity = {
 local CombatService = {}
 CombatService.Remotes = Remotes
 CombatService.DiagHits = 0
+CombatService.FlatLook = function(root: BasePart): Vector3
+	local l = root.CFrame.LookVector
+	local f = Vector3.new(l.X, 0, l.Z)
+	return if f.Magnitude > 1e-3 then f.Unit else Vector3.new(0, 0, -1)
+end
 CombatService.ShowHitboxes = false
 -- Optional hook (set by the Combat Lab) so world props can react to strong hits. Presentation/prop only.
 CombatService.OnBoxImpact =
@@ -168,6 +174,27 @@ function CombatService.Push(ent: Entity, velocity: Vector3, duration: number, br
 	end)
 end
 
+-- Fast, server-validated movement (dashes into targets, cinematics) must be simulated by the server:
+-- a client-owned character is replicated late, so server-side contact checks would use stale positions.
+-- Ownership is handed back automatically when the character leaves Casting/Cinematic/Grabbed.
+function CombatService.TakeControl(ent: Entity)
+	if ent.Player and not ent.ServerOwned and ent.Alive then
+		local ok = pcall(function()
+			ent.Root:SetNetworkOwner(nil)
+		end)
+		ent.ServerOwned = ok
+	end
+end
+
+function CombatService.ReleaseControl(ent: Entity)
+	if ent.Player and ent.ServerOwned then
+		ent.ServerOwned = false
+		pcall(function()
+			ent.Root:SetNetworkOwnershipAuto()
+		end)
+	end
+end
+
 local function applySpeed(ent: Entity)
 	local h = ent.Humanoid
 	local s = ent.State
@@ -228,6 +255,9 @@ local function setState(ent: Entity, state: string, duration: number?)
 	end
 	if state == "Ragdolled" then
 		setRagdoll(ent, true)
+	end
+	if ent.ServerOwned and state ~= "Casting" and state ~= "Cinematic" and state ~= "Grabbed" then
+		CombatService.ReleaseControl(ent)
 	end
 	applySpeed(ent)
 	ent.Model:SetAttribute("State", state)
@@ -456,8 +486,10 @@ function CombatService.QueryBox(
 	ent: Entity,
 	forward: number,
 	size: Vector3,
-	exclude: { [Entity]: boolean }?
+	exclude: { [Entity]: boolean }?,
+	maxRange: number? -- defaults to Config.M1.MaxRange; abilities with long reach pass their own
 ): { Entity }
+	local range = maxRange or Config.M1.MaxRange
 	local cf = ent.Root.CFrame * CFrame.new(0, 0, -forward)
 	overlap.FilterDescendantsInstances = { ent.Model }
 	local found: { [Entity]: boolean } = {}
@@ -468,10 +500,7 @@ function CombatService.QueryBox(
 	for _, part in Workspace:GetPartBoundsInBox(cf, size, overlap) do
 		local e = entityFromPart(part)
 		if e and e ~= ent and not found[e] and e.Alive and not (exclude and exclude[e]) then
-			if
-				(e.Root.Position - ent.Root.Position).Magnitude <= Config.M1.MaxRange
-				and lineClear(ent, e)
-			then
+			if (e.Root.Position - ent.Root.Position).Magnitude <= range and lineClear(ent, e) then
 				found[e] = true
 				table.insert(list, e)
 			end
@@ -774,6 +803,7 @@ function CombatService.Register(
 		AwakenEndsAt = 0,
 		Alive = true,
 		Mover = nil,
+		ServerOwned = false,
 		Tokens = Config.Safety.MaxActionsPerSecond,
 		TokenAt = os.clock(),
 		Dev = { NoCooldowns = false, PassiveEnabled = true },
