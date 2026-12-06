@@ -294,31 +294,7 @@ handlers.Hitbox = function(cf: CFrame, size: Vector3)
 	Debris:AddItem(p, 0.2)
 end
 
--- Awakening placeholder presentation (full cinematic comes with the awakening pass).
-local function setAura(model: Model, on: boolean)
-	local existing = model:FindFirstChild("AwakenAura")
-	if existing then
-		existing:Destroy()
-	end
-	if on then
-		local h = Instance.new("Highlight")
-		h.Name = "AwakenAura"
-		h.FillColor = Color3.fromRGB(255, 190, 60)
-		h.OutlineColor = Color3.fromRGB(255, 60, 40)
-		h.FillTransparency = 0.7
-		h.DepthMode = Enum.HighlightDepthMode.Occluded
-		h.Parent = model
-	end
-end
-handlers.Awaken = function(model: Model)
-	setAura(model, true)
-	if involvesMe(model) then
-		shakeMag = 0.8
-	end
-end
-handlers.AwakenEnd = function(model: Model)
-	setAura(model, false)
-end
+-- Awakening presentation lives in src/client/Awakening.client.luau.
 
 -- ───────────── ability presentation ─────────────
 function ring(pos: Vector3, radius: number, color: Color3)
@@ -600,7 +576,6 @@ local function watch(model: Instance)
 				if h then
 					h:Destroy()
 				end
-				setAura(model, false)
 			end
 		end)
 		updateCrashout(model)

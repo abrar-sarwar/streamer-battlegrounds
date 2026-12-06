@@ -291,6 +291,7 @@ local function addUlt(ent: Entity, gain: number)
 	end
 	ent.Ult = Damage.AddUlt(ent.Ult, gain)
 end
+CombatService.AddUlt = addUlt -- exposed for counters (ability runners add Hype on a successful counter)
 
 local function publish(ent: Entity)
 	local m = ent.Model
@@ -353,11 +354,27 @@ local function kill(ent: Entity)
 	CombatService.Died:Fire(ent)
 end
 
+-- Optional per-entity incoming-hit interceptor (counter stances). Return true to negate the hit entirely
+-- (no damage, no reaction). Weak keys: a stale entry can never keep an entity alive.
+local counters: { [Entity]: (attacker: Entity, spec: HitSpec) -> boolean } = setmetatable(
+	{},
+	{ __mode = "k" }
+) :: any
+function CombatService.SetCounter(ent: Entity, fn: ((attacker: Entity, spec: HitSpec) -> boolean)?)
+	counters[ent] = fn
+end
+
 function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec): HitResult
 	local result: HitResult =
 		{ Hit = false, Blocked = false, Applied = 0, Killed = false, GuardBroken = false }
 	local t = now()
 	if not target.Alive or target.State == "Dead" then
+		return result
+	end
+	local counter = counters[target]
+	if counter and attacker and attacker ~= target and counter(attacker, spec) then
+		result.Hit = true
+		result.Blocked = true -- attackers treat a countered hit like a blocked one (combos stop)
 		return result
 	end
 	local dir = spec.Direction
@@ -728,7 +745,9 @@ function CombatService.Awaken(ent: Entity, force: boolean?): boolean
 		return false
 	end
 	ent.Ult = Config.HypeMax
-	setState(ent, "Awakening", Config.Ultimate.TransformTime + 0.5)
+	-- No duration: setState caps timed states at Safety.MaxStunTime (4s), which would end the 10s
+	-- transformation early. The delayed callback below owns the exit (and Seq cancels it on interrupts).
+	setState(ent, "Awakening")
 	local seq = ent.Seq
 	ent.InvulnUntil = now() + Config.Ultimate.TransformTime -- explicit, bounded transformation protection
 	fx("Awaken", ent.Model, Config.Ultimate.TransformTime)

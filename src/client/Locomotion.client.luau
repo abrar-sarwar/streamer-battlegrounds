@@ -15,6 +15,9 @@ local player = Players.LocalPlayer
 -- ───────────── combat camera lock ─────────────
 local lockOn = true
 player:SetAttribute("CombatLock", true)
+player:GetAttributeChangedSignal("CombatLock"):Connect(function()
+	lockOn = player:GetAttribute("CombatLock") == true
+end)
 local mouseWasSet = false
 player.CameraMinZoomDistance = 14 -- battlegrounds-style distance so the whole fight is readable
 player.CameraMaxZoomDistance = 24
@@ -72,16 +75,35 @@ UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 
--- ───────────── per-frame: turn to camera, pick stance/sprint pose ─────────────
-local tracks: { [string]: AnimationTrack } = {}
-local tracksFor: Humanoid? = nil
+-- ───────────── animation: idle stance / walk / strafe / backpedal / sprint ─────────────
+-- Full-body Movement-priority clips from Clips.luau. Playback speed follows real horizontal speed so the feet
+-- slide as little as possible; weights follow the movement direction relative to the facing (strafing under
+-- the combat camera lock). Works for the local player and for other players' ishow_speed characters.
+local WALK_SET = {
+	{ name = "Walk", design = 11, axis = "F" },
+	{ name = "WalkBack", design = 9, axis = "B" },
+	{ name = "StrafeL", design = 9, axis = "L" },
+	{ name = "StrafeR", design = 9, axis = "R" },
+}
+local FADE = 0.18
+local MOVE_ON, MOVE_OFF = 2.5, 1.5
+local SPRINT_WALKSPEED = 22
+
+type Ctl = { tracks: { [string]: AnimationTrack }, moving: boolean, weights: { [string]: number } }
+local controllers: { [Humanoid]: Ctl } = setmetatable({}, { __mode = "k" }) :: any
+
+local function getCtl(hum: Humanoid): Ctl
+	local c = controllers[hum]
+	if not c then
+		c = { tracks = {}, moving = false, weights = {} }
+		controllers[hum] = c
+	end
+	return c :: Ctl
+end
 
 local function getTrack(hum: Humanoid, name: string): AnimationTrack?
-	if tracksFor ~= hum then
-		tracksFor = hum
-		tracks = {}
-	end
-	local t = tracks[name]
+	local ctl = getCtl(hum)
+	local t = ctl.tracks[name]
 	if t then
 		return t
 	end
@@ -93,22 +115,100 @@ local function getTrack(hum: Humanoid, name: string): AnimationTrack?
 	local a = Instance.new("Animation")
 	a.AnimationId = id
 	t = animator:LoadAnimation(a)
-	t.Priority = Clips.Defs[name].Priority or Enum.AnimationPriority.Action
+	t.Priority = Clips.Defs[name].Priority or Enum.AnimationPriority.Movement
 	t.Looped = true
-	tracks[name] = t
+	ctl.tracks[name] = t
 	return t
 end
 
-local function want(hum: Humanoid, name: string?)
-	for _, n in { "FightStance", "SprintPose" } do
-		local t = getTrack(hum, n)
-		if t then
-			if n == name and not t.IsPlaying then
-				t:Play(0.2)
-			elseif n ~= name and t.IsPlaying then
-				t:Stop(0.2)
-			end
+-- Drive one track toward a target weight (0 = stopped).
+local function setTrack(hum: Humanoid, name: string, weight: number, rate: number?)
+	local ctl = getCtl(hum)
+	local t = getTrack(hum, name)
+	if not t then
+		return
+	end
+	if weight <= 0.02 then
+		if t.IsPlaying then
+			t:Stop(FADE)
 		end
+		ctl.weights[name] = 0
+		return
+	end
+	if not t.IsPlaying then
+		t:Play(FADE, weight, rate or 1)
+		ctl.weights[name] = weight
+		return
+	end
+	if rate then
+		t:AdjustSpeed(rate)
+	end
+	if math.abs((ctl.weights[name] or 0) - weight) > 0.04 then
+		t:AdjustWeight(weight, 0.1)
+		ctl.weights[name] = weight
+	end
+end
+
+local ALL_LOCO = { "Walk", "WalkBack", "StrafeL", "StrafeR", "Run", "FightStance" }
+local function stopAll(hum: Humanoid)
+	for _, n in ALL_LOCO do
+		setTrack(hum, n, 0)
+	end
+end
+
+local function animate(hum: Humanoid, root: BasePart, stateName: string?)
+	if stateName ~= "Idle" and stateName ~= "Attacking" and stateName ~= "Casting" then
+		stopAll(hum)
+		return
+	end
+	-- Airborne: hand the legs back to the default jump/fall animations.
+	if hum.FloorMaterial == Enum.Material.Air then
+		stopAll(hum)
+		return
+	end
+	local ctl = getCtl(hum)
+	local vel = root.AssemblyLinearVelocity
+	local flat = Vector3.new(vel.X, 0, vel.Z)
+	local speed = flat.Magnitude
+	if ctl.moving then
+		ctl.moving = speed > MOVE_OFF
+	else
+		ctl.moving = speed > MOVE_ON
+	end
+	if not ctl.moving then
+		for _, n in { "Walk", "WalkBack", "StrafeL", "StrafeR", "Run" } do
+			setTrack(hum, n, 0)
+		end
+		setTrack(hum, "FightStance", 1)
+		return
+	end
+	setTrack(hum, "FightStance", 0)
+	-- direction of travel in the character's own frame (-Z is forward)
+	local lv = root.CFrame:VectorToObjectSpace(flat / speed)
+	local dirs: { [string]: number } = {
+		F = math.max(0, -lv.Z),
+		B = math.max(0, lv.Z),
+		L = math.max(0, -lv.X),
+		R = math.max(0, lv.X),
+	}
+	local fastRun = hum.WalkSpeed >= SPRINT_WALKSPEED and dirs.F > 0.5 and speed > 12
+	if fastRun then
+		setTrack(hum, "Run", 1, math.clamp(speed / 20, 0.7, 1.6))
+		for _, w in WALK_SET do
+			setTrack(hum, w.name, 0)
+		end
+		return
+	end
+	setTrack(hum, "Run", 0)
+	local sum = 0
+	for k, v in dirs do
+		local sharp = v * v
+		dirs[k] = sharp
+		sum += sharp
+	end
+	for _, w in WALK_SET do
+		local weight = if sum > 0 then dirs[w.axis] / sum else 0
+		setTrack(hum, w.name, weight, math.clamp(speed / w.design, 0.5, 1.9))
 	end
 end
 
@@ -143,14 +243,21 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 
-	if not mine then
-		return
+	if mine then
+		animate(hum, root, state :: string?)
 	end
-	local stateName = state :: string?
-	if stateName == "Idle" or stateName == "Attacking" or stateName == "Casting" then
-		local fast = hum.WalkSpeed >= 22 and hum.MoveDirection.Magnitude > 0.1
-		want(hum, if fast and stateName == "Idle" then "SprintPose" else "FightStance")
-	else
-		want(hum, nil)
+end)
+
+-- Other players running ishow_speed: same animation logic (their facing/turning is handled by their own client).
+RunService.RenderStepped:Connect(function()
+	for _, other in Players:GetPlayers() do
+		local c = other ~= player and other.Character
+		if c and c:GetAttribute("StreamerId") == "ishow_speed" then
+			local hum = c:FindFirstChildOfClass("Humanoid")
+			local root = c:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if hum and root and hum.Health > 0 then
+				animate(hum, root, c:GetAttribute("State") :: string?)
+			end
+		end
 	end
 end)
