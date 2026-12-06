@@ -17,7 +17,7 @@ local Config = {
 		Counter = 2,
 		Kill = 10,
 		AwakenDuration = 45, -- seconds of awakened play; meter drains linearly across this
-		TransformTime = 4.5, -- cinematic; awakened clock starts after it
+		TransformTime = 10, -- cinematic (spec said 4.5; owner asked for a 10s build-up); awakened clock starts after it
 	},
 
 	M1 = {

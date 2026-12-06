@@ -750,6 +750,321 @@ local DEFS: { [string]: Clip } = {
 	},
 }
 
+-- ───────────────── awakening cinematic clips (Action4 so they override everything) ─────────────────
+local A4 = Enum.AnimationPriority.Action4
+local CROUCH_LEGS = {
+	LowerTorso = { 0, 0, 0, 0, -0.65, 0 },
+	RightUpperLeg = { 50, 0, 0 },
+	RightLowerLeg = { -100, 0, 0 },
+	RightFoot = { 50, 0, 0 },
+	LeftUpperLeg = { 50, 0, 0 },
+	LeftLowerLeg = { -100, 0, 0 },
+	LeftFoot = { 50, 0, 0 },
+}
+local function merge(a: { [string]: PoseSpec }, b: { [string]: PoseSpec }): { [string]: PoseSpec }
+	local out: { [string]: PoseSpec } = {}
+	for k, v in a do
+		out[k] = v
+	end
+	for k, v in b do
+		out[k] = v
+	end
+	return out
+end
+local STAND = {
+	LowerTorso = I,
+	UpperTorso = I,
+	Head = I,
+	RightUpperArm = I,
+	RightLowerArm = I,
+	LeftUpperArm = I,
+	LeftLowerArm = I,
+	RightUpperLeg = I,
+	RightLowerLeg = I,
+	RightFoot = I,
+	LeftUpperLeg = I,
+	LeftLowerLeg = I,
+	LeftFoot = I,
+}
+
+-- Raise the apple to the mouth, three bites (markers "Bite").
+DEFS.AwakenEat = {
+	Length = 2.6,
+	Priority = A4,
+	Frames = {
+		F(0, STAND),
+		F(
+			0.35,
+			merge(STAND, {
+				RightUpperArm = { 55, 0, -8 },
+				RightLowerArm = { 100, 0, 0 },
+				Head = { -8, 0, 0 },
+			})
+		),
+		F(
+			0.8,
+			merge(STAND, {
+				RightUpperArm = { 55, 0, -8 },
+				RightLowerArm = { 105, 0, 0 },
+				Head = { -22, 0, 0 },
+				UpperTorso = { -5, 0, 0 },
+			}),
+			"Bite"
+		),
+		F(
+			1.05,
+			merge(STAND, {
+				RightUpperArm = { 55, 0, -8 },
+				RightLowerArm = { 100, 0, 0 },
+				Head = { -6, 0, 0 },
+			})
+		),
+		F(
+			1.35,
+			merge(STAND, {
+				RightUpperArm = { 55, 0, -8 },
+				RightLowerArm = { 105, 0, 0 },
+				Head = { -24, 0, 0 },
+				UpperTorso = { -7, 0, 0 },
+			}),
+			"Bite"
+		),
+		F(
+			1.6,
+			merge(STAND, {
+				RightUpperArm = { 55, 0, -8 },
+				RightLowerArm = { 100, 0, 0 },
+				Head = { -6, 0, 0 },
+			})
+		),
+		F(
+			1.9,
+			merge(STAND, {
+				RightUpperArm = { 55, 0, -8 },
+				RightLowerArm = { 108, 0, 0 },
+				Head = { -26, 0, 0 },
+				UpperTorso = { -9, 0, 0 },
+			}),
+			"Bite"
+		),
+		F(
+			2.3,
+			merge(STAND, {
+				Head = { 18, 0, 0 },
+				UpperTorso = { 6, 0, 0 },
+				RightUpperArm = { -10, 0, 8 },
+				LeftUpperArm = { -10, 0, -8 },
+			})
+		),
+		F(2.6, merge(STAND, { Head = { 10, 0, 0 } })),
+	},
+}
+
+-- Crouched, fists clenched, whole body trembling.
+DEFS.AwakenCharge = {
+	Length = 0.48,
+	Looped = true,
+	Priority = A4,
+	Frames = {
+		F(
+			0,
+			merge(CROUCH_LEGS, {
+				UpperTorso = { 12, 3, 0 },
+				Head = { 8, 0, 0 },
+				RightUpperArm = { -18, 0, 10 },
+				RightLowerArm = { 45, 0, 0 },
+				LeftUpperArm = { -18, 0, -10 },
+				LeftLowerArm = { 45, 0, 0 },
+			})
+		),
+		F(
+			0.12,
+			merge(CROUCH_LEGS, {
+				UpperTorso = { 15, -3, 1 },
+				Head = { 10, 0, 0 },
+				RightUpperArm = { -22, 0, 14 },
+				RightLowerArm = { 50, 0, 0 },
+				LeftUpperArm = { -22, 0, -14 },
+				LeftLowerArm = { 50, 0, 0 },
+			})
+		),
+		F(
+			0.24,
+			merge(CROUCH_LEGS, {
+				UpperTorso = { 11, 4, -1 },
+				Head = { 7, 0, 0 },
+				RightUpperArm = { -16, 0, 8 },
+				RightLowerArm = { 42, 0, 0 },
+				LeftUpperArm = { -16, 0, -8 },
+				LeftLowerArm = { 42, 0, 0 },
+			})
+		),
+		F(
+			0.36,
+			merge(CROUCH_LEGS, {
+				UpperTorso = { 16, -4, 1 },
+				Head = { 11, 0, 0 },
+				RightUpperArm = { -22, 0, 13 },
+				RightLowerArm = { 52, 0, 0 },
+				LeftUpperArm = { -22, 0, -13 },
+				LeftLowerArm = { 52, 0, 0 },
+			})
+		),
+		F(
+			0.48,
+			merge(CROUCH_LEGS, {
+				UpperTorso = { 12, 3, 0 },
+				Head = { 8, 0, 0 },
+				RightUpperArm = { -18, 0, 10 },
+				RightLowerArm = { 45, 0, 0 },
+				LeftUpperArm = { -18, 0, -10 },
+				LeftLowerArm = { 45, 0, 0 },
+			})
+		),
+	},
+}
+
+-- Explosive rise from the crouch into a wide, chest-out stance.
+DEFS.AwakenRise = {
+	Length = 1.2,
+	Priority = A4,
+	Frames = {
+		F(0, merge(CROUCH_LEGS, { UpperTorso = { 12, 0, 0 }, Head = { 8, 0, 0 } })),
+		F(
+			0.55,
+			merge(STAND, {
+				UpperTorso = { -16, 0, 0 },
+				Head = { 22, 0, 0 },
+				RightUpperArm = { 0, 0, 78 },
+				LeftUpperArm = { 0, 0, -78 },
+				RightLowerArm = { 15, 0, 0 },
+				LeftLowerArm = { 15, 0, 0 },
+				LowerTorso = { 0, 0, 0, 0, 0.05, 0 },
+			})
+		),
+		F(
+			1.2,
+			merge(STAND, {
+				UpperTorso = { -12, 0, 0 },
+				Head = { 20, 0, 0 },
+				RightUpperArm = { 0, 0, 82 },
+				LeftUpperArm = { 0, 0, -82 },
+				RightLowerArm = { 8, 0, 0 },
+				LeftLowerArm = { 8, 0, 0 },
+			})
+		),
+	},
+}
+
+-- Joyful laughing pose, shoulders bobbing.
+DEFS.AwakenLaugh = {
+	Length = 0.5,
+	Looped = true,
+	Priority = A4,
+	Frames = {
+		F(
+			0,
+			merge(STAND, {
+				UpperTorso = { -12, 0, 0 },
+				Head = { 24, 0, 0 },
+				RightUpperArm = { 5, 0, 76 },
+				LeftUpperArm = { 5, 0, -76 },
+				RightLowerArm = { 20, 0, 0 },
+				LeftLowerArm = { 20, 0, 0 },
+			})
+		),
+		F(
+			0.25,
+			merge(STAND, {
+				UpperTorso = { -6, 0, 0 },
+				Head = { 16, 0, 0 },
+				RightUpperArm = { 12, 0, 84 },
+				LeftUpperArm = { 12, 0, -84 },
+				RightLowerArm = { 28, 0, 0 },
+				LeftLowerArm = { 28, 0, 0 },
+				LowerTorso = { 0, 0, 0, 0, 0.06, 0 },
+			})
+		),
+		F(
+			0.5,
+			merge(STAND, {
+				UpperTorso = { -12, 0, 0 },
+				Head = { 24, 0, 0 },
+				RightUpperArm = { 5, 0, 76 },
+				LeftUpperArm = { 5, 0, -76 },
+				RightLowerArm = { 20, 0, 0 },
+				LeftLowerArm = { 20, 0, 0 },
+			})
+		),
+	},
+}
+
+-- Always-on upper-body stance (Movement priority: arms/torso only, legs stay on the default run cycle).
+DEFS.FightStance = {
+	Length = 1.6,
+	Looped = true,
+	Priority = Enum.AnimationPriority.Movement,
+	Frames = {
+		F(0, {
+			UpperTorso = { -6, 22, 0 },
+			Head = { 4, -22, 0 },
+			RightUpperArm = { 28, 0, 14 },
+			RightLowerArm = { 112, 0, 0 },
+			LeftUpperArm = { 48, 0, -8 },
+			LeftLowerArm = { 108, 0, 0 },
+		}),
+		F(0.8, {
+			UpperTorso = { -9, 24, 0 },
+			Head = { 6, -24, 0 },
+			RightUpperArm = { 33, 0, 16 },
+			RightLowerArm = { 108, 0, 0 },
+			LeftUpperArm = { 53, 0, -10 },
+			LeftLowerArm = { 104, 0, 0 },
+		}),
+		F(1.6, {
+			UpperTorso = { -6, 22, 0 },
+			Head = { 4, -22, 0 },
+			RightUpperArm = { 28, 0, 14 },
+			RightLowerArm = { 112, 0, 0 },
+			LeftUpperArm = { 48, 0, -8 },
+			LeftLowerArm = { 108, 0, 0 },
+		}),
+	},
+}
+
+-- Sprint: forward lean, arms swept back.
+DEFS.SprintPose = {
+	Length = 0.6,
+	Looped = true,
+	Priority = Enum.AnimationPriority.Movement,
+	Frames = {
+		F(0, {
+			UpperTorso = { -26, 0, 0 },
+			Head = { 20, 0, 0 },
+			RightUpperArm = { -75, 0, 10 },
+			RightLowerArm = { 25, 0, 0 },
+			LeftUpperArm = { -75, 0, -10 },
+			LeftLowerArm = { 25, 0, 0 },
+		}),
+		F(0.3, {
+			UpperTorso = { -30, 0, 0 },
+			Head = { 24, 0, 0 },
+			RightUpperArm = { -82, 0, 12 },
+			RightLowerArm = { 30, 0, 0 },
+			LeftUpperArm = { -82, 0, -12 },
+			LeftLowerArm = { 30, 0, 0 },
+		}),
+		F(0.6, {
+			UpperTorso = { -26, 0, 0 },
+			Head = { 20, 0, 0 },
+			RightUpperArm = { -75, 0, 10 },
+			RightLowerArm = { 25, 0, 0 },
+			LeftUpperArm = { -75, 0, -10 },
+			LeftLowerArm = { 25, 0, 0 },
+		}),
+	},
+}
+
 Clips.Defs = DEFS
 
 local function buildSequence(name: string, def: Clip): KeyframeSequence

@@ -151,21 +151,3 @@ for name, info in touch do
 	ContextActionService:SetPosition(name, info.Pos)
 	ContextActionService:SetTitle(name, info.Label)
 end
-
--- Double-tap W to sprint; release W to stop.
-local lastW = 0
-UserInputService.InputBegan:Connect(function(input, processed)
-	if processed or input.KeyCode ~= Enum.KeyCode.W then
-		return
-	end
-	local t = os.clock()
-	if t - lastW < 0.3 then
-		Action:FireServer("Sprint", true)
-	end
-	lastW = t
-end)
-UserInputService.InputEnded:Connect(function(input)
-	if input.KeyCode == Enum.KeyCode.W then
-		Action:FireServer("Sprint", false)
-	end
-end)

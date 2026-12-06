@@ -132,6 +132,7 @@ end)
 UserInputService.InputBegan:Connect(function(input, processed)
 	if not processed and input.KeyCode == Enum.KeyCode.Backquote then
 		frame.Visible = not frame.Visible
+		Players.LocalPlayer:SetAttribute("DevPanelOpen", frame.Visible)
 	end
 end)
 

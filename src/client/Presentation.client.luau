@@ -164,12 +164,15 @@ local shakeMag = 0
 RunService.RenderStepped:Connect(function(dt)
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if hum then
+		local base = if player:GetAttribute("CombatLock") == true
+			then Vector3.new(1.9, 0.5, 0)
+			else Vector3.zero
 		if shakeMag > 0.01 then
-			hum.CameraOffset =
-				Vector3.new((math.random() - 0.5) * shakeMag, (math.random() - 0.5) * shakeMag, 0)
+			hum.CameraOffset = base
+				+ Vector3.new((math.random() - 0.5) * shakeMag, (math.random() - 0.5) * shakeMag, 0)
 			shakeMag = math.max(0, shakeMag - dt * 6)
-		elseif hum.CameraOffset ~= Vector3.zero then
-			hum.CameraOffset = Vector3.zero
+		elseif hum.CameraOffset ~= base then
+			hum.CameraOffset = hum.CameraOffset:Lerp(base, math.min(1, dt * 10))
 		end
 	end
 end)
