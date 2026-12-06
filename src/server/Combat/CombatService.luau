@@ -648,18 +648,124 @@ local dashDirs: { [string]: Vector3 } = {
 	R = Vector3.new(1, 0, 0),
 }
 
+-- Nearest enemy inside the lunge cone in front of the dasher (stale-position tolerant: it only steers).
+local function lungeTarget(ent: Entity, dir: Vector3): Entity?
+	local best: Entity? = nil
+	local bestDist = Config.Dash.LungeRange
+	for _, e in entities do
+		if e ~= ent and e.Alive then
+			local gap = e.Root.Position - ent.Root.Position
+			local flatGap = Vector3.new(gap.X, 0, gap.Z)
+			local d = flatGap.Magnitude
+			if d > 0.5 and d < bestDist and flatGap.Unit:Dot(dir) >= Config.Dash.LungeDot then
+				best, bestDist = e, d
+			end
+		end
+	end
+	return best
+end
+
+-- First enemy the dasher is touching (flat distance <= StopDistance, roughly in front).
+local function contactEnemy(ent: Entity, dir: Vector3): Entity?
+	local best: Entity? = nil
+	local bestDist = Config.Dash.StopDistance
+	for _, e in entities do
+		if e ~= ent and e.Alive then
+			local gap = e.Root.Position - ent.Root.Position
+			local flatGap = Vector3.new(gap.X, 0, gap.Z)
+			local d = flatGap.Magnitude
+			if d <= bestDist and (d < 0.6 or flatGap.Unit:Dot(dir) >= 0.2) then
+				best, bestDist = e, d
+			end
+		end
+	end
+	return best
+end
+
 function CombatService.Dash(ent: Entity, dirKey: string): boolean
 	local t = now()
 	local local_ = dashDirs[dirKey]
 	if not local_ or not States.Can(ent.State, "Dash") or t < ent.DashReadyAt then
 		return false
 	end
+	local profile = if dirKey == "F" then Config.Dash.Forward else Config.Dash.Side
 	ent.DashReadyAt = t + Config.Dash.Cooldown
-	setState(ent, "Dashing", Config.Dash.Duration + Config.Dash.Recovery)
-	local flat = ent.Root.CFrame:VectorToWorldSpace(local_)
-	flat = Vector3.new(flat.X, 0, flat.Z).Unit
-	CombatService.Push(ent, flat * Config.Dash.Speed, Config.Dash.Duration, true)
-	fx("Dash", ent.Model, dirKey)
+	setState(ent, "Dashing", profile.Duration + Config.Dash.Recovery + 0.1)
+	local seq = ent.Seq
+	if dirKey == "F" then
+		CombatService.TakeControl(ent) -- server simulates the lunge so contact checks use real positions
+	end
+	local dir = ent.Root.CFrame:VectorToWorldSpace(local_)
+	dir = Vector3.new(dir.X, 0, dir.Z).Unit
+	local target = if dirKey == "F" then lungeTarget(ent, dir) else nil
+	if target then
+		local gap = target.Root.Position - ent.Root.Position
+		dir = Vector3.new(gap.X, 0, gap.Z).Unit -- lunge starts already aimed at them
+	end
+
+	clearMover(ent)
+	local att = Instance.new("Attachment")
+	att.Name = "CombatPushAttachment"
+	att.Parent = ent.Root
+	local lv = Instance.new("LinearVelocity")
+	lv.Name = "CombatPush"
+	lv.Attachment0 = att
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.MaxForce = 1e7
+	lv.VectorVelocity = dir * profile.Speed
+	lv.Parent = ent.Root
+	ent.Mover = lv
+	fx("Dash", ent.Model, dirKey, dir)
+
+	task.spawn(function()
+		local t0 = os.clock()
+		local hitVictim: Entity? = nil
+		while ent.Alive and ent.Mover == lv and ent.Seq == seq do
+			local el = os.clock() - t0
+			if el >= profile.Duration then
+				break
+			end
+			if dirKey == "F" then
+				hitVictim = contactEnemy(ent, dir)
+				if hitVictim then
+					break -- reached someone: stop on them
+				end
+			end
+			if target and target.Alive then
+				local gap = target.Root.Position - ent.Root.Position
+				local flatGap = Vector3.new(gap.X, 0, gap.Z)
+				if flatGap.Magnitude > 0.1 then
+					dir = dir:Lerp(flatGap.Unit, 0.3).Unit -- steer into the target
+				end
+			end
+			lv.VectorVelocity = dir * (profile.Speed * math.exp(-profile.Decay * el))
+			task.wait()
+		end
+		if ent.Mover == lv then
+			lv.VectorVelocity = Vector3.zero -- hold still briefly so owner-simulated characters brake too
+			task.delay(0.07, function()
+				if ent.Mover == lv then
+					clearMover(ent)
+				end
+			end)
+		end
+		if hitVictim and ent.Alive and ent.Seq == seq then
+			CombatService.ApplyHit(ent, hitVictim, {
+				Base = Config.Dash.ContactDamage,
+				Direction = dir,
+				Hitstun = Config.Dash.ContactStun,
+				Velocity = dir * 14,
+				PushTime = 0.12,
+				Brake = true,
+				Kind = "dash_lunge",
+				Strength = 0.8,
+			})
+		end
+		task.wait(Config.Dash.Recovery)
+		if ent.Seq == seq and ent.State == "Dashing" then
+			setState(ent, "Idle")
+		end
+	end)
 	return true
 end
 

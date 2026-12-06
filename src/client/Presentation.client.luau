@@ -11,6 +11,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clips = require(Shared.Animation.Clips)
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
+local ImpactFrame =
+	require(script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("ImpactFrame"))
 local Fx = Remotes:WaitForChild("Fx") :: RemoteEvent
 
 local player = Players.LocalPlayer
@@ -217,7 +219,7 @@ local SFX = {
 
 -- Camera feedback: bounded, only for events involving the local player.
 local shakeMag = 0
-local SHAKE_CAP = 1.6
+local SHAKE_CAP = 2.6
 local leanOffset = Vector3.zero -- camera-space push along the attack direction; springs back to zero
 RunService.RenderStepped:Connect(function(dt)
 	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -305,8 +307,11 @@ handlers.Hit = function(
 	if involvesMe(victim, attacker) then
 		shakeMag = math.max(
 			shakeMag,
-			math.min(SHAKE_CAP, if finisher then 0.7 + 0.35 * strength else 0.25 + 0.3 * strength)
+			math.min(SHAKE_CAP, if finisher then 1.5 + 0.6 * strength else 0.65 + 0.5 * strength)
 		)
+		if finisher then
+			ImpactFrame.FovPunch(7, 0.3)
+		end
 		local cam = Workspace.CurrentCamera
 		if cam and dir.Magnitude > 0.01 then
 			local d = cam.CFrame:VectorToObjectSpace(dir.Unit)
@@ -348,10 +353,13 @@ handlers.GuardBreak = function(model: Model, pos: Vector3)
 	end
 end
 
-handlers.Dash = function(model: Model, dirKey: string)
+handlers.Dash = function(model: Model, dirKey: string, dir: Vector3?)
 	stopAllActions(model)
 	play(model, "Dash" .. dirKey)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root and dir and dirKey == "F" and involvesMe(model) then
+		root.CFrame = CFrame.lookAt(root.Position, root.Position + Vector3.new(dir.X, 0, dir.Z)) -- face the lunge
+	end
 	if root then
 		dust(root.Position - Vector3.new(0, 2.6, 0), 0.9)
 		sound(SFX.Dash, root, 0.4, 1.4)

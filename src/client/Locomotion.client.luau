@@ -280,3 +280,32 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 end)
+
+-- Camera watchdog: if the camera is left Scriptable without a cinematic owning it (script error, interrupted
+-- sequence, respawn mid-cinematic), hand it back to the player's character after a short grace period.
+local scriptableSince: number? = nil
+RunService.RenderStepped:Connect(function()
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	if
+		cam.CameraType == Enum.CameraType.Scriptable
+		and player:GetAttribute("CinematicCamera") ~= true
+	then
+		local now = os.clock()
+		scriptableSince = scriptableSince or now
+		if now - scriptableSince > 0.6 then
+			scriptableSince = nil
+			local c = player.Character
+			local hum = c and c:FindFirstChildOfClass("Humanoid")
+			cam.CameraType = Enum.CameraType.Custom
+			if hum then
+				cam.CameraSubject = hum
+			end
+			cam.FieldOfView = 70
+		end
+	else
+		scriptableSince = nil
+	end
+end)

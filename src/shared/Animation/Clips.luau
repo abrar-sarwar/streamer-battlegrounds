@@ -2808,6 +2808,41 @@ do
 		return x * x * (3 - 2 * x)
 	end
 
+	-- Follow-through / overlapping action: head, forearms and hands trail the torso and upper arms by a few
+	-- frames, hands flop with the forearm's lag. `len`/`looped` decide how t - lag wraps.
+	local function lagged(
+		len: number,
+		looped: boolean,
+		fn: (number) -> { [string]: PoseSpec }
+	): (number) -> { [string]: PoseSpec }
+		local function at(t: number): { [string]: PoseSpec }
+			if looped then
+				t = t % len
+			else
+				t = math.clamp(t, 0, len)
+			end
+			return fn(t)
+		end
+		return function(t: number): { [string]: PoseSpec }
+			local p = fn(t)
+			local h = at(t - 0.075)
+			local f = at(t - 0.05)
+			for c = 1, 3 do
+				p.Head[c] = p.Head[c] * 0.3 + h.Head[c] * 0.7
+				for _, side in { "Right", "Left" } do
+					local lo = side .. "LowerArm"
+					p[lo][c] = p[lo][c] * 0.45 + f[lo][c] * 0.55
+				end
+			end
+			for _, side in { "Right", "Left" } do
+				local lo = side .. "LowerArm"
+				local drag = f[lo][1] - p[lo][1]
+				p[side .. "Hand"][1] += math.clamp(drag * 0.9, -30, 30)
+			end
+			return p
+		end
+	end
+
 	local HAND_ON_HIP = { LeftUpperArm = { -8, 0, -32 }, LeftLowerArm = { 85, 0, 0 } }
 
 	-- ───────── 0-1.6: green apple pops into the right hand (palm-up catch, excited left hand) ─────────
@@ -2881,8 +2916,11 @@ do
 				}),
 			},
 		}
-		DEFS.AwakenApple =
-			{ Length = 1.6, Priority = A4, Frames = bake(1.6, 30, spline(1.6, false, keys)) }
+		DEFS.AwakenApple = {
+			Length = 1.6,
+			Priority = A4,
+			Frames = bake(1.6, 60, lagged(1.6, false, spline(1.6, false, keys))),
+		}
 	end
 
 	-- ───────── 1.6-5.0 (clip 0-3.4): apple to the mouth, four bites with chew bobs, swallow, grin ─────────
@@ -2958,7 +2996,8 @@ do
 		for _, b in BITES do
 			marks[b] = "Bite"
 		end
-		DEFS.AwakenEat = { Length = 3.4, Priority = A4, Frames = bake(3.4, 30, fn, marks) }
+		DEFS.AwakenEat =
+			{ Length = 3.4, Priority = A4, Frames = bake(3.4, 60, lagged(3.4, false, fn), marks) }
 	end
 
 	-- ───────── 5-8: laughing, head thrown back, shoulders shaking, hands on belly (loop 0.6 s = 3 ha's) ─────────
@@ -3000,8 +3039,12 @@ do
 			add(p, "LowerTorso", 5, -kneeBob)
 			return p
 		end
-		DEFS.AwakenLaugh =
-			{ Length = 0.6, Looped = true, Priority = A4, Frames = bake(0.6, 60, fn) }
+		DEFS.AwakenLaugh = {
+			Length = 0.6,
+			Looped = true,
+			Priority = A4,
+			Frames = bake(0.6, 60, lagged(0.6, true, fn)),
+		}
 	end
 
 	-- ───────── 8-12.5: haki goes crazy: deep wide crouch, flexed arms pumping, whole body vibrating (loop 0.5 s) ─────────
@@ -3023,7 +3066,7 @@ do
 			local p = base(t)
 			local ph = t / 0.25 * TAU2 -- 2 big pumps per loop
 			local pump = math.sin(ph)
-			local jit = math.sin(t / 0.5 * TAU2 * 8) -- 16 Hz vibration at clip speed 1
+			local jit = math.sin(t / 0.5 * TAU2 * 4) -- 8 Hz vibration at clip speed 1
 			add(p, "RightUpperArm", 3, 20 * pump)
 			add(p, "LeftUpperArm", 3, -20 * pump)
 			add(p, "RightLowerArm", 1, -14 * pump)
@@ -3036,8 +3079,12 @@ do
 			add(p, "LowerTorso", 5, 0.06 * math.sin(ph))
 			return p
 		end
-		DEFS.AwakenCharge =
-			{ Length = 0.5, Looped = true, Priority = A4, Frames = bake(0.5, 60, fn) }
+		DEFS.AwakenCharge = {
+			Length = 0.5,
+			Looped = true,
+			Priority = A4,
+			Frames = bake(0.5, 60, lagged(0.5, true, fn)),
+		}
 	end
 
 	-- ───────── 12.5-16: rubber bounce (loop 0.5 s per hop; marker "Land" just after touchdown) ─────────
@@ -3045,7 +3092,7 @@ do
 		local D, H = 0.8, 1.3
 		local function fn(t: number): { [string]: PoseSpec }
 			local phi = t / 0.5
-			local lift = math.sin(math.pi * phi) ^ 0.75
+			local lift = (0.5 - 0.5 * math.cos(phi * TAU2)) ^ 0.85
 			local py = -D + (H + D) * lift
 			local kc = math.clamp(-py / D, 0, 1) -- crouch while in contact
 			local air = math.clamp(py / H, 0, 1) -- 0 at take-off, 1 at the apex
@@ -3076,7 +3123,7 @@ do
 			Length = 0.5,
 			Looped = true,
 			Priority = A4,
-			Frames = bake(0.5, 60, fn, { [0.03] = "Land" }),
+			Frames = bake(0.5, 60, lagged(0.5, true, fn), { [0.03] = "Land" }),
 		}
 	end
 
@@ -3142,8 +3189,11 @@ do
 			},
 			{ T = 0.9, Pose = HERO },
 		}
-		DEFS.AwakenReveal =
-			{ Length = 0.9, Priority = A4, Frames = bake(0.9, 30, spline(0.9, false, keys)) }
+		DEFS.AwakenReveal = {
+			Length = 0.9,
+			Priority = A4,
+			Frames = bake(0.9, 60, lagged(0.9, false, spline(0.9, false, keys))),
+		}
 	end
 
 	-- ───────── 16.9-18: hero pose: arms flung wide, chest out, big laugh loop (1.2 s) ─────────
@@ -3165,7 +3215,12 @@ do
 			add(p, "LowerTorso", 3, 3 * math.sin(t / 1.2 * TAU2))
 			return p
 		end
-		DEFS.AwakenPose = { Length = 1.2, Looped = true, Priority = A4, Frames = bake(1.2, 30, fn) }
+		DEFS.AwakenPose = {
+			Length = 1.2,
+			Looped = true,
+			Priority = A4,
+			Frames = bake(1.2, 60, lagged(1.2, true, fn)),
+		}
 	end
 end
 -- [[CLIPS:AWAKENING]]
@@ -4460,6 +4515,132 @@ end
 
 Clips.Defs = DEFS
 
+-- Smoothing pass ("Moon Animator style" curves): hand-keyed clips have few keyframes, so Roblox's per-pose
+-- easing produces stop-and-go motion. Resample every sparse clip through monotone cubic (Fritsch-Carlson)
+-- curves per channel at a dense frame rate: smooth, no overshoot ringing, holds stay held, keys and markers
+-- are hit exactly. Clips that are already baked (dense) are left alone.
+local function monotoneTangents(ts: { number }, vs: { number }): { number }
+	local n = #ts
+	local m: { number } = table.create(n, 0)
+	if n < 2 then
+		return m
+	end
+	local d: { number } = {}
+	for i = 1, n - 1 do
+		d[i] = (vs[i + 1] - vs[i]) / math.max(ts[i + 1] - ts[i], 1e-6)
+	end
+	m[1] = d[1]
+	m[n] = d[n - 1]
+	for i = 2, n - 1 do
+		if d[i - 1] * d[i] <= 0 then
+			m[i] = 0
+		else
+			m[i] = (d[i - 1] + d[i]) / 2
+		end
+	end
+	for i = 1, n - 1 do
+		if d[i] == 0 then
+			m[i], m[i + 1] = 0, 0
+		else
+			local a, b = m[i] / d[i], m[i + 1] / d[i]
+			local h = math.sqrt(a * a + b * b)
+			if h > 3 then
+				local k = 3 / h
+				m[i], m[i + 1] = k * a * d[i], k * b * d[i]
+			end
+		end
+	end
+	return m
+end
+
+local function resample(def: Clip): Clip
+	local frames = def.Frames
+	if #frames < 2 or #frames >= 40 then
+		return def
+	end
+	local ts: { number } = {}
+	local partsSeen: { [string]: boolean } = {}
+	for i, f in frames do
+		ts[i] = f.T
+		for part in f.Pose do
+			partsSeen[part] = true
+		end
+	end
+	-- per part/channel tangents
+	local chan: { [string]: { vs: { { number } }, ms: { { number } } } } = {}
+	for part in partsSeen do
+		local vs: { { number } } = {}
+		local ms: { { number } } = {}
+		for c = 1, 6 do
+			local col: { number } = {}
+			for i, f in frames do
+				local spec = f.Pose[part]
+				col[i] = if spec then (spec[c] or 0) else 0
+			end
+			vs[c] = col
+			ms[c] = monotoneTangents(ts, col)
+		end
+		chan[part] = { vs = vs, ms = ms }
+	end
+	local last = ts[#ts]
+	local rate = if last <= 1.6 then 60 else 40
+	local times: { number } = {}
+	local seen: { [number]: boolean } = {}
+	local function add(t: number)
+		local k = math.floor(t * 1e4 + 0.5)
+		if not seen[k] then
+			seen[k] = true
+			table.insert(times, k / 1e4)
+		end
+	end
+	for _, t in ts do
+		add(t)
+	end
+	for i = 0, math.floor(last * rate) do
+		add(i / rate)
+	end
+	table.sort(times)
+	local markers: { [number]: string } = {}
+	for _, f in frames do
+		if f.Marker then
+			markers[math.floor(f.T * 1e4 + 0.5)] = f.Marker
+		end
+	end
+	local out: { Frame } = {}
+	local seg = 1
+	for _, t in times do
+		while seg < #ts - 1 and t > ts[seg + 1] do
+			seg += 1
+		end
+		local t0, t1 = ts[seg], ts[seg + 1]
+		local h = math.max(t1 - t0, 1e-6)
+		local u = math.clamp((t - t0) / h, 0, 1)
+		local u2, u3 = u * u, u * u * u
+		local h00, h10, h01, h11 = 2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, -2 * u3 + 3 * u2, u3 - u2
+		local pose: { [string]: PoseSpec } = {}
+		for part, ch in chan do
+			local spec: PoseSpec = table.create(6, 0)
+			for c = 1, 6 do
+				local v0, v1 = ch.vs[c][seg], ch.vs[c][seg + 1]
+				spec[c] = h00 * v0
+					+ h10 * h * ch.ms[c][seg]
+					+ h01 * v1
+					+ h11 * h * ch.ms[c][seg + 1]
+			end
+			pose[part] = spec
+		end
+		table.insert(out, {
+			T = t,
+			Pose = pose,
+			Ease = Enum.PoseEasingStyle.Linear,
+			Dir = Enum.PoseEasingDirection.Out,
+			Marker = markers[math.floor(t * 1e4 + 0.5)],
+		})
+	end
+	return { Length = def.Length, Looped = def.Looped, Priority = def.Priority, Frames = out }
+end
+Clips.Resample = resample
+
 local function buildSequence(name: string, def: Clip): KeyframeSequence
 	local ks = Instance.new("KeyframeSequence")
 	ks.Name = name
@@ -4520,7 +4701,7 @@ function Clips.GetId(name: string): string?
 	if not def then
 		return nil
 	end
-	local ks = buildSequence(name, def)
+	local ks = buildSequence(name, resample(def))
 	local ok, id = pcall(function()
 		return KeyframeSequenceProvider:RegisterKeyframeSequence(ks)
 	end)

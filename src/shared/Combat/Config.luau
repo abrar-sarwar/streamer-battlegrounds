@@ -49,11 +49,18 @@ local Config = {
 		FrontDot = 0.0, -- attacker must be in front of the blocker's facing (dot > this)
 	},
 
+	-- Q dash is a lunge: explosive start that decays (fast, then slow, slow, slow). Distance travelled is
+	-- Speed / Decay * (1 - e^(-Decay * Duration)): forward ~36 studs, side/back ~20.
 	Dash = {
 		Cooldown = 2.5,
-		Speed = 72,
-		Duration = 0.22,
-		Recovery = 0.1,
+		Recovery = 0.08,
+		Forward = { Speed = 170, Decay = 4.5, Duration = 0.65 },
+		Side = { Speed = 100, Decay = 4.5, Duration = 0.5 },
+		LungeRange = 45, -- forward dash homes toward an enemy this close...
+		LungeDot = 0.5, -- ...inside this cone (cos of half-angle: 60 degrees)
+		StopDistance = 4.5, -- and stops here so the follow-up M1 connects
+		ContactStun = 1.0, -- a lunge that reaches an enemy stuns them this long (blocked lunges just stop)
+		ContactDamage = 0, -- the lunge is a gap-closer: stun only
 	},
 
 	Recover = { -- evasive recovery out of ragdoll
