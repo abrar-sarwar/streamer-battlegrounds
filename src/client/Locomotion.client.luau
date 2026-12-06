@@ -309,3 +309,26 @@ RunService.RenderStepped:Connect(function()
 		scriptableSince = nil
 	end
 end)
+
+-- Speed Blitz run-back: the caster flips 180 degrees, so ease the camera yaw around him until it looks the way he
+-- faces (he stays framed, no snap). Attribute "BlitzCam" is set by the server runner for the return leg only; the
+-- default camera re-reads Camera.CFrame every frame, so the rotation persists and nothing needs releasing.
+RunService:BindToRenderStep("BlitzCamFollow", Enum.RenderPriority.Camera.Value + 2, function(dt)
+	local c = player.Character
+	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local cam = Workspace.CurrentCamera
+	if not c or not root or not cam or c:GetAttribute("BlitzCam") ~= true then
+		return
+	end
+	if cam.CameraType == Enum.CameraType.Scriptable then
+		return
+	end
+	local face = root.CFrame.LookVector
+	local look = cam.CFrame.LookVector
+	local want = math.atan2(-face.X, -face.Z)
+	local have = math.atan2(-look.X, -look.Z)
+	local delta = (want - have + math.pi) % (2 * math.pi) - math.pi
+	local step = delta * (1 - math.exp(-6 * math.min(dt, 0.1)))
+	local pivot = CFrame.new(root.Position)
+	cam.CFrame = pivot * CFrame.Angles(0, step, 0) * pivot:Inverse() * cam.CFrame
+end)

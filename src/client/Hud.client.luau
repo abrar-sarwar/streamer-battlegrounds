@@ -67,91 +67,167 @@ local root = new("Frame", {
 	Name = "Root",
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -14),
-	Size = UDim2.fromOffset(420, 150),
+	Size = UDim2.fromOffset(460, 168),
 	BackgroundTransparency = 1,
 }, gui) :: Frame
 
--- Health bar (above the ultimate bar)
-local healthBack = new("Frame", {
-	Name = "Health",
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 0),
-	Size = UDim2.fromOffset(380, 16),
-	BackgroundColor3 = Color3.fromRGB(18, 18, 22),
-	BorderSizePixel = 0,
-}, root) :: Frame
-new("UICorner", { CornerRadius = UDim.new(0, 5) }, healthBack)
-new(
-	"UIStroke",
-	{ Color = Color3.fromRGB(0, 0, 0), Thickness = 1.5, Transparency = 0.3 },
-	healthBack
-)
-local healthTrail = new("Frame", {
-	Size = UDim2.fromScale(1, 1),
-	BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-	BackgroundTransparency = 0.4,
-	BorderSizePixel = 0,
-}, healthBack) :: Frame
-new("UICorner", { CornerRadius = UDim.new(0, 5) }, healthTrail)
-local healthFill = new(
-	"Frame",
-	{ Size = UDim2.fromScale(1, 1), BackgroundColor3 = healthColor(1), BorderSizePixel = 0 },
-	healthBack
-) :: Frame
-new("UICorner", { CornerRadius = UDim.new(0, 5) }, healthFill)
+local BAR_DARK = Color3.fromRGB(12, 12, 18)
 
--- Ultimate bar
-local ultBack = new("Frame", {
-	Name = "Ultimate",
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 26),
-	Size = UDim2.fromOffset(300, 12),
-	BackgroundColor3 = Color3.fromRGB(18, 18, 22),
-	BorderSizePixel = 0,
-}, root) :: Frame
-new("UICorner", { CornerRadius = UDim.new(0, 5) }, ultBack)
-local ultStroke = new(
-	"UIStroke",
-	{ Color = Color3.fromRGB(0, 0, 0), Thickness = 1.5, Transparency = 0.3 },
-	ultBack
-) :: UIStroke
+-- Glossy bar shell: dark inset, soft outline, subtle top-to-bottom shading.
+local function barShell(name: string, pos: UDim2, size: UDim2, radius: number): Frame
+	local f = new("Frame", {
+		Name = name,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = pos,
+		Size = size,
+		BackgroundColor3 = BAR_DARK,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+	}, root) :: Frame
+	new("UICorner", { CornerRadius = UDim.new(0, radius) }, f)
+	new("UIGradient", {
+		Color = ColorSequence.new(Color3.fromRGB(34, 34, 46), Color3.fromRGB(8, 8, 12)),
+		Rotation = 90,
+	}, f)
+	return f
+end
+local function outline(parent: Frame, color: Color3, thickness: number, radius: number): UIStroke
+	-- stroke on a transparent sibling frame so the clipped bar keeps its shape
+	local o = new("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 8,
+	}, parent.Parent) :: Frame
+	o.AnchorPoint = parent.AnchorPoint
+	o.Position = parent.Position
+	o.Size = parent.Size
+	new("UICorner", { CornerRadius = UDim.new(0, radius) }, o)
+	return new(
+			"UIStroke",
+			{ Color = color, Thickness = thickness, Transparency = 0.15 },
+			o
+		) :: UIStroke
+end
+local function gloss(parent: Frame)
+	local g = new("Frame", {
+		Size = UDim2.fromScale(1, 0.45),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.82,
+		BorderSizePixel = 0,
+		ZIndex = 5,
+	}, parent) :: Frame
+	new("UIGradient", {
+		Transparency = NumberSequence.new(0.2, 1),
+		Rotation = 90,
+	}, g)
+end
+
+-- Ultimate bar (top)
+local ultBack = barShell("Ultimate", UDim2.new(0.5, 0, 0, 14), UDim2.fromOffset(330, 16), 8)
+local ultStroke = outline(ultBack, Color3.fromRGB(70, 56, 30), 2, 8)
 local ultFill = new("Frame", {
 	Size = UDim2.fromScale(0, 1),
-	BackgroundColor3 = Color3.fromRGB(255, 170, 40),
+	BackgroundColor3 = Color3.new(1, 1, 1),
 	BorderSizePixel = 0,
+	ZIndex = 3,
 }, ultBack) :: Frame
-new("UICorner", { CornerRadius = UDim.new(0, 5) }, ultFill)
+local ultGrad = new("UIGradient", {
+	Color = ColorSequence.new(Color3.fromRGB(255, 120, 30), Color3.fromRGB(255, 220, 90)),
+}, ultFill) :: UIGradient
+gloss(ultBack)
+for i = 1, 3 do -- quarter ticks
+	new("Frame", {
+		Position = UDim2.fromScale(i / 4, 0),
+		Size = UDim2.new(0, 2, 1, 0),
+		BackgroundColor3 = BAR_DARK,
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, ultBack)
+end
+local ultShine = new("Frame", {
+	Size = UDim2.fromScale(0.25, 1),
+	Position = UDim2.fromScale(-0.3, 0),
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	BackgroundTransparency = 0.55,
+	BorderSizePixel = 0,
+	ZIndex = 7,
+	Visible = false,
+	Rotation = 0,
+}, ultBack) :: Frame
+new("UIGradient", {
+	Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	}),
+}, ultShine)
 local ultName = new("TextLabel", {
-	Position = UDim2.new(0, 0, 0, -14),
-	Size = UDim2.new(1, 0, 0, 12),
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 0, 11),
+	Size = UDim2.fromOffset(330, 12),
 	BackgroundTransparency = 1,
 	Font = Enum.Font.GothamBlack,
-	TextSize = 10,
-	TextColor3 = Color3.fromRGB(255, 210, 120),
+	TextSize = 11,
+	TextColor3 = Color3.fromRGB(255, 214, 130),
 	Text = speed.UltimateName,
-	TextTransparency = 0.25,
-}, ultBack) :: TextLabel
+	TextTransparency = 0.2,
+}, root) :: TextLabel
+new("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1.2, Transparency = 0.2 }, ultName)
 local prompt = new("TextLabel", {
 	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(1, 8, 0.5, 0),
-	Size = UDim2.fromOffset(26, 20),
+	Position = UDim2.new(0.5, 175, 0, 22),
+	Size = UDim2.fromOffset(28, 24),
 	BackgroundColor3 = Color3.fromRGB(255, 200, 60),
 	Font = Enum.Font.GothamBlack,
-	TextSize = 14,
+	TextSize = 15,
 	TextColor3 = Color3.fromRGB(30, 20, 0),
 	Text = "G",
 	Visible = false,
-}, ultBack) :: TextLabel
-new("UICorner", { CornerRadius = UDim.new(0, 6) }, prompt)
+}, root) :: TextLabel
+new("UICorner", { CornerRadius = UDim.new(0, 7) }, prompt)
+new("UIStroke", { Color = Color3.fromRGB(255, 245, 190), Thickness = 1.5 }, prompt)
+
+-- Health bar (directly above the ability slots)
+local healthBack = barShell("Health", UDim2.new(0.5, 0, 0, 40), UDim2.fromOffset(440, 26), 9)
+local healthOutline = outline(healthBack, Color3.fromRGB(0, 0, 0), 2.5, 9)
+local healthTrail = new("Frame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+	BackgroundTransparency = 0.35,
+	BorderSizePixel = 0,
+	ZIndex = 2,
+}, healthBack) :: Frame
+local healthFill = new("Frame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = healthColor(1),
+	BorderSizePixel = 0,
+	ZIndex = 3,
+}, healthBack) :: Frame
+new("UIGradient", {
+	Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 150)),
+	Rotation = 90,
+}, healthFill) -- darkens the lower half so the bar reads as a tube
+gloss(healthBack)
+for i = 1, 9 do -- subtle segment ticks
+	new("Frame", {
+		Position = UDim2.fromScale(i / 10, 0.55),
+		Size = UDim2.new(0, 1, 0.45, 0),
+		BackgroundColor3 = BAR_DARK,
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	}, healthBack)
+end
 
 -- Ability slots
-local slots: { { Frame: Frame, Name: TextLabel, Cool: Frame, Key: TextLabel } } = {}
+local slots: { { Frame: Frame, Name: TextLabel, Cool: Frame, Key: TextLabel, Accent: Frame } } = {}
 local KEYS = { "1", "2", "3", "4" }
 local row = new("Frame", {
 	Name = "Slots",
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, 0),
-	Size = UDim2.fromOffset(400, 84),
+	Size = UDim2.fromOffset(440, 86),
 	BackgroundTransparency = 1,
 }, root) :: Frame
 new("UIListLayout", {
@@ -161,44 +237,69 @@ new("UIListLayout", {
 }, row)
 for i = 1, 4 do
 	local f = new("Frame", {
-		Size = UDim2.fromOffset(90, 80),
-		BackgroundColor3 = Color3.fromRGB(28, 28, 36),
+		Size = UDim2.fromOffset(102, 82),
+		BackgroundColor3 = Color3.new(1, 1, 1),
 		BorderSizePixel = 0,
 		LayoutOrder = i,
+		ClipsDescendants = true,
 	}, row) :: Frame
-	new("UICorner", { CornerRadius = UDim.new(0, 8) }, f)
-	new("UIStroke", { Color = Color3.fromRGB(255, 255, 255), Transparency = 0.8, Thickness = 1 }, f)
+	new("UICorner", { CornerRadius = UDim.new(0, 10) }, f)
+	new("UIGradient", {
+		Color = ColorSequence.new(Color3.fromRGB(46, 46, 62), Color3.fromRGB(16, 16, 24)),
+		Rotation = 90,
+	}, f)
+	new("UIStroke", {
+		Color = Color3.fromRGB(255, 255, 255),
+		Transparency = 0.82,
+		Thickness = 1.5,
+		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	}, f)
+	local accent = new("Frame", {
+		Size = UDim2.new(1, 0, 0, 4),
+		BackgroundColor3 = Color3.fromRGB(255, 200, 80),
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, f) :: Frame
+	local badge = new("Frame", {
+		Position = UDim2.fromOffset(7, 10),
+		Size = UDim2.fromOffset(22, 22),
+		BackgroundColor3 = Color3.fromRGB(10, 10, 14),
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, f) :: Frame
+	new("UICorner", { CornerRadius = UDim.new(0.5, 0) }, badge)
+	new("UIStroke", { Color = Color3.fromRGB(255, 200, 80), Thickness = 1.5 }, badge)
+	local key = new("TextLabel", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.GothamBlack,
+		TextSize = 14,
+		TextColor3 = Color3.fromRGB(255, 200, 80),
+		Text = KEYS[i],
+		ZIndex = 5,
+	}, badge) :: TextLabel
 	local name = new("TextLabel", {
-		Position = UDim2.new(0, 4, 0, 18),
-		Size = UDim2.new(1, -8, 1, -22),
+		Position = UDim2.new(0, 6, 0, 36),
+		Size = UDim2.new(1, -12, 1, -40),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.GothamBold,
-		TextSize = 12,
+		TextSize = 13,
 		TextWrapped = true,
 		TextColor3 = Color3.new(1, 1, 1),
 		Text = "",
+		ZIndex = 4,
 	}, f) :: TextLabel
-	local key = new("TextLabel", {
-		Position = UDim2.new(0, 6, 0, 3),
-		Size = UDim2.fromOffset(20, 14),
-		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBlack,
-		TextSize = 13,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Color3.fromRGB(255, 200, 80),
-		Text = KEYS[i],
-	}, f) :: TextLabel
+	new("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1, Transparency = 0.4 }, name)
 	local cool = new("Frame", {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
 		Size = UDim2.fromScale(1, 0),
 		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.35,
+		BackgroundTransparency = 0.3,
 		BorderSizePixel = 0,
-		ZIndex = 3,
+		ZIndex = 6,
 	}, f) :: Frame
-	new("UICorner", { CornerRadius = UDim.new(0, 8) }, cool)
-	slots[i] = { Frame = f, Name = name, Cool = cool, Key = key }
+	slots[i] = { Frame = f, Name = name, Cool = cool, Key = key, Accent = accent }
 end
 
 -- Cooldown tracking (timing comes from the server; this is display only).
@@ -261,11 +362,15 @@ RunService.RenderStepped:Connect(function()
 	local full = uf >= 0.999 and not awakened and c:GetAttribute("State") ~= "Awakening"
 	prompt.Visible = full
 	local pulse = 0.5 + 0.5 * math.sin(os.clock() * 6)
-	ultStroke.Color = if full then Color3.fromRGB(255, 200, 60) else Color3.new(0, 0, 0)
-	ultStroke.Thickness = if full then 2 + pulse * 1.5 else 1.5
-	ultFill.BackgroundColor3 = if awakened
-		then Color3.fromRGB(255, 90, 60)
-		else Color3.fromRGB(255, 170, 40)
+	ultStroke.Color = if full then Color3.fromRGB(255, 200, 60) else Color3.fromRGB(70, 56, 30)
+	ultStroke.Thickness = if full then 2.5 + pulse * 1.5 else 2
+	ultGrad.Color = if awakened
+		then ColorSequence.new(Color3.fromRGB(255, 50, 50), Color3.fromRGB(255, 150, 90))
+		else ColorSequence.new(Color3.fromRGB(255, 120, 30), Color3.fromRGB(255, 220, 90))
+	ultShine.Visible = full
+	if full then
+		ultShine.Position = UDim2.fromScale(-0.3 + 1.6 * ((os.clock() * 0.8) % 1), 0)
+	end
 
 	local set = if awakened then speed.Awakened else speed.Abilities
 	local t = workspace:GetServerTimeNow()
@@ -280,12 +385,14 @@ RunService.RenderStepped:Connect(function()
 		end
 		slot.Cool.Size = UDim2.fromScale(1, math.clamp(frac, 0, 1))
 		slot.Name.TextTransparency = if frac > 0 then 0.5 else 0
-		slot.Key.TextColor3 = if awakened
+		local accent = if awakened
 			then Color3.fromRGB(255, 110, 80)
 			else Color3.fromRGB(255, 200, 80)
+		slot.Key.TextColor3 = accent
+		slot.Accent.BackgroundColor3 = if frac > 0 then Color3.fromRGB(90, 90, 100) else accent
 		slot.Frame.BackgroundColor3 = if state == "Casting"
-			then Color3.fromRGB(70, 50, 30)
-			else Color3.fromRGB(28, 28, 36)
+			then Color3.fromRGB(255, 215, 170)
+			else Color3.new(1, 1, 1)
 	end
 end)
 

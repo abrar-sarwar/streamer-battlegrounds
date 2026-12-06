@@ -1945,6 +1945,143 @@ do
 			F(0.55, S()),
 		},
 	}
+
+	-- WHIFF CELEBRATION ("SIUUU"): skid, crouch, jump with a full 360 spin, land facing forward with arms spread wide
+	-- and chest out, hold, recover. Takeoff at 0.28 s and landing at ~0.82 s match SpeedBlitz.luau's jump arc.
+	local SUI_SPREAD = S({
+		pF = 0,
+		py = -0.12,
+		hip = { -4, 372, 0 },
+		R = { 0.6, 0, 14 },
+		L = { -0.6, 0, 14 },
+		T = { -24, 12, 0 },
+		H = { -22, -24, 0 },
+		RA = { 30, 0, 80 },
+		RAL = { 5, 0, 0 },
+		LA = { 30, 0, -80 },
+		LAL = { 5, 0, 0 },
+	})
+	DEFS.BlitzSui = {
+		Length = 1.6,
+		Priority = A4,
+		Frames = {
+			F(0, SPRINT),
+			F(
+				0.12,
+				S({ -- skid: sit back on planted feet, arms out
+					pF = -0.1,
+					py = -0.6,
+					hip = { 12, 10, 0 },
+					R = { 1.3, 0, 14 },
+					L = { 0.2, 0, 14 },
+					T = { 10, 6, 0 },
+					H = { 0, -6, 0 },
+					RA = { 40, 0, 60 },
+					RAL = { 40, 0, 0 },
+					LA = { 40, 0, -60 },
+					LAL = { 40, 0, 0 },
+				})
+			),
+			F(
+				0.24,
+				S({ -- load the jump: deep crouch, arms swung back
+					pF = 0.05,
+					py = -0.92,
+					hip = { -6, 14, 0 },
+					R = { 0.5, 0, 10 },
+					L = { -0.4, 0, 10 },
+					T = { -6, 12, 0 },
+					H = { 6, -24, 0 },
+					RA = { -50, 0, 24 },
+					RAL = { 30, 0, 0 },
+					LA = { -50, 0, -24 },
+					LAL = { 30, 0, 0 },
+				})
+			),
+			F(
+				0.32,
+				S({ -- takeoff: stretch up, arms thrown overhead, spin starts
+					pF = 0.0,
+					py = 0.12,
+					hip = { 0, 70, 0 },
+					R = { 0.2, 0.5, 8 },
+					L = { -0.2, 0.5, 8 },
+					T = { -10, 12, 0 },
+					H = { -6, -24, 0 },
+					RA = { 150, 0, 25 },
+					RAL = { 10, 0, 0 },
+					LA = { 150, 0, -25 },
+					LAL = { 10, 0, 0 },
+				})
+			),
+			F(
+				0.46,
+				S({ -- peak: tucked, spinning
+					pF = 0.0,
+					py = 0.2,
+					hip = { 0, 200, 0 },
+					Rr = { 50, -75, 6 },
+					Lr = { 40, -65, 6 },
+					T = { 4, 12, 0 },
+					H = { 4, -24, 0 },
+					RA = { 70, 0, 22 },
+					RAL = { 80, 0, 0 },
+					LA = { 70, 0, -22 },
+					LAL = { 80, 0, 0 },
+				})
+			),
+			F(
+				0.64,
+				S({ -- legs reach for the ground, arms opening
+					pF = 0.0,
+					py = 0.12,
+					hip = { 0, 320, 0 },
+					Rr = { 22, -28, 8 },
+					Lr = { 16, -22, 8 },
+					T = { -10, 12, 0 },
+					H = { -4, -24, 0 },
+					RA = { 60, 0, 66 },
+					RAL = { 20, 0, 0 },
+					LA = { 60, 0, -66 },
+					LAL = { 20, 0, 0 },
+				})
+			),
+			F(
+				0.84,
+				S({ -- touchdown: absorb, chest already coming out
+					pF = 0.05,
+					py = -0.6,
+					hip = { -2, 372, 0 },
+					R = { 0.8, 0, 12 },
+					L = { -0.7, 0, 12 },
+					T = { -14, 12, 0 },
+					H = { -10, -24, 0 },
+					RA = { 40, 0, 68 },
+					RAL = { 20, 0, 0 },
+					LA = { 40, 0, -68 },
+					LAL = { 20, 0, 0 },
+				})
+			),
+			F(0.98, SUI_SPREAD),
+			F(
+				1.24,
+				S({ -- hold with a slight chest breathe
+					pF = 0,
+					py = -0.14,
+					hip = { -4, 372, 0 },
+					R = { 0.6, 0, 14 },
+					L = { -0.6, 0, 14 },
+					T = { -27, 12, 0 },
+					H = { -24, -24, 0 },
+					RA = { 32, 0, 84 },
+					RAL = { 5, 0, 0 },
+					LA = { 32, 0, -84 },
+					LAL = { 5, 0, 0 },
+				})
+			),
+			F(1.6, S({ hip = { 0, 372, 0 } })),
+		},
+	}
 end
 
 DEFS.BlitzRun = {
@@ -3185,6 +3322,9 @@ do
 
 	-- ── bounce (own, len 3.0 = six rubber hops; each hop starts at the deepest crouch; hops get higher) ──
 	local BOUNCE_LEN = 3.0
+	local BELLY_R = { 10, 50, -30 } -- right hand on the belly, elbow out; the left arm mirrors ry/rz
+	local BELLY_L = { 10, -50, 30 }
+	local FOREHEAD_L = { 110, -65, 40 } -- LEFT hand flat on the forehead with the head tilted DOWN (forearm flex 70); mirror of the FK-solved right arm
 	local function bounceOwn(t: number): { [string]: PoseSpec }
 		local D = 0.8
 		local H = 1.0 + 0.55 * math.clamp(t / BOUNCE_LEN, 0, 1.2)
@@ -3219,6 +3359,36 @@ do
 			0,
 		}
 		p.Head = { -5 + 26 * pyn + 4 * math.sin(phi * TAU2 * 2), 0, 0, 0, 0.12 * pyn, 0 }
+		local w = smooth01(t / 0.6) * (1 - smooth01((t - 2.2) / 0.8))
+		if w > 0 then
+			-- lying on his back (LowerTorso pitched back ~80, root dropped to the floor, FK-checked on the rig), rocking and
+			-- bouncing gently, LEFT hand on the head, RIGHT hand on the stomach, legs kicking
+			local lf = 0.5 - 0.5 * math.cos(phi * TAU2)
+			local sw = math.sin(phi * TAU2)
+			local q = full(pose(legs(0), {
+				LowerTorso = {
+					80 + 6 * lf,
+					0,
+					5 * math.sin(t * TAU2 / 1.0),
+					0,
+					-1.5 + 0.4 * lf,
+					0,
+				},
+				UpperTorso = { -8 + 5 * lf + 2.5 * math.sin(t * TAU2 * 9), 0, 0 },
+				Head = { -28 + 3 * math.sin(t * TAU2 * 9 + 1), 0, 0 },
+				RightUpperArm = BELLY_R,
+				RightLowerArm = { 70, 0, 0 },
+				LeftUpperArm = FOREHEAD_L,
+				LeftLowerArm = { 70, 0, 0 },
+				RightUpperLeg = { 58 + 14 * sw, 0, 8 },
+				RightLowerLeg = { -78, 0, 0 },
+				LeftUpperLeg = { 58 - 14 * sw, 0, -8 },
+				LeftLowerLeg = { -78, 0, 0 },
+				RightFoot = { 20, 0, 0 },
+				LeftFoot = { 20, 0, 0 },
+			}))
+			p = mixPose(p, q, w)
+		end
 		return p
 	end
 
@@ -3341,13 +3511,11 @@ do
 	local chargeRaw = join(chargeOwn, bounceRaw, CHARGE_LEN, 0.6)
 
 	-- ── laugh (own, len 4.0): A 0-0.6 chewing ends, shoulders start shaking; B 0.6-1.8 "my stomach hurts": folds forward,
-	-- hips back, head down, both hands clutching the belly, fast tremor; C 1.8-3.0 unfolds, head and chest thrown back, one
-	-- hand slaps the forehead, the other stays on the belly, leaning far back with the legs kicked up; D 3.0-3.4 peak, then
-	-- the join window drops him into the charge crouch. Hand targets solved with FK on the real R15 joints. ──
+	-- hips back, head DOWN, both hands clutching the belly, fast tremor; C 1.8-3.0 still bent over and shaking, the right
+	-- hand goes flat onto his eyes/forehead while the left keeps holding the stomach (head stays tilted down); D 3.0-4.0
+	-- he bounces backward off the ground in two hops (knees bent, hips drifting back, hands unchanged), landing in the
+	-- charge crouch. Hand targets solved with FK on the real R15 joints. ──
 	local LAUGH_LEN = 4.0
-	local BELLY_R = { 10, 50, -30 } -- right hand on the belly, elbow out; the left arm mirrors ry/rz
-	local BELLY_L = { 10, -50, 30 }
-	local FOREHEAD_R = { 140, 100, 20 } -- right hand flat on the forehead (forearm flex 50)
 	local laughKeys: { Key } = {
 		{
 			T = 0,
@@ -3394,69 +3562,87 @@ do
 			}),
 		},
 		{
-			T = 2.35,
-			Pose = pose(legs(0.3, 14), {
-				LowerTorso = { 22, 0, 0, 0, 0.1, 0.2 },
-				UpperTorso = { 8, 0, 0 },
-				Head = { 30, 0, 0 },
-				RightUpperArm = { 80, 70, 10 },
-				RightLowerArm = { 60, 0, 0 },
-				LeftUpperArm = BELLY_L,
+			T = 2.2,
+			Pose = pose(legs(0.5, 14), {
+				LowerTorso = { 0, 0, 0, 0, -0.42, 0.56 },
+				UpperTorso = { -43, 0, 0 },
+				Head = { -32, 0, 0 },
+				RightUpperArm = BELLY_R,
+				RightLowerArm = { 75, 0, 0 },
+				LeftUpperArm = { 60, -40, 30 },
+				LeftLowerArm = { 75, 0, 0 },
+			}),
+		},
+		{
+			T = 2.9,
+			Pose = pose(legs(0.5, 14), {
+				LowerTorso = { 0, 0, 0, 0, -0.42, 0.6 },
+				UpperTorso = { -42, 0, 0 },
+				Head = { -30, 0, 0 },
+				RightUpperArm = BELLY_R,
+				RightLowerArm = { 70, 0, 0 },
+				LeftUpperArm = FOREHEAD_L,
 				LeftLowerArm = { 70, 0, 0 },
 			}),
 		},
 		{
-			T = 3.0,
-			Pose = pose(legs(0), {
-				LowerTorso = { 52, 0, 0, 0, 0.85, 0.3 },
-				UpperTorso = { 18, 0, 0 },
-				Head = { 48, 0, 0 },
-				RightUpperArm = FOREHEAD_R,
-				RightLowerArm = { 50, 0, 0 },
-				LeftUpperArm = BELLY_L,
+			T = 3.25,
+			Pose = pose(legs(0.1, 14), {
+				LowerTorso = { 0, 0, 0, 0, 0.2, 0.95 },
+				UpperTorso = { -36, 0, 0 },
+				Head = { -28, 0, 0 },
+				RightUpperArm = BELLY_R,
+				RightLowerArm = { 70, 0, 0 },
+				LeftUpperArm = FOREHEAD_L,
 				LeftLowerArm = { 70, 0, 0 },
-				RightUpperLeg = { 30, 0, 12 },
-				RightLowerLeg = { -40, 0, 0 },
-				LeftUpperLeg = { 12, 0, -22 },
-				LeftLowerLeg = { -25, 0, 0 },
-				RightFoot = { 20, 0, 0 },
-				LeftFoot = { 10, 0, 0 },
-			}),
-		},
-		{
-			T = 3.4,
-			Pose = pose(legs(0), {
-				LowerTorso = { 64, 0, 0, 0, 1.05, 0.3 },
-				UpperTorso = { 22, 0, 0 },
-				Head = { 55, 0, 0 },
-				RightUpperArm = FOREHEAD_R,
-				RightLowerArm = { 50, 0, 0 },
-				LeftUpperArm = BELLY_L,
-				LeftLowerArm = { 70, 0, 0 },
-				RightUpperLeg = { 42, 0, 30 },
-				RightLowerLeg = { -30, 0, 0 },
-				LeftUpperLeg = { 24, 0, -36 },
-				LeftLowerLeg = { -18, 0, 0 },
+				RightUpperLeg = { 40, 0, 12 },
+				RightLowerLeg = { -70, 0, 0 },
+				LeftUpperLeg = { 40, 0, -12 },
+				LeftLowerLeg = { -70, 0, 0 },
 				RightFoot = { 25, 0, 0 },
-				LeftFoot = { 15, 0, 0 },
+				LeftFoot = { 25, 0, 0 },
+			}),
+		},
+		{
+			T = 3.5,
+			Pose = pose(legs(0.6, 14), {
+				LowerTorso = { 0, 0, 0, 0, -0.51, 1.0 },
+				UpperTorso = { -40, 0, 0 },
+				Head = { -30, 0, 0 },
+				RightUpperArm = BELLY_R,
+				RightLowerArm = { 70, 0, 0 },
+				LeftUpperArm = FOREHEAD_L,
+				LeftLowerArm = { 70, 0, 0 },
+			}),
+		},
+		{
+			T = 3.75,
+			Pose = pose(legs(0.1, 14), {
+				LowerTorso = { 0, 0, 0, 0, 0.2, 1.3 },
+				UpperTorso = { -34, 0, 0 },
+				Head = { -26, 0, 0 },
+				RightUpperArm = BELLY_R,
+				RightLowerArm = { 70, 0, 0 },
+				LeftUpperArm = FOREHEAD_L,
+				LeftLowerArm = { 70, 0, 0 },
+				RightUpperLeg = { 40, 0, 12 },
+				RightLowerLeg = { -70, 0, 0 },
+				LeftUpperLeg = { 40, 0, -12 },
+				LeftLowerLeg = { -70, 0, 0 },
+				RightFoot = { 25, 0, 0 },
+				LeftFoot = { 25, 0, 0 },
 			}),
 		},
 		{
 			T = 4.0,
-			Pose = pose(legs(0), {
-				LowerTorso = { 64, 0, 0, 0, 1.05, 0.3 },
-				UpperTorso = { 22, 0, 0 },
-				Head = { 55, 0, 0 },
-				RightUpperArm = FOREHEAD_R,
-				RightLowerArm = { 50, 0, 0 },
-				LeftUpperArm = BELLY_L,
+			Pose = pose(legs(0.7, 14), {
+				LowerTorso = { 0, 0, 0, 0, -0.6, 1.3 },
+				UpperTorso = { -36, 0, 0 },
+				Head = { -28, 0, 0 },
+				RightUpperArm = BELLY_R,
+				RightLowerArm = { 70, 0, 0 },
+				LeftUpperArm = FOREHEAD_L,
 				LeftLowerArm = { 70, 0, 0 },
-				RightUpperLeg = { 42, 0, 30 },
-				RightLowerLeg = { -30, 0, 0 },
-				LeftUpperLeg = { 24, 0, -36 },
-				LeftLowerLeg = { -18, 0, 0 },
-				RightFoot = { 25, 0, 0 },
-				LeftFoot = { 15, 0, 0 },
 			}),
 		},
 	}
@@ -3473,13 +3659,10 @@ do
 		add(p, "Head", 3, 3 * env * math.sin(t * TAU2 * 4.5))
 		add(p, "LeftUpperArm", 1, 2 * env * f9)
 		add(p, "LowerTorso", 5, 0.035 * env * math.abs(f9))
-		-- floating at the peak: slow bob of the whole body
-		local hover = smooth01((t - 3.0) / 0.4)
-		add(p, "LowerTorso", 5, 0.12 * hover * math.sin((t - 3.0) * TAU2 * 0.9))
 		alive(p, 5 + t, 1 - env)
 		return p
 	end
-	local laughRaw = join(laughOwn, chargeRaw, LAUGH_LEN, 0.6)
+	local laughRaw = join(laughOwn, chargeRaw, LAUGH_LEN, 0.4)
 
 	-- ── eat (own, len 3.4): hand brings the apple to the MOUTH (elbow tucked, forearm ~vertical), 4 bites ──
 	local EAT_LEN = 3.4

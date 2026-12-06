@@ -520,11 +520,61 @@ abilityFx.speed_blitz = function(model, stage)
 		stop(model, "BlitzRun")
 		play(model, "BlitzPunchHeavy", 1, 0.04)
 		sound(SFX.Swing, root, 0.8, 0.7)
+	elseif stage == "Sui" then
+		stop(model, "BlitzRun")
+		play(model, "BlitzSui", 1, 0.05)
+		dust(floorPos, 2.2)
+		sound(SFX.Dash, root, 0.7, 0.8)
+	elseif stage == "SuiLand" then
+		-- landing: ground ring, dust and the "SIUUU" text pop above his head
+		local ground = root.Position - Vector3.new(0, 2.8, 0)
+		ring(ground, 10, Color3.fromRGB(240, 240, 245))
+		dust(ground, 2.4)
+		sound("rbxasset://sounds/bass.wav", root, 0.9, 1.4)
+		if involvesMe(model) then
+			shakeMag = math.max(shakeMag, 1.0)
+		end
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.fromOffset(260, 90)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, 4.2, 0)
+		gui.AlwaysOnTop = true
+		gui.Adornee = root
+		local scale = Instance.new("UIScale")
+		scale.Scale = 0.1
+		scale.Parent = gui
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Text = "SIUUU"
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.TextStrokeColor3 = Color3.new(0, 0, 0)
+		label.TextStrokeTransparency = 0
+		label.Parent = gui
+		gui.Parent = root
+		TweenService:Create(
+			scale,
+			TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1 }
+		):Play()
+		task.delay(1.0, function()
+			TweenService
+				:Create(
+					label,
+					TweenInfo.new(0.3),
+					{ TextTransparency = 1, TextStrokeTransparency = 1 }
+				)
+				:Play()
+		end)
+		Debris:AddItem(gui, 1.4)
 	elseif stage == "End" then
+		stop(model, "BlitzSui")
 		stop(model, "BlitzRun")
 		stop(model, "BlitzSet")
 		stop(model, "BlitzTrip")
 		stop(model, "BlitzTurn")
+		stop(model, "BlitzPunchHeavy")
 	end
 end
 

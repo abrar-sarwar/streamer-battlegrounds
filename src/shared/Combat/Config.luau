@@ -17,6 +17,9 @@ local Config = {
 		Counter = 2,
 		Kill = 10,
 		AwakenDuration = 60, -- seconds of awakened play (owner: at least 1 minute); meter drains linearly across this
+		PopTime = 16.1, -- seconds into the cinematic when the arena blast goes off (matches Awakening.client pop)
+		BlastRadius = 45, -- studs; everyone in range is shoved outward
+		BlastPush = 34, -- studs/s outward at the centre (halves at the edge): knocks enemies back, doesn't launch them
 		TransformTime = 18, -- cinematic (spec said 4.5; owner wants 15-20s); awakened clock starts after it
 	},
 

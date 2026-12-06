@@ -50,7 +50,6 @@ local HOP = 0.5 -- bounce clip loop length (design seconds); "Land" marker sits 
 local BITE_TIMES = { 2.35, 2.95, 3.55, 4.15 } -- fallbacks for the "Bite" markers (clip bites at 0.75+0.6k from T_EAT)
 
 local WHITE = Color3.new(1, 1, 1)
-local GOLD = Color3.fromRGB(255, 205, 80)
 local RED = Color3.fromRGB(255, 30, 30)
 local BLACK = Color3.fromRGB(10, 10, 14)
 local PURPLE = Color3.fromRGB(122, 52, 190)
@@ -94,14 +93,6 @@ type StreamCloud = {
 	Row: number,
 	Phase: number,
 }
-type HairCloud = {
-	Anchor: Part,
-	Gui: BillboardGui,
-	Scale: UIScale,
-	Off: Vector3,
-	Phase: number,
-	Pos: Vector3?,
-}
 type Fly = { Part: Part, Pos: Vector3, Vel: Vector3, Spin: Vector3, Born: number, Landed: number }
 type HatPart = { Part: Part, Off: CFrame, Size: Vector3 }
 type AuraEm = { E: ParticleEmitter, Base: number }
@@ -123,6 +114,7 @@ type Run = {
 	SawAwakened: boolean,
 	Pulse: number,
 	LastBolt: number,
+	Lines: number,
 	LastRock: number,
 	LastLand: number,
 	Mode: number, -- bolt palette: 1 = black/red haki, 2 = white/gold
@@ -157,14 +149,12 @@ type Run = {
 	LookAt: number?,
 	Clouds: { Puff },
 	Ring: { RingCloud },
-	Hair: { HairCloud },
 	LaughGui: SurfaceGui?,
 	LaughMouth: Frame?,
 	LaughTears: { Frame },
 	Streams: { StreamCloud },
 	RingDir: Vector3?,
 	LastRing: number,
-	HiddenHair: { BasePart },
 	LastLook: number,
 	RingAt: number?,
 	Mist: { Puff },
@@ -375,66 +365,138 @@ local function groundRing(
 	Debris:AddItem(p, life + 0.1)
 end
 
-local function boltSegments(run: Run, a: Vector3, b: Vector3, mode: number)
-	local dir = b - a
-	local segs = 4
-	local prev = a
-	local thin = rng:NextNumber() < 0.55
-	local color, material, width
-	if mode == 1 then
-		color = if thin then RED else BLACK
-		material = if thin then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		width = if thin then 0.1 else 0.2
-	else
-		color = if thin then GOLD else WHITE
-		material = Enum.Material.Neon
-		width = if thin then 0.1 else 0.18
+-- ───────────── haki gone wild: red and black jagged lines ─────────────
+-- Thin neon red and thick black lines crackle across the arena floor, wrap his body and shoot up as tall bolts. Each line
+-- is a few anchored parts that fade out on their own; at most LINE_CAP parts are alive at once.
+local LINE_RED = Color3.fromRGB(225, 18, 28)
+local LINE_CAP = 80
+
+local function lineSeg(run: Run, a: Vector3, b: Vector3, red: boolean, life: number)
+	local len = math.max((b - a).Magnitude, 0.05)
+	local width = if red then 0.14 else 0.3
+	local part = mkPart(
+		run,
+		Vector3.new(width, width, len),
+		if red then LINE_RED else BLACK,
+		if red then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	)
+	part.CFrame = CFrame.lookAt(a:Lerp(b, 0.5), b)
+	part.Transparency = rng:NextNumber(0, 0.35)
+	TweenService:Create(part, TweenInfo.new(life, Enum.EasingStyle.Linear), { Transparency = 1 })
+		:Play()
+	Debris:AddItem(part, life + 0.05)
+	run.Lines += 1
+	task.delay(life + 0.05, function()
+		run.Lines -= 1
+	end)
+end
+
+-- a jagged polyline from `a` to `b`; `sway` is the sideways wobble per joint in studs
+local function jaggedLine(
+	run: Run,
+	a: Vector3,
+	b: Vector3,
+	segs: number,
+	sway: number,
+	flat: boolean
+)
+	if run.Lines + segs > LINE_CAP then
+		return
 	end
+	local red = rng:NextNumber() < 0.55
+	local life = rng:NextNumber(0.5, 1.2)
+	local prev = a
 	for i = 1, segs do
-		local p = a + dir * (i / segs)
+		local p = a:Lerp(b, i / segs)
 		if i < segs then
-			p += Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), rng:NextNumber(-1, 1)) * (dir.Magnitude * 0.13)
+			p += Vector3.new(
+				rng:NextNumber(-1, 1) * sway,
+				if flat then 0 else rng:NextNumber(-1, 1) * sway * 0.4,
+				rng:NextNumber(-1, 1) * sway
+			)
 		end
-		local len = math.max((p - prev).Magnitude, 0.05)
-		local part = mkPart(run, Vector3.new(width, width, len), color, material)
-		part.CFrame = CFrame.lookAt(prev:Lerp(p, 0.5), p)
-		Debris:AddItem(part, 0.13)
+		lineSeg(run, prev, p, red, life)
 		prev = p
 	end
 end
 
-local BOLT_SOURCES = {
-	"RightHand",
-	"LeftHand",
-	"RightLowerArm",
-	"LeftLowerArm",
-	"RightUpperArm",
-	"LeftUpperArm",
-	"RightHand",
-	"LeftHand",
+local WRAP_PARTS = {
 	"UpperTorso",
 	"LowerTorso",
-	"Head",
+	"RightUpperArm",
+	"LeftUpperArm",
+	"RightLowerArm",
+	"LeftLowerArm",
+	"RightUpperLeg",
+	"LeftUpperLeg",
 	"RightLowerLeg",
 	"LeftLowerLeg",
 }
-local function spawnBolt(run: Run)
-	local src = bodyPart(run.Model, BOLT_SOURCES[rng:NextInteger(1, #BOLT_SOURCES)])
-	if not src then
-		return
-	end
-	local origin = src.Position
-		+ Vector3.new(
-			rng:NextNumber(-0.4, 0.4),
-			rng:NextNumber(-0.4, 0.4),
-			rng:NextNumber(-0.4, 0.4)
+
+-- k = 0..1 intensity, ramps up toward the pop
+local function spawnWildLine(run: Run, k: number)
+	local root = run.Root.Position
+	local r = rng:NextNumber()
+	if r < 0.45 then
+		-- crackling along the arena floor, radiating from him outward 10-40 studs
+		local ang = rng:NextNumber(0, math.pi * 2)
+		local len = rng:NextNumber(lerp(10, 16, k), lerp(20, 40, k))
+		local r0 = rng:NextNumber(1.5, 6)
+		local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
+		local y = run.GroundY + 0.12
+		local a = Vector3.new(root.X, y, root.Z) + dir * r0
+		jaggedLine(run, a, a + dir * len, math.clamp(math.floor(len / 5), 3, 8), len * 0.045, true)
+	elseif r < 0.82 then
+		-- an arc wrapping a limb or the torso
+		local part = bodyPart(run.Model, WRAP_PARTS[rng:NextInteger(1, #WRAP_PARTS)])
+		if not part then
+			return
+		end
+		local segs = 5
+		local rad = rng:NextNumber(0.75, 1.15)
+		local a0 = rng:NextNumber(0, math.pi * 2)
+		local sweep = rng:NextNumber(2.4, 4.2) * (if rng:NextNumber() < 0.5 then 1 else -1)
+		local y0 = rng:NextNumber(-0.7, 0.2)
+		local rise = rng:NextNumber(0.3, 1.1)
+		local pts = {}
+		for i = 0, segs do
+			local u = i / segs
+			local ang = a0 + sweep * u
+			pts[i] = part.CFrame:PointToWorldSpace(
+				Vector3.new(math.cos(ang) * rad, y0 + rise * u, math.sin(ang) * rad)
+			)
+		end
+		if run.Lines + segs > LINE_CAP then
+			return
+		end
+		local red = rng:NextNumber() < 0.55
+		local life = rng:NextNumber(0.5, 1.0)
+		for i = 1, segs do
+			local jit = Vector3.new(
+				rng:NextNumber(-1, 1),
+				rng:NextNumber(-1, 1),
+				rng:NextNumber(-1, 1)
+			) * 0.12
+			lineSeg(run, pts[i - 1], pts[i] + jit, red, life)
+		end
+	else
+		-- tall bolt lines shooting up from the arena floor
+		local ang = rng:NextNumber(0, math.pi * 2)
+		local dist = rng:NextNumber(5, lerp(12, 24, k))
+		local base = Vector3.new(
+			root.X + math.cos(ang) * dist,
+			run.GroundY + 0.1,
+			root.Z + math.sin(ang) * dist
 		)
-	local limb = string.find(src.Name, "Arm") ~= nil or string.find(src.Name, "Hand") ~= nil
-	local armHug = rng:NextNumber() < (if limb then 0.65 else 0.55)
-	local d = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.3, 1), rng:NextNumber(-1, 1))
-	d = if d.Magnitude < 0.01 then Vector3.yAxis else d.Unit
-	local len = if armHug then rng:NextNumber(1.2, 3.0) else rng:NextNumber(3.5, 6.5)
-	boltSegments(run, origin, origin + d * len, run.Mode)
+		jaggedLine(
+			run,
+			base,
+			base + Vector3.new(0, rng:NextNumber(7, lerp(10, 17, k)), 0),
+			5,
+			1.1,
+			false
+		)
+	end
 end
 
 local function spawnCrack(run: Run, longer: boolean, glowColor: Color3)
@@ -827,98 +889,6 @@ local function addCloud(
 	return em
 end
 
--- a cartoon cloud drawn with white Frames on a BillboardGui: 3-4 round bumps (biggest in the middle) on a flat rounded
--- base, soft lavender-white shading copy offset down-right behind it (optional), 0-2 darker curl strokes (rings with
--- a UIStroke) inside the bumps, and a very faint warm tint on the upper edge. Layout is random per cloud.
-local CLOUD_SHADE = Color3.fromRGB(230, 226, 245)
-local CLOUD_CURL = Color3.fromRGB(214, 210, 235)
-local CLOUD_RIM = Color3.fromRGB(255, 248, 234)
-local function buildCloudGui(
-	anchor: Part,
-	w: number,
-	rnd: Random,
-	shade: boolean,
-	curls: number
-): (BillboardGui, UIScale)
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(w, w * 0.62) -- scale = studs
-	gui.AlwaysOnTop = false
-	gui.LightInfluence = 0
-	gui.MaxDistance = 250
-	gui.Adornee = anchor
-	gui.Parent = anchor
-	local holder = Instance.new("Frame")
-	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.Position = UDim2.fromScale(0.5, 0.5)
-	holder.Size = UDim2.fromScale(1, 1)
-	holder.BackgroundTransparency = 1
-	holder.Parent = gui
-	local us = Instance.new("UIScale")
-	us.Parent = holder
-	local n = if shade then rnd:NextInteger(3, 4) else 3
-	local bumps: { { number } } = {}
-	for i = 1, n do
-		local f = (i - 0.5) / n
-		local mid = 1 - math.abs(f - 0.5) * 1.6
-		table.insert(bumps, {
-			0.15 + 0.7 * f + rnd:NextNumber(-0.04, 0.04),
-			(0.2 + 0.2 * mid) * rnd:NextNumber(0.85, 1.1),
-		})
-	end
-	local function layer(color: Color3, dx: number, dy: number, z: number, top: boolean)
-		local function blob(cx: number, cy: number, sw: number, sh: number): Frame
-			local f = Instance.new("Frame")
-			f.AnchorPoint = Vector2.new(0.5, 0.5)
-			f.Position = UDim2.fromScale(cx + dx, cy + dy)
-			f.Size = UDim2.fromScale(sw, sh)
-			f.BackgroundColor3 = color
-			f.BorderSizePixel = 0
-			f.ZIndex = z
-			local c = Instance.new("UICorner")
-			c.CornerRadius = UDim.new(0.5, 0)
-			c.Parent = f
-			f.Parent = holder
-			return f
-		end
-		blob(0.5, 0.74, 0.9 + rnd:NextNumber(-0.04, 0.04), 0.34) -- flat-ish rounded base
-		local made = 0
-		for _, b in bumps do
-			local hf = b[2] / 0.62 -- billboard is 1 : 0.62, so this keeps the bump circular
-			local f = blob(b[1], 0.8 - hf * 0.5, b[2], hf)
-			if top then
-				-- faint warm light on the upper edge only
-				local g = Instance.new("UIGradient")
-				g.Rotation = 90
-				g.Color = ColorSequence.new(CLOUD_RIM, WHITE)
-				g.Parent = f
-				if made < curls then
-					made += 1
-					-- curl: a darker ring (stroke only) set inside the bump, off-centre, reads as a swirl
-					local ring = Instance.new("Frame")
-					ring.AnchorPoint = Vector2.new(0.5, 0.5)
-					ring.Position = UDim2.fromScale(0.5 + rnd:NextNumber(-0.1, 0.1), 0.52)
-					ring.Size = UDim2.fromScale(0.62, 0.62)
-					ring.BackgroundTransparency = 1
-					ring.ZIndex = z + 1
-					local rc = Instance.new("UICorner")
-					rc.CornerRadius = UDim.new(0.5, 0)
-					rc.Parent = ring
-					local st = Instance.new("UIStroke")
-					st.Color = CLOUD_CURL
-					st.Thickness = 2
-					st.Parent = ring
-					ring.Parent = f
-				end
-			end
-		end
-	end
-	if shade then
-		layer(CLOUD_SHADE, 0.025, 0.04, 1, false)
-	end
-	layer(WHITE, 0, 0, 2, true)
-	return gui, us
-end
-
 -- the ring of little clouds is a VERTICAL halo standing behind his back (axis = his facing direction), plus three
 -- S-curve cloud streams flowing round the shoulders; persistent, starts growing in during the bounce phase
 local function ringForward(root: BasePart): Vector3
@@ -1046,16 +1016,12 @@ local function applyLook(run: Run, instant: boolean)
 	local head = bodyPart(model, "Head")
 	local lower = bodyPart(model, "LowerTorso")
 
-	-- hair accessories hidden; jacket/shorts parts -> white (restored on cleanup)
+	-- hair accessories + jacket/shorts parts -> white (restored on cleanup)
 	for _, acc in model:GetChildren() do
 		if acc:IsA("Accessory") and acc.AccessoryType == Enum.AccessoryType.Hair then
 			local handle = acc:FindFirstChild("Handle")
 			if handle and handle:IsA("BasePart") then
-				-- the spiky hair mesh is hidden (locally) for the awakened duration; cloud hair replaces it
-				table.insert(run.HiddenHair, handle)
-				addCleanup(run, function()
-					handle.LocalTransparencyModifier = 0
-				end)
+				whiten(run, handle, WHITE) -- plain solid white hair (no clouds, no smoke on the head)
 			end
 		end
 	end
@@ -1091,73 +1057,6 @@ local function applyLook(run: Run, instant: boolean)
 
 	if head then
 		local hs = head.Size
-		local k = hs.Z
-		local seed = Random.new(7)
-		-- white hair inside a cloud: a soft cloud cap behind/around the head, and four cloud-flame emitters that
-		-- stream up and back (the real hair accessories are whitened underneath)
-		-- hair clouds sit BELOW and around the hat: lower and tighter, drawn behind it (negative ZOffset)
-		local cap = addCloud(
-			run,
-			run.Clouds,
-			"Head",
-			Vector3.new(0, -0.1 * k, 0.25 * k),
-			Vector3.new(1.0, 0.9, 1.0) * k,
-			1,
-			3,
-			1.3,
-			1.6,
-			0.6,
-			seed
-		)
-		cap.ZOffset = -3
-		for i, fx in { -0.6, -0.2, 0.2, 0.6 } do
-			local em = addCloud(
-				run,
-				run.Clouds,
-				"Head",
-				Vector3.new(fx * k, 0.1 * k, 0.5 * k),
-				Vector3.one * 0.5 * k,
-				1,
-				2.5,
-				1.3 + 0.2 * (i % 2),
-				1.5,
-				1.6,
-				seed,
-				Vector3.new(0, 1.4, 0.4)
-			)
-			em.EmissionDirection = Enum.NormalId.Back
-			em.SpreadAngle = Vector2.new(35, 35)
-			em.ZOffset = -3
-		end
-
-		-- fluffy cloud hair: 11 little cartoon-cloud billboards on the top/back/sides of the head, swept back and up,
-		-- layered into one billowy mass (positions are head-relative, smoothed in updateLook so they trail the head)
-		local hairSpots: { { number } } = {
-			{ 0, 0.45, 0.35, 1.5 },
-			{ -0.55, 0.3, 0.15, 1.3 },
-			{ 0.55, 0.3, 0.15, 1.3 },
-			{ -0.4, 0.15, 0.55, 1.2 },
-			{ 0.4, 0.15, 0.55, 1.2 },
-			{ 0, 0.1, 0.7, 1.4 },
-			{ 0, 0.95, 0.7, 1.1 },
-			{ -0.65, -0.1, 0.0, 0.9 },
-			{ 0.65, -0.1, 0.0, 0.9 },
-		}
-		local hrnd = Random.new(91)
-		for _, h in hairSpots do
-			local anchor = mkPart(run, Vector3.one * 0.2, WHITE, Enum.Material.SmoothPlastic)
-			anchor.Transparency = 1
-			local gui, us = buildCloudGui(anchor, h[4] * hrnd:NextNumber(0.9, 1.1), hrnd, false, 1)
-			table.insert(run.Hair, {
-				Anchor = anchor,
-				Gui = gui,
-				Scale = us,
-				Off = Vector3.new(h[1], h[2], h[3]) * k,
-				Phase = hrnd:NextNumber(0, 6),
-				Pos = nil,
-			})
-		end
-
 		-- straw hat measured from the Head (real head ~1.2 studs): wide thin brim (1.9x head width) with an upturned
 		-- rim, rounded dome crown rising out of the brim centre, red band wrapping its base, darker underside
 		local W = hs.X
@@ -1482,28 +1381,6 @@ local function updateLook(run: Run, now: number)
 			p.Part.Transparency = 1 - sc
 		end
 	end
-	-- cloud hair: head-relative, smoothed so it trails the head a little; the real hair mesh stays hidden
-	for _, h in run.HiddenHair do
-		h.LocalTransparencyModifier = 1
-	end
-	if head then
-		local dt = math.clamp(now - run.LastLook, 0, 0.1)
-		local follow = 1 - math.exp(-16 * dt)
-		for _, h in run.Hair do
-			local wob = Vector3.new(
-				math.noise(now * 0.7 + h.Phase, 1.3),
-				math.noise(now * 0.6 + h.Phase, 5.1),
-				math.noise(now * 0.5 + h.Phase, 9.7)
-			) * 0.12
-			local target = (head.CFrame * CFrame.new(h.Off * sc + wob)).Position
-			local cur = h.Pos or target
-			cur = cur:Lerp(target, follow)
-			h.Pos = cur
-			h.Anchor.CFrame = CFrame.new(cur)
-			h.Scale.Scale = sc * (1 + 0.05 * math.sin(now * 1.9 + h.Phase))
-			h.Gui.Enabled = sc > 0.02
-		end
-	end
 	run.LastLook = now
 	local mistAt = run.MistAt
 	if mistAt then
@@ -1548,7 +1425,7 @@ local function K(
 	return { T = t, V = { a, d, h, l, r, f, hand or 0 } }
 end
 
-local EXIT0 = 17.1 -- the eased return to the player's own camera starts here and ends at CINEMATIC
+local EXIT0 = 17.4 -- the eased return to the player's own camera starts here and ends at CINEMATIC
 local SHOTS: { Shot } = {
 	-- (a)+(b) apple pops in a wide 3/4 front shot, then the camera swings round to the FRONT and pushes in on his face
 	{
@@ -1577,104 +1454,108 @@ local SHOTS: { Shot } = {
 			K(5.0, 22, 3.4, 0.3, 1.85, 2, 36),
 		},
 	},
-	-- (c) laugh: A tighter and lower, B (folded over, stomach hurts) low front, C/D (leaning far back, legs up) a low
-	-- angle looking UP at him with a slow dutch roll
+	-- (c) laugh: eye-level / slightly high 3/4 shots of him bent over holding his stomach, easing back as he hops away
 	{
 		T = 5.0,
 		Blend = 0.25,
-		Keys = { K(5.0, 12, 4.6, 0.2, 1.6, 4, 44), K(6.0, 16, 5.2, -0.6, 1.2, 6, 50) },
+		Keys = { K(5.0, 28, 4.2, 0.6, 1.6, 2, 42), K(6.0, 30, 4.6, 0.9, 1.3, 0, 46) },
 	},
 	{
 		T = 6.0,
 		Blend = 0.2,
-		Keys = { K(6.0, 20, 5.0, -0.8, 1.0, -5, 52), K(7.6, 10, 4.6, -1.0, 0.9, -8, 50) },
+		Keys = { K(6.0, 30, 4.6, 0.9, 1.3, 0, 46), K(7.4, 24, 4.8, 1.2, 1.1, -2, 48) },
 	},
 	{
-		T = 7.6,
+		T = 7.4,
 		Blend = 0.25,
-		Keys = { K(7.6, 24, 6.2, -2.5, 2.2, 6, 66), K(8.5, 16, 5.6, -2.6, 2.4, 10, 70) },
+		Keys = { K(7.4, 24, 4.8, 1.2, 1.1, -2, 48), K(8.3, 40, 5.6, 1.6, 1.2, 3, 52) },
 	},
 	{
-		T = 8.5,
+		T = 8.3,
 		Blend = 0,
-		Keys = { K(8.5, 16, 5.6, -2.6, 2.4, 10, 70), K(9.0, 10, 5.2, -2.6, 2.6, 13, 74) },
+		Keys = { K(8.3, 40, 5.6, 1.6, 1.2, 3, 52), K(9.0, 45, 6.4, 1.8, 1.3, 5, 56) },
 	},
-	-- (d) haki: fast orbits cut with punch-ins
+	-- (d) haki: fast orbits cut with punch-ins, all kept FAR (14-18 studs) so the arena stays in frame
 	{
 		T = 9.0,
 		Blend = 0.2,
-		Keys = { K(9.0, 70, 9, 1, 1.5, 6, 70), K(10.01, 170, 8.5, 1.2, 1.4, -8, 76) },
+		Keys = { K(9.0, 60, 16, 3, 1.4, 3, 66), K(10.01, 150, 16, 4, 1.3, -4, 68) },
 	},
 	{
 		T = 10.01,
 		Blend = 0,
-		Keys = { K(10.01, 6, 3.3, 0.4, 1.9, 0, 38), K(10.4, 4, 2.9, 0.4, 1.9, -3, 34) },
+		Keys = { K(10.01, 10, 14, 2.5, 1.5, 0, 62), K(10.4, 6, 13, 2.5, 1.5, -2, 62) },
 	},
 	{
 		T = 10.4,
 		Blend = 0.1,
-		Keys = { K(10.4, 220, 8, 0.5, 1.6, 10, 78), K(11.26, 330, 7.2, 0.9, 1.5, -6, 82) },
+		Keys = { K(10.4, 220, 17, 3.5, 1.3, 5, 68), K(11.26, 320, 17, 4, 1.3, -3, 68) },
 	},
 	{
 		T = 11.26,
 		Blend = 0,
-		Keys = { K(11.26, -35, 3.6, -0.8, 1.1, 12, 34), K(11.57, -28, 3.2, -0.6, 1.1, 14, 32) },
+		Keys = { K(11.26, -35, 15, 1.5, 1.2, 6, 64), K(11.57, -28, 14.5, 1.8, 1.2, 7, 64) },
 	},
 	{
 		T = 11.57,
 		Blend = 0.08,
-		Keys = { K(11.57, 440, 7, 0.6, 1.5, -10, 84), K(12.19, 560, 8, 1.2, 1.4, 6, 80) },
+		Keys = { K(11.57, 420, 17, 4.5, 1.3, -5, 68), K(12.19, 540, 17.5, 5, 1.3, 3, 68) },
 	},
 	{
 		T = 12.19,
 		Blend = 0,
-		Keys = { K(12.19, 0, 2.6, 0.2, 2.0, 0, 32), K(12.5, 0, 2.2, 0.2, 2.0, -4, 28) },
+		Keys = { K(12.19, 0, 15, 2.5, 1.4, 0, 62), K(12.5, 0, 14.5, 2.5, 1.4, -2, 62) },
 	},
-	-- (e) bounce: side, low, high, side-push, front-push, alternating with the hops
+	-- (e) bounce on his back: wide side, front, high and rear views, always far enough to see the arena around him
 	{
 		T = 12.5,
 		Blend = 0.1,
-		Keys = { K(12.5, 80, 8, 0.5, 1.2, 0, 60), K(13.5, 70, 7.5, 0.6, 1.2, 0, 58) },
+		Keys = { K(12.5, 70, 17, 3, 1.0, 0, 64), K(13.5, 60, 16.5, 3.5, 0.9, 0, 64) },
 	},
 	{
 		T = 13.5,
 		Blend = 0.1,
-		Keys = { K(13.5, -10, 6.5, -2.6, 2.2, 5, 68), K(14.5, -6, 6.0, -2.6, 2.3, 3, 66) },
+		Keys = { K(13.5, -10, 15, 1.5, 0.9, 3, 66), K(14.5, -6, 15.5, 2, 0.9, 2, 66) },
 	},
 	{
 		T = 14.5,
 		Blend = 0.1,
-		Keys = { K(14.5, -45, 8.5, 6.5, 0.5, -4, 62), K(15.2, -52, 8.0, 6.8, 0.5, -5, 60) },
+		Keys = { K(14.5, -45, 18, 8, 0.8, -3, 64), K(15.2, -52, 18, 8.5, 0.8, -4, 64) },
 	},
 	{
 		T = 15.2,
 		Blend = 0.1,
-		Keys = { K(15.2, -85, 7.5, 0.4, 1.4, 0, 58), K(15.7, -80, 5.8, 0.4, 1.4, 0, 48) },
+		Keys = { K(15.2, -85, 17, 2.5, 1.0, 0, 64), K(15.7, -80, 16, 2.5, 1.0, 0, 62) },
 	},
 	{
 		T = 15.7,
 		Blend = 0.1,
-		Keys = { K(15.7, 0, 7, 0.5, 1.5, 0, 54), K(16.0, 0, 4.8, 0.3, 1.8, 0, 40) },
+		Keys = { K(15.7, 0, 16, 3, 1.2, 0, 60), K(16.0, 0, 16, 3.2, 1.5, 0, 60) },
 	},
-	-- (f) reveal: dramatic pull-back and rise with the flash
+	-- (f) reveal: stays FAR through the pop so the shockwave rings, dust wave, debris and mist pool all fit in frame
 	{
 		T = 16.0,
 		Blend = 0,
 		Keys = {
-			K(16.0, 0, 4.8, 0.3, 1.8, 0, 40),
-			K(16.3, 0, 6.2, 0.9, 1.9, 0, 44),
-			K(16.9, -12, 13.5, 5.5, 2.4, 0, 58),
+			K(16.0, 0, 16, 3.2, 1.5, 0, 60),
+			K(16.25, 0, 18, 4.5, 1.8, 0, 62),
+			K(16.5, -12, 20, 7, 2.2, 0, 64),
 		},
 	},
-	-- (g) hero orbit (the eased exit blends in over it from EXIT0)
+	-- (g) ... then a MODERATE dolly in (20 -> 8.5 studs) on the awakened figure; the arena stays visible behind him
 	{
-		T = 16.9,
+		T = 16.5,
 		Blend = 0,
 		Keys = {
-			K(16.9, -12, 13.5, 5.5, 2.4, 0, 58),
-			K(17.5, -70, 11, 3.5, 2.0, -3, 56),
-			K(18.0, -110, 10, 2.5, 1.8, 0, 58),
+			K(16.5, -12, 20, 7, 2.2, 0, 64),
+			K(16.9, -6, 14, 4, 2.2, 0, 56),
+			K(17.3, 0, 8.5, 1.6, 2.1, 0, 46),
 		},
+	},
+	{
+		T = 17.3,
+		Blend = 0,
+		Keys = { K(17.3, 0, 8.5, 1.6, 2.1, 0, 46), K(18.0, -6, 8, 1.5, 2.1, 0, 45) },
 	},
 }
 
@@ -2341,7 +2222,7 @@ local function flashMoment(run: Run)
 		run.FootPuff:Emit(50)
 	end
 	for _ = 1, 4 do
-		spawnCrack(run, true, WHITE)
+		spawnCrack(run, true, LINE_RED)
 	end
 	for _, rock in run.Rocks do
 		local d = rock.Part.Position - root.Position
@@ -2740,13 +2621,15 @@ local function step(run: Run, dt: number)
 		if run.CinStuff[1] then
 			updateAura(run, t)
 		end
-		-- lightning crackling around the whole body (black/red, then white/gold)
-		local boltEvery = if t < T_BOUNCE then lerp(0.09, 0.045, haki) else 0.11
-		if t >= T_HAKI and t < T_FLASH and now - run.LastBolt >= boltEvery then
-			run.LastBolt = now
-			local n = if t < T_BOUNCE then 1 + math.floor(haki * 3.99) else 1
-			for _ = 1, n do
-				spawnBolt(run)
+		-- haki gone wild: red and black lines on the arena floor and around him, ramping up toward the pop
+		if t >= T_HAKI and t < T_FLASH + 0.1 then
+			local k = clamp01((t - T_HAKI) / (T_FLASH + 0.1 - T_HAKI)) ^ 1.2
+			if now - run.LastBolt >= lerp(0.16, 0.05, k) then
+				run.LastBolt = now
+				spawnWildLine(run, k)
+				if k > 0.5 then
+					spawnWildLine(run, k)
+				end
 			end
 		end
 		-- floating rocks
@@ -2872,6 +2755,7 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 		SawAwakened = false,
 		Pulse = 0,
 		LastBolt = 0,
+		Lines = 0,
 		LastRock = 0,
 		LastLand = -10,
 		Mode = 1,
@@ -2881,11 +2765,9 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 		AppleSize = 0.05,
 		Clouds = {},
 		Ring = {},
-		Hair = {},
 		LaughTears = {},
 		Streams = {},
 		LastRing = 0,
-		HiddenHair = {},
 		LastLook = 0,
 		Mist = {},
 		Flying = {},

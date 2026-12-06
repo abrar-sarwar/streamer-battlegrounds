@@ -857,6 +857,37 @@ function CombatService.Awaken(ent: Entity, force: boolean?): boolean
 	local seq = ent.Seq
 	ent.InvulnUntil = now() + Config.Ultimate.TransformTime -- explicit, bounded transformation protection
 	fx("Awaken", ent.Model, Config.Ultimate.TransformTime)
+	-- Arena blast at the cinematic's pop: every other entity in range is shoved outward and briefly ragdolled
+	-- (a few studs of knockback, not a launch; no damage).
+	task.delay(Config.Ultimate.PopTime, function()
+		if ent.Seq ~= seq or not ent.Alive or ent.State ~= "Awakening" then
+			return
+		end
+		local origin = ent.Root.Position
+		for _, other in entities do
+			if other ~= ent and other.Alive then
+				local off = Vector3.new(
+					other.Root.Position.X - origin.X,
+					0,
+					other.Root.Position.Z - origin.Z
+				)
+				if off.Magnitude <= Config.Ultimate.BlastRadius then
+					local dir = if off.Magnitude > 1e-3 then off.Unit else Vector3.zAxis
+					local falloff = 1 - 0.5 * off.Magnitude / Config.Ultimate.BlastRadius
+					CombatService.ApplyHit(ent, other, {
+						Base = 0,
+						Direction = dir,
+						Kind = "ultimate_pop",
+						Strength = 1.2,
+						Ragdoll = 1.0,
+						Velocity = dir * Config.Ultimate.BlastPush * falloff
+							+ Vector3.new(0, 12, 0),
+						PushTime = 0.25,
+					})
+				end
+			end
+		end
+	end)
 	task.delay(Config.Ultimate.TransformTime, function()
 		if ent.Seq ~= seq or not ent.Alive or ent.State ~= "Awakening" then
 			return
