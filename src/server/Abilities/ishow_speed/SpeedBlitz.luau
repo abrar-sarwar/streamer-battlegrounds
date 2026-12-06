@@ -22,7 +22,8 @@ local PASS_RADIUS = 5.5 -- sideways distance from the sprint line that counts as
 local TRIP_RAGDOLL = 1.1
 local RUN_PAST = 12 -- keeps running this far beyond the victim after the trip
 local SKID_SPEED = 35
-local TURN_TIME = 0.28 -- BlitzTurn clip length
+local TURN_TIME = 0.45 -- BlitzTurn clip length; the root yaws gradually over all of it (no snap)
+local SKID_TIME = 0.22 -- the skid slide itself (distance stays about 7.7 studs)
 local RETURN_SPEED = 120
 local RETURN_MAX = 0.65
 local PUNCH_RANGE = 4.2 -- brake when this close on the way back
@@ -71,6 +72,20 @@ local function restoreGroups(saved: { [BasePart]: string })
 		end
 	end
 	table.clear(saved)
+end
+
+local function yawOf(v: Vector3): number
+	return math.atan2(-v.X, -v.Z)
+end
+-- Trapezoid ease: accelerate over the first quarter, constant speed, decelerate over the last quarter.
+local function trapezoid(u: number): number
+	local r = 0.25
+	if u < r then
+		return u * u / (2 * r * (1 - r))
+	elseif u <= 1 - r then
+		return r / (2 * (1 - r)) + (u - r) / (1 - r)
+	end
+	return 1 - (1 - u) * (1 - u) / (2 * r * (1 - r))
 end
 
 local function flat(v: Vector3): Vector3
@@ -300,23 +315,42 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 
 		-- brake, skid and turn around
 		local skid = if freeAhead(dir, 10) > WALL_MARGIN + 4 then SKID_SPEED else 0
-		CombatService.Push(ent, dir * skid, TURN_TIME * 0.8, true)
-		fx("Ability", ent.Model, id, "Turn")
-		task.wait(TURN_TIME)
-		if not alive() then
-			bail()
-			return
-		end
+		CombatService.Push(ent, dir * skid, SKID_TIME, true)
+		-- Work out where we will face when the turn is done (toward the victim's last position), then rotate the
+		-- root gradually along an eased curve for the whole clip: no snap, and the camera follows the same curve.
 		if target.Alive then
 			lastPos = target.Root.Position
 		end
 		local back = flat(lastPos - ent.Root.Position)
 		back = if back.Magnitude > 1e-3 then back.Unit else -dir
+		local total = (yawOf(back) - yawOf(dir)) % (2 * math.pi) -- counter-clockwise, about 180 degrees
+		if total < math.pi * 0.6 then
+			total += math.pi
+		end
+		local baseRot = CFrame.lookAt(Vector3.zero, dir)
+		ent.Model:SetAttribute("BlitzTurnInfo", Vector3.new(0, TURN_TIME, total))
+		ent.Model:SetAttribute("BlitzCam", "turn") -- camera orbits with his spin
+		fx("Ability", ent.Model, id, "Turn")
+		local tt = os.clock()
+		while true do
+			task.wait()
+			if not alive() then
+				bail()
+				return
+			end
+			local u = math.clamp((os.clock() - tt) / TURN_TIME, 0, 1)
+			ent.Root.CFrame = CFrame.new(ent.Root.Position)
+				* CFrame.Angles(0, total * trapezoid(u), 0)
+				* baseRot
+			if u >= 1 then
+				break
+			end
+		end
 		ent.Root.CFrame = CFrame.lookAt(ent.Root.Position, ent.Root.Position + back)
 
 		-- sprint back
 		CombatService.Push(ent, back * RETURN_SPEED, RETURN_MAX + 0.1, false)
-		ent.Model:SetAttribute("BlitzCam", true) -- client eases the camera behind him for the run back
+		ent.Model:SetAttribute("BlitzCam", "follow") -- camera keeps tracking his facing for the run back and the punch
 		fx("Ability", ent.Model, id, "Return")
 		local r0 = os.clock()
 		while os.clock() - r0 < RETURN_MAX do

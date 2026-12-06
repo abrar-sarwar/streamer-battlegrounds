@@ -181,6 +181,75 @@ stages.Fail = function(model, root)
 	sound("rbxasset://sounds/kerplunk.wav", root, 0.3, 1.4)
 end
 
+-- Short-lived pale silhouette of the current pose (afterimage); parts are capped by the caller.
+local GHOST_PARTS = {
+	"Head",
+	"UpperTorso",
+	"LowerTorso",
+	"LeftUpperArm",
+	"RightUpperArm",
+	"LeftLowerArm",
+	"RightLowerArm",
+	"LeftUpperLeg",
+	"RightUpperLeg",
+	"LeftLowerLeg",
+	"RightLowerLeg",
+}
+local function ghost(model: Model)
+	local folder = Instance.new("Folder")
+	folder.Name = "Afterimage"
+	for _, n in GHOST_PARTS do
+		local src = model:FindFirstChild(n)
+		if src and src:IsA("BasePart") then
+			local g = Instance.new("Part")
+			g.Anchored = true
+			g.CanCollide = false
+			g.CanQuery = false
+			g.CanTouch = false
+			g.CastShadow = false
+			g.Material = Enum.Material.Neon
+			g.Color = Color3.fromRGB(205, 230, 255)
+			g.Transparency = 0.55
+			g.Size = src.Size
+			g.CFrame = src.CFrame
+			g.Parent = folder
+			TweenService:Create(g, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+		end
+	end
+	folder.Parent = Workspace
+	Debris:AddItem(folder, 0.4)
+end
+
+stages.Jump = function(model, root, origin, back)
+	local o = origin :: Vector3
+	dust(o - Vector3.new(0, 2.8, 0), 2.0)
+	ring(o - Vector3.new(0, 2.7, 0), Vector3.yAxis, 7, Color3.fromRGB(240, 240, 245))
+	sound("rbxasset://sounds/swordlunge.wav", root, 0.8, 0.8)
+	-- air ring that trails the flip and a handful of afterimages (bounded: 8)
+	task.spawn(function()
+		for i = 1, 8 do
+			if not root.Parent then
+				return
+			end
+			ghost(model)
+			if i % 3 == 1 then
+				ring(root.Position, back :: Vector3, 5, Color3.fromRGB(235, 245, 255))
+			end
+			task.wait(0.07)
+		end
+	end)
+end
+
+stages.Land = function(model, root, pos)
+	local p = pos :: Vector3
+	ring(p + Vector3.new(0, 0.2, 0), Vector3.yAxis, 11, Color3.fromRGB(245, 245, 250))
+	dust(p, 2.4)
+	sound("rbxasset://sounds/kerplunk.wav", root, 0.8, 0.9)
+	if model == player.Character or nearMe(p, 40) then
+		ImpactFrame.Shake(2.0)
+	end
+end
+
 stages.Counter = function(model, root, attackerModel)
 	stop(model, "BackflipCounterStance")
 	clearGlow(model)

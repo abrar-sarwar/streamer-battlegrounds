@@ -310,25 +310,71 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- Speed Blitz run-back: the caster flips 180 degrees, so ease the camera yaw around him until it looks the way he
--- faces (he stays framed, no snap). Attribute "BlitzCam" is set by the server runner for the return leg only; the
--- default camera re-reads Camera.CFrame every frame, so the rotation persists and nothing needs releasing.
+-- Speed Blitz camera lock. The server sets Model attribute "BlitzCam": "turn" during the skid + 180 spin, "follow"
+-- for the run back and the punch, nil otherwise. The default camera re-reads Camera.CFrame every frame, so rotating
+-- it about his root persists and nothing has to be released (no jump at the end).
+--   turn:   the server rotates his root along a trapezoid-eased yaw (attribute BlitzTurnInfo = unused,
+--           duration, total yaw). The camera applies the SAME curve locally every frame (not the replicated root,
+--           which arrives in network steps), so the camera orbits with him: constant angle, max ~10 deg/frame.
+--   follow: the camera gets his root's per-frame yaw delta plus a gentle pull toward "behind him".
+local lastAngle = 0
+local turnStart = 0
+local lastYaw: number? = nil
+local lastMode: string? = nil
+local function yawOf(v: Vector3): number
+	return math.atan2(-v.X, -v.Z)
+end
+local function wrapPi(a: number): number
+	return (a + math.pi) % (2 * math.pi) - math.pi
+end
+local function trapezoid(u: number): number
+	local r = 0.25
+	if u < r then
+		return u * u / (2 * r * (1 - r))
+	elseif u <= 1 - r then
+		return r / (2 * (1 - r)) + (u - r) / (1 - r)
+	end
+	return 1 - (1 - u) * (1 - u) / (2 * r * (1 - r))
+end
 RunService:BindToRenderStep("BlitzCamFollow", Enum.RenderPriority.Camera.Value + 2, function(dt)
 	local c = player.Character
 	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local cam = Workspace.CurrentCamera
-	if not c or not root or not cam or c:GetAttribute("BlitzCam") ~= true then
+	local mode = c and c:GetAttribute("BlitzCam")
+	if not c or not root or not cam or (mode ~= "turn" and mode ~= "follow") then
+		lastYaw, lastMode = nil, nil
+		lastAngle = 0
 		return
 	end
 	if cam.CameraType == Enum.CameraType.Scriptable then
 		return
 	end
-	local face = root.CFrame.LookVector
-	local look = cam.CFrame.LookVector
-	local want = math.atan2(-face.X, -face.Z)
-	local have = math.atan2(-look.X, -look.Z)
-	local delta = (want - have + math.pi) % (2 * math.pi) - math.pi
-	local step = delta * (1 - math.exp(-6 * math.min(dt, 0.1)))
+	local step = 0
+	if mode == "turn" then
+		local info = c:GetAttribute("BlitzTurnInfo")
+		if typeof(info) ~= "Vector3" then
+			return
+		end
+		if lastMode ~= "turn" then
+			lastMode = "turn"
+			lastAngle = 0
+			turnStart = os.clock() -- local clock: server and client clocks are not comparable in every environment
+		end
+		local u = math.clamp((os.clock() - turnStart) / info.Y, 0, 1)
+		local angle = info.Z * trapezoid(u)
+		step = angle - lastAngle
+		lastAngle = angle
+	else
+		local yaw = yawOf(root.CFrame.LookVector)
+		if lastYaw == nil or lastMode ~= "follow" then
+			lastYaw, lastMode = yaw, "follow"
+			return
+		end
+		step = wrapPi(yaw - lastYaw)
+		lastYaw = yaw
+		local camYaw = yawOf(cam.CFrame.LookVector)
+		step += wrapPi(yaw - camYaw) * (1 - math.exp(-1.5 * math.min(dt, 0.1)))
+	end
 	local pivot = CFrame.new(root.Position)
 	cam.CFrame = pivot * CFrame.Angles(0, step, 0) * pivot:Inverse() * cam.CFrame
 end)
