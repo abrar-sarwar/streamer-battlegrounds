@@ -1,0 +1,3402 @@
+{
+ "className": "Folder",
+ "children": [
+  {
+   "name": "Ground",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     900,
+     2,
+     900
+    ],
+    "Position": [
+     0,
+     -1,
+     0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.4980392156862745,
+     0.6901960784313725,
+     0.3686274509803922
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Grass"
+   }
+  },
+  {
+   "name": "PlazaFloor_1",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     320.0,
+     2,
+     132.54833995939043
+    ],
+    "Position": [
+     0,
+     0.0,
+     0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.8901960784313725,
+     0.8470588235294118,
+     0.7529411764705882
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Limestone",
+    "Orientation": [
+     0,
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "name": "PlazaFloor_2",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     320.0,
+     2,
+     132.54833995939043
+    ],
+    "Position": [
+     0,
+     0.01,
+     0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.8901960784313725,
+     0.8470588235294118,
+     0.7529411764705882
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Limestone",
+    "Orientation": [
+     0,
+     45,
+     0
+    ]
+   }
+  },
+  {
+   "name": "PlazaFloor_3",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     320.0,
+     2,
+     132.54833995939043
+    ],
+    "Position": [
+     0,
+     0.02,
+     0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.8901960784313725,
+     0.8470588235294118,
+     0.7529411764705882
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Limestone",
+    "Orientation": [
+     0,
+     90,
+     0
+    ]
+   }
+  },
+  {
+   "name": "PlazaFloor_4",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     320.0,
+     2,
+     132.54833995939043
+    ],
+    "Position": [
+     0,
+     0.03,
+     0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.8901960784313725,
+     0.8470588235294118,
+     0.7529411764705882
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Limestone",
+    "Orientation": [
+     0,
+     135,
+     0
+    ]
+   }
+  },
+  {
+   "name": "FountainPaving",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     1,
+     150,
+     150
+    ],
+    "Position": [
+     0,
+     1.1,
+     0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.8392156862745098,
+     0.788235294117647,
+     0.6745098039215687
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Sandstone",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "FountainBasin",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     8,
+     56,
+     56
+    ],
+    "Position": [
+     0,
+     5.0,
+     0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9137254901960784,
+     0.8745098039215686,
+     0.7843137254901961
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Sandstone",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "FountainWater",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     1,
+     51,
+     51
+    ],
+    "Position": [
+     0,
+     8.6,
+     0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.4235294117647059,
+     0.7764705882352941,
+     0.8705882352941177
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Glass",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ],
+    "Transparency": 0.3
+   }
+  },
+  {
+   "name": "FountainColumn",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     26,
+     8,
+     8
+    ],
+    "Position": [
+     0,
+     14.0,
+     0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9137254901960784,
+     0.8745098039215686,
+     0.7843137254901961
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Sandstone",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "FountainBowl",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     3,
+     26,
+     26
+    ],
+    "Position": [
+     0,
+     20.0,
+     0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9137254901960784,
+     0.8745098039215686,
+     0.7843137254901961
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Sandstone",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "FountainOrb",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     8,
+     8,
+     8
+    ],
+    "Position": [
+     0,
+     34.0,
+     0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9137254901960784,
+     0.8745098039215686,
+     0.7843137254901961
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Sandstone",
+    "Shape": "Ball"
+   }
+  },
+  {
+   "name": "Wing_1_L",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     185.0,
+     36.0,
+     -39.13708498984761
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -90,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_1_R",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     185.0,
+     36.0,
+     39.13708498984761
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -90,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Entrance_1_Lintel",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     40.0,
+     50.0
+    ],
+    "Position": [
+     185.0,
+     51.0,
+     0.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -90,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_2_L",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     158.48885271170678,
+     36.0,
+     103.14065632731578
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -135,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_2_R",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     103.14065632731581,
+     36.0,
+     158.48885271170676
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -135,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Entrance_2_Lintel",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     40.0,
+     50.0
+    ],
+    "Position": [
+     130.8147545195113,
+     51.0,
+     130.81475451951127
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -135,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_3_L",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     39.13708498984762,
+     36.0,
+     185.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -180,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_3_R",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     -39.137084989847594,
+     36.0,
+     185.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -180,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Entrance_3_Lintel",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     40.0,
+     50.0
+    ],
+    "Position": [
+     1.1327982892113017e-14,
+     51.0,
+     185.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -180,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_4_L",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     -103.14065632731578,
+     36.0,
+     158.48885271170678
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -225,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_4_R",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     -158.48885271170676,
+     36.0,
+     103.14065632731581
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -225,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Entrance_4_Lintel",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     40.0,
+     50.0
+    ],
+    "Position": [
+     -130.81475451951127,
+     51.0,
+     130.8147545195113
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -225,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_5_L",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     -185.0,
+     36.0,
+     39.13708498984763
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -270,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_5_R",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     -185.0,
+     36.0,
+     -39.13708498984759
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -270,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Entrance_5_Lintel",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     40.0,
+     50.0
+    ],
+    "Position": [
+     -185.0,
+     51.0,
+     2.2655965784226034e-14
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -270,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_6_L",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     -158.4888527117068,
+     36.0,
+     -103.14065632731578
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -315,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_6_R",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     -103.14065632731584,
+     36.0,
+     -158.48885271170676
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -315,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Entrance_6_Lintel",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     40.0,
+     50.0
+    ],
+    "Position": [
+     -130.81475451951133,
+     51.0,
+     -130.81475451951127
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -315,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_7_L",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     -39.137084989847644,
+     36.0,
+     -185.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -360,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_7_R",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     39.13708498984757,
+     36.0,
+     -185.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -360,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Entrance_7_Lintel",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     40.0,
+     50.0
+    ],
+    "Position": [
+     -3.398394867633905e-14,
+     51.0,
+     -185.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -360,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_8_L",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     103.14065632731578,
+     36.0,
+     -158.4888527117068
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -405,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Wing_8_R",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     54.274169979695216,
+     70.0,
+     50.0
+    ],
+    "Position": [
+     158.48885271170676,
+     36.0,
+     -103.14065632731584
+    ],
+    "Anchored": true,
+    "Color": [
+     0.6627450980392157,
+     0.396078431372549,
+     0.3058823529411765
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Brick",
+    "Orientation": [
+     0,
+     -405,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Entrance_8_Lintel",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     40.0,
+     50.0
+    ],
+    "Position": [
+     130.81475451951127,
+     51.0,
+     -130.81475451951133
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -405,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Pillar_1_1",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     150.0,
+     15.0,
+     -60.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_1_2",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     150.0,
+     15.0,
+     -45.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_1_3",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     150.0,
+     15.0,
+     -30.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_1_4",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     150.0,
+     15.0,
+     -15.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_1_6",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     150.0,
+     15.0,
+     15.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_1_7",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     150.0,
+     15.0,
+     30.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_1_8",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     150.0,
+     15.0,
+     45.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_1_9",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     150.0,
+     15.0,
+     60.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "ArcadeRoof_1",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     132.54833995939043,
+     3,
+     12
+    ],
+    "Position": [
+     155.0,
+     30.5,
+     0.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -90,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Pillar_2_1",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     148.49242404917499,
+     15.0,
+     63.639610306789265
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_2_2",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     137.88582233137677,
+     15.0,
+     74.24621202458748
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_2_3",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     127.27922061357856,
+     15.0,
+     84.85281374238569
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_2_4",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     116.67261889578035,
+     15.0,
+     95.4594154601839
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_2_6",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     95.45941546018392,
+     15.0,
+     116.67261889578033
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_2_7",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     84.8528137423857,
+     15.0,
+     127.27922061357854
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_2_8",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     74.24621202458749,
+     15.0,
+     137.88582233137674
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_2_9",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     63.63961030678929,
+     15.0,
+     148.49242404917499
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "ArcadeRoof_2",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     132.54833995939043,
+     3,
+     12
+    ],
+    "Position": [
+     109.60155108391487,
+     30.5,
+     109.60155108391486
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -135,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Pillar_3_1",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     60.00000000000001,
+     15.0,
+     150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_3_2",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     45.00000000000001,
+     15.0,
+     150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_3_3",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     30.00000000000001,
+     15.0,
+     150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_3_4",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     15.000000000000009,
+     15.0,
+     150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_3_6",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -14.999999999999991,
+     15.0,
+     150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_3_7",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -29.99999999999999,
+     15.0,
+     150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_3_8",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -44.99999999999999,
+     15.0,
+     150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_3_9",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -59.99999999999999,
+     15.0,
+     150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "ArcadeRoof_3",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     132.54833995939043,
+     3,
+     12
+    ],
+    "Position": [
+     9.491012693391987e-15,
+     30.5,
+     155.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -180,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Pillar_4_1",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -63.639610306789265,
+     15.0,
+     148.49242404917499
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_4_2",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -74.24621202458748,
+     15.0,
+     137.88582233137677
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_4_3",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -84.85281374238569,
+     15.0,
+     127.27922061357856
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_4_4",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -95.4594154601839,
+     15.0,
+     116.67261889578035
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_4_6",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -116.67261889578033,
+     15.0,
+     95.45941546018392
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_4_7",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -127.27922061357854,
+     15.0,
+     84.8528137423857
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_4_8",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -137.88582233137674,
+     15.0,
+     74.24621202458749
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_4_9",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -148.49242404917499,
+     15.0,
+     63.63961030678929
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "ArcadeRoof_4",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     132.54833995939043,
+     3,
+     12
+    ],
+    "Position": [
+     -109.60155108391486,
+     30.5,
+     109.60155108391487
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -225,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Pillar_5_1",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -150.0,
+     15.0,
+     60.00000000000002
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_5_2",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -150.0,
+     15.0,
+     45.00000000000002
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_5_3",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -150.0,
+     15.0,
+     30.000000000000018
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_5_4",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -150.0,
+     15.0,
+     15.000000000000018
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_5_6",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -150.0,
+     15.0,
+     -14.999999999999982
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_5_7",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -150.0,
+     15.0,
+     -29.999999999999982
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_5_8",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -150.0,
+     15.0,
+     -44.99999999999998
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_5_9",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -150.0,
+     15.0,
+     -59.99999999999998
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "ArcadeRoof_5",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     132.54833995939043,
+     3,
+     12
+    ],
+    "Position": [
+     -155.0,
+     30.5,
+     1.8982025386783973e-14
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -270,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Pillar_6_1",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -148.49242404917499,
+     15.0,
+     -63.63961030678926
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_6_2",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -137.88582233137677,
+     15.0,
+     -74.24621202458746
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_6_3",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -127.27922061357857,
+     15.0,
+     -84.85281374238569
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_6_4",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -116.67261889578036,
+     15.0,
+     -95.4594154601839
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_6_6",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -95.45941546018393,
+     15.0,
+     -116.67261889578033
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_6_7",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -84.85281374238572,
+     15.0,
+     -127.27922061357854
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_6_8",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -74.2462120245875,
+     15.0,
+     -137.88582233137677
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_6_9",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -63.6396103067893,
+     15.0,
+     -148.49242404917499
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "ArcadeRoof_6",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     132.54833995939043,
+     3,
+     12
+    ],
+    "Position": [
+     -109.60155108391488,
+     30.5,
+     -109.60155108391486
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -315,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Pillar_7_1",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -60.00000000000003,
+     15.0,
+     -150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_7_2",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -45.00000000000003,
+     15.0,
+     -150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_7_3",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -30.00000000000003,
+     15.0,
+     -150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_7_4",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     -15.000000000000028,
+     15.0,
+     -150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_7_6",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     14.999999999999972,
+     15.0,
+     -150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_7_7",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     29.99999999999997,
+     15.0,
+     -150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_7_8",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     44.99999999999997,
+     15.0,
+     -150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_7_9",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     59.99999999999997,
+     15.0,
+     -150.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "ArcadeRoof_7",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     132.54833995939043,
+     3,
+     12
+    ],
+    "Position": [
+     -2.847303808017596e-14,
+     30.5,
+     -155.0
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -360,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Pillar_8_1",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     63.639610306789244,
+     15.0,
+     -148.49242404917499
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_8_2",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     74.24621202458746,
+     15.0,
+     -137.88582233137677
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_8_3",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     84.85281374238568,
+     15.0,
+     -127.27922061357856
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_8_4",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     95.45941546018389,
+     15.0,
+     -116.67261889578036
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_8_6",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     116.67261889578032,
+     15.0,
+     -95.45941546018393
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_8_7",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     127.27922061357853,
+     15.0,
+     -84.85281374238573
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_8_8",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     137.88582233137674,
+     15.0,
+     -74.24621202458752
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "Pillar_8_9",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     28.0,
+     3.6,
+     3.6
+    ],
+    "Position": [
+     148.49242404917496,
+     15.0,
+     -63.63961030678931
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Shape": "Cylinder",
+    "Orientation": [
+     0,
+     0,
+     90
+    ]
+   }
+  },
+  {
+   "name": "ArcadeRoof_8",
+   "className": "Part",
+   "properties": {
+    "Size": [
+     132.54833995939043,
+     3,
+     12
+    ],
+    "Position": [
+     109.60155108391484,
+     30.5,
+     -109.60155108391488
+    ],
+    "Anchored": true,
+    "Color": [
+     0.9490196078431372,
+     0.9372549019607843,
+     0.9098039215686274
+    ],
+    "TopSurface": "Smooth",
+    "BottomSurface": "Smooth",
+    "Material": "Marble",
+    "Orientation": [
+     0,
+     -405,
+     0
+    ]
+   }
+  },
+  {
+   "name": "Spawn_1",
+   "className": "SpawnLocation",
+   "properties": {
+    "Size": [
+     10,
+     1,
+     10
+    ],
+    "Position": [
+     82.27241335952168,
+     1.6,
+     47.49999999999999
+    ],
+    "Anchored": true,
+    "Neutral": true,
+    "Duration": 0,
+    "Transparency": 1,
+    "CanCollide": false
+   }
+  },
+  {
+   "name": "Spawn_2",
+   "className": "SpawnLocation",
+   "properties": {
+    "Size": [
+     10,
+     1,
+     10
+    ],
+    "Position": [
+     5.8170722959499274e-15,
+     1.6,
+     95.0
+    ],
+    "Anchored": true,
+    "Neutral": true,
+    "Duration": 0,
+    "Transparency": 1,
+    "CanCollide": false
+   }
+  },
+  {
+   "name": "Spawn_3",
+   "className": "SpawnLocation",
+   "properties": {
+    "Size": [
+     10,
+     1,
+     10
+    ],
+    "Position": [
+     -82.27241335952168,
+     1.6,
+     47.49999999999999
+    ],
+    "Anchored": true,
+    "Neutral": true,
+    "Duration": 0,
+    "Transparency": 1,
+    "CanCollide": false
+   }
+  },
+  {
+   "name": "Spawn_4",
+   "className": "SpawnLocation",
+   "properties": {
+    "Size": [
+     10,
+     1,
+     10
+    ],
+    "Position": [
+     -82.27241335952166,
+     1.6,
+     -47.50000000000001
+    ],
+    "Anchored": true,
+    "Neutral": true,
+    "Duration": 0,
+    "Transparency": 1,
+    "CanCollide": false
+   }
+  },
+  {
+   "name": "Spawn_5",
+   "className": "SpawnLocation",
+   "properties": {
+    "Size": [
+     10,
+     1,
+     10
+    ],
+    "Position": [
+     -1.745121688784978e-14,
+     1.6,
+     -95.0
+    ],
+    "Anchored": true,
+    "Neutral": true,
+    "Duration": 0,
+    "Transparency": 1,
+    "CanCollide": false
+   }
+  },
+  {
+   "name": "Spawn_6",
+   "className": "SpawnLocation",
+   "properties": {
+    "Size": [
+     10,
+     1,
+     10
+    ],
+    "Position": [
+     82.27241335952165,
+     1.6,
+     -47.50000000000004
+    ],
+    "Anchored": true,
+    "Neutral": true,
+    "Duration": 0,
+    "Transparency": 1,
+    "CanCollide": false
+   }
+  }
+ ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "StreamerBattlegrounds",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$ignoreUnknownInstances": true,
+      "Hub": {
+        "$path": "src/workspace/Hub.model.json"
+      }
+    }
+  }
+}
