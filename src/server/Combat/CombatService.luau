@@ -1,0 +1,935 @@
+--!strict
+-- Server-authoritative combat core: entities (players + dummies), state machine, health, ultimate,
+-- M1 chain, block, dash, ragdoll recovery, awakening. Clients only send intent through Remotes.Action.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local CollectionService = game:GetService("CollectionService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared.Combat.Config)
+local Damage = require(Shared.Combat.Damage)
+local States = require(Shared.Combat.States)
+local Types = require(Shared.Streamers.Types)
+
+local Remotes = require("./Remotes")
+
+export type Entity = {
+	Model: Model,
+	Humanoid: Humanoid,
+	Root: BasePart,
+	Player: Player?,
+	IsDummy: boolean,
+	Streamer: Types.Streamer?,
+	Health: number,
+	MaxHealth: number,
+	Ult: number,
+	Guard: number,
+	State: string,
+	StateUntil: number,
+	Seq: number, -- bumps on every interrupt; delayed callbacks compare it so stale events do nothing
+	LastCombat: number,
+	LastGuardUse: number,
+	M1Index: number,
+	M1LastStart: number,
+	NextM1At: number,
+	Buffered: boolean,
+	UpHeld: boolean,
+	Sprinting: boolean,
+	BlockReadyAt: number,
+	DashReadyAt: number,
+	RecoverReadyAt: number,
+	InvulnUntil: number,
+	Cooldowns: { [string]: number }, -- keyed by ability id, so awakening swaps can't bypass cooldowns
+	Awakened: boolean,
+	AwakenEndsAt: number,
+	Alive: boolean,
+	Mover: LinearVelocity?,
+	Tokens: number,
+	TokenAt: number,
+	Dev: { NoCooldowns: boolean, PassiveEnabled: boolean },
+	Brain: any?, -- dummy AI state (Dummies.luau)
+	Published: { [string]: any },
+}
+
+local CombatService = {}
+CombatService.Remotes = Remotes
+CombatService.DiagHits = 0
+CombatService.ShowHitboxes = false
+-- Optional hook (set by the Combat Lab) so world props can react to strong hits. Presentation/prop only.
+CombatService.OnBoxImpact =
+	nil :: ((cf: CFrame, size: Vector3, direction: Vector3, strength: number) -> ())?
+
+local entities: { [Model]: Entity } = {}
+local abilityRunners: { [string]: (ent: Entity, ability: Types.Ability, ctx: any) -> () } = {}
+local streamerCache: { [string]: Types.Streamer } = {}
+
+local function now(): number
+	return Workspace:GetServerTimeNow()
+end
+CombatService.Now = now
+
+local function getStreamer(id: string): Types.Streamer?
+	local cached = streamerCache[id]
+	if cached then
+		return cached
+	end
+	local mod = Shared.Streamers:FindFirstChild(id)
+	if mod and mod:IsA("ModuleScript") then
+		local s = require(mod) :: any
+		streamerCache[id] = s
+		return s
+	end
+	return nil
+end
+CombatService.GetStreamer = getStreamer
+
+function CombatService.Get(model: Instance?): Entity?
+	if not model then
+		return nil
+	end
+	return entities[model :: Model]
+end
+
+function CombatService.ForPlayer(player: Player): Entity?
+	return player.Character and entities[player.Character]
+end
+
+function CombatService.All(): { [Model]: Entity }
+	return entities
+end
+
+function CombatService.RegisterAbility(
+	id: string,
+	fn: (ent: Entity, ability: Types.Ability, ctx: any) -> ()
+)
+	abilityRunners[id] = fn
+end
+
+local function fx(kind: string, ...: any)
+	Remotes.Fx:FireAllClients(kind, ...)
+end
+CombatService.Fx = fx
+
+-- ───────────────────────────── helpers ─────────────────────────────
+
+local function flatLook(root: BasePart): Vector3
+	local l = root.CFrame.LookVector
+	local f = Vector3.new(l.X, 0, l.Z)
+	return if f.Magnitude > 1e-3 then f.Unit else Vector3.new(0, 0, -1)
+end
+
+local function clearMover(ent: Entity)
+	local m = ent.Mover
+	if m then
+		ent.Mover = nil
+		local att = m.Attachment0
+		m:Destroy()
+		if att then
+			att:Destroy()
+		end
+	end
+end
+
+-- Server-created LinearVelocity replicates to the owning client's physics, so it works on players too.
+-- brake: stop dead when the push ends (dashes, light hits) instead of sliding on the floor.
+function CombatService.Push(ent: Entity, velocity: Vector3, duration: number, brake: boolean?)
+	if not ent.Alive then
+		return
+	end
+	clearMover(ent)
+	local att = Instance.new("Attachment")
+	att.Name = "CombatPushAttachment"
+	att.Parent = ent.Root
+	local lv = Instance.new("LinearVelocity")
+	lv.Name = "CombatPush"
+	lv.Attachment0 = att
+	lv.RelativeTo = Enum.ActuatorRelativeTo.World
+	lv.MaxForce = 1e7
+	lv.VectorVelocity = velocity
+	lv.Parent = ent.Root
+	ent.Mover = lv
+	task.delay(math.min(duration, Config.Safety.MaxStunTime), function()
+		if ent.Mover ~= lv then
+			return
+		end
+		if brake then
+			-- hold zero horizontal velocity briefly; the constraint brakes owner-simulated characters too
+			lv.VectorVelocity = Vector3.new(0, velocity.Y, 0)
+			task.delay(0.07, function()
+				if ent.Mover == lv then
+					clearMover(ent)
+				end
+			end)
+		else
+			clearMover(ent)
+		end
+	end)
+end
+
+local function applySpeed(ent: Entity)
+	local h = ent.Humanoid
+	local s = ent.State
+	local speed = Config.Movement.WalkSpeed
+	if
+		not ent.Alive
+		or s == "Stunned"
+		or s == "Ragdolled"
+		or s == "Grabbed"
+		or s == "Awakening"
+		or s == "Cinematic"
+		or s == "Dashing" -- the dash mover owns velocity
+	then
+		speed = 0
+	elseif s == "Attacking" or s == "Casting" then
+		speed = 6
+	elseif s == "Blocking" then
+		speed = 5
+	elseif ent.Sprinting then
+		speed = Config.Movement.SprintSpeed
+	end
+	h.WalkSpeed = speed
+	h.JumpHeight = if speed >= 5
+			and s ~= "Attacking"
+			and s ~= "Blocking"
+			and s ~= "Casting"
+		then 7.2
+		else 0
+end
+
+local function setRagdoll(ent: Entity, on: boolean)
+	local h = ent.Humanoid
+	h.PlatformStand = on
+	if on then
+		h.RequiresNeck = false
+	end
+end
+
+local function setState(ent: Entity, state: string, duration: number?)
+	local prev = ent.State
+	if prev == "Dead" and state ~= "Idle" then
+		return
+	end
+	ent.State = state
+	ent.StateUntil = if duration
+		then now() + math.min(duration, Config.Safety.MaxStunTime)
+		else math.huge
+	if States.Interrupts(state) then
+		ent.Seq += 1
+		ent.Buffered = false
+		ent.Sprinting = false
+		if state ~= "Dead" then
+			clearMover(ent) -- victim movers are re-applied by the hit that caused the state
+		end
+	end
+	if prev == "Ragdolled" and state ~= "Ragdolled" then
+		setRagdoll(ent, false)
+	end
+	if state == "Ragdolled" then
+		setRagdoll(ent, true)
+	end
+	applySpeed(ent)
+	ent.Model:SetAttribute("State", state)
+end
+CombatService.SetState = setState
+
+local function toNeutral(ent: Entity)
+	local wasRagdoll = ent.State == "Ragdolled"
+	setState(ent, "Idle")
+	if wasRagdoll then
+		ent.InvulnUntil = now() + 0.5 -- get-up protection: no infinite ragdoll chains
+		ent.Humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+	end
+end
+
+local function passiveBonus(ent: Entity): number
+	local s = ent.Streamer
+	if not s or not ent.Dev.PassiveEnabled or not ent.Alive then
+		return 0
+	end
+	return s.Passive.GetBonus(ent.Health / ent.MaxHealth, ent.Awakened)
+end
+CombatService.PassiveBonus = passiveBonus
+
+local function addUlt(ent: Entity, gain: number)
+	if ent.Awakened or ent.State == "Awakening" or gain <= 0 then
+		return
+	end
+	if ent.IsDummy and not RunService:IsStudio() then
+		return -- dummies only charge ultimate in the controlled dev environment
+	end
+	ent.Ult = Damage.AddUlt(ent.Ult, gain)
+end
+
+local function publish(ent: Entity)
+	local m = ent.Model
+	local p = ent.Published
+	local hf = math.clamp(ent.Health / ent.MaxHealth, 0, 1)
+	if p.HealthFrac ~= hf then
+		p.HealthFrac = hf
+		m:SetAttribute("HealthFrac", hf)
+	end
+	local uf = math.clamp(ent.Ult / Config.HypeMax, 0, 1)
+	if p.UltFrac ~= uf then
+		p.UltFrac = uf
+		m:SetAttribute("UltFrac", uf)
+	end
+	if p.Awakened ~= ent.Awakened then
+		p.Awakened = ent.Awakened
+		m:SetAttribute("Awakened", ent.Awakened)
+	end
+	local gf = math.floor(ent.Guard / Config.Block.Guard * 100 + 0.5) / 100
+	if p.GuardFrac ~= gf then
+		p.GuardFrac = gf
+		m:SetAttribute("GuardFrac", gf)
+	end
+end
+
+-- ───────────────────────────── damage ─────────────────────────────
+
+export type HitSpec = {
+	Base: number,
+	Bonus: number?, -- passive snapshot; nil = compute now
+	Direction: Vector3?, -- attacker -> target flat direction; nil = from positions
+	Hitstun: number?,
+	Ragdoll: number?,
+	Velocity: Vector3?, -- knockback velocity applied for PushTime
+	PushTime: number?,
+	GuardBreak: boolean?,
+	Brake: boolean?, -- stop dead after the push (light hits); false/nil keeps knockback momentum
+	Kind: string, -- "M1_1".."M1_4", "Uppercut", "Downslam", ability ids
+	Strength: number?, -- 0..2 presentation weight for hitstop/shake
+}
+
+export type HitResult = {
+	Hit: boolean,
+	Blocked: boolean,
+	Applied: number,
+	Killed: boolean,
+	GuardBroken: boolean,
+}
+
+local function kill(ent: Entity)
+	if not ent.Alive then
+		return
+	end
+	ent.Alive = false
+	ent.Health = 0
+	ent.Humanoid.Health = 0
+	setState(ent, "Dead")
+	ent.Model:SetAttribute("Alive", false)
+	ent.Awakened = false
+	CombatService.Died:Fire(ent)
+end
+
+function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec): HitResult
+	local result: HitResult =
+		{ Hit = false, Blocked = false, Applied = 0, Killed = false, GuardBroken = false }
+	local t = now()
+	if not target.Alive or target.State == "Dead" then
+		return result
+	end
+	local dir = spec.Direction
+	if not dir and attacker then
+		local d = target.Root.Position - attacker.Root.Position
+		d = Vector3.new(d.X, 0, d.Z)
+		dir = if d.Magnitude > 1e-3 then d.Unit else flatLook(attacker.Root)
+	end
+	dir = dir or -flatLook(target.Root)
+
+	-- A blocker only blocks attacks coming from in front of them.
+	local facing = flatLook(target.Root)
+	local fromFront = facing:Dot(-dir) > Config.Block.FrontDot
+	local blocking = target.State == "Blocking" and fromFront
+
+	local bonus = spec.Bonus
+	if bonus == nil then
+		bonus = if attacker then passiveBonus(attacker) else 0
+	end
+
+	local r = Damage.Resolve({
+		Base = spec.Base,
+		Bonus = bonus :: number,
+		Health = target.Health,
+		Guard = target.Guard,
+		Blocked = blocking,
+		GuardBreak = spec.GuardBreak == true,
+		Invulnerable = t < target.InvulnUntil,
+	})
+	result.Hit = true
+	result.Blocked = r.Blocked
+	result.Applied = r.Applied
+	result.GuardBroken = r.GuardBroken
+	result.Killed = r.Killed
+	target.Guard = r.GuardAfter
+	target.LastGuardUse = t
+
+	if t < target.InvulnUntil then
+		return result
+	end
+	if attacker then
+		attacker.LastCombat = t
+	end
+	target.LastCombat = t
+	CombatService.DiagHits += 1
+
+	local strength = spec.Strength or 0.6
+	if r.Blocked and not r.GuardBroken then
+		fx("Block", target.Model, target.Root.Position + dir * -1.5, strength)
+		return result
+	end
+	if r.GuardBroken then
+		setState(target, "Stunned", Config.Block.BreakStun)
+		fx("GuardBreak", target.Model, target.Root.Position)
+	end
+
+	if r.Applied > 0 then
+		target.Health -= r.Applied
+		target.Humanoid.Health = math.max(target.Health, 0)
+		if attacker then
+			addUlt(attacker, Damage.UltGainDealt(r.Applied))
+		end
+		addUlt(target, Damage.UltGainTaken(r.Applied))
+	end
+
+	fx(
+		"Hit",
+		target.Model,
+		spec.Kind,
+		target.Root.Position,
+		dir,
+		strength,
+		attacker and attacker.Model
+	)
+
+	if r.Killed then
+		if attacker then
+			addUlt(attacker, Config.Ultimate.Kill)
+		end
+		kill(target)
+		return result
+	end
+
+	-- Reactions (a guard break already stunned the target).
+	if spec.Ragdoll and spec.Ragdoll > 0 then
+		setState(target, "Ragdolled", spec.Ragdoll)
+	elseif spec.Hitstun and spec.Hitstun > 0 and not r.GuardBroken then
+		setState(target, "Stunned", spec.Hitstun)
+	end
+	if spec.Velocity then
+		CombatService.Push(target, spec.Velocity, spec.PushTime or 0.25, spec.Brake)
+	end
+	CombatService.Hit:Fire(attacker, target, spec, result)
+	return result
+end
+
+-- ───────────────────────────── M1 ─────────────────────────────
+
+local overlap = OverlapParams.new()
+overlap.FilterType = Enum.RaycastFilterType.Exclude
+
+local function entityFromPart(part: BasePart): Entity?
+	local model = part:FindFirstAncestorOfClass("Model")
+	while model do
+		local e = entities[model]
+		if e then
+			return e
+		end
+		model = model:FindFirstAncestorOfClass("Model")
+	end
+	return nil
+end
+
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+local function lineClear(a: Entity, b: Entity): boolean
+	rayParams.FilterDescendantsInstances = { a.Model, b.Model }
+	local from = a.Root.Position
+	local to = b.Root.Position
+	return Workspace:Raycast(from, to - from, rayParams) == nil
+end
+
+-- Shared server hitbox query: boxes in front of `ent`, filters, dedupes, range + line-of-sight checks.
+function CombatService.QueryBox(
+	ent: Entity,
+	forward: number,
+	size: Vector3,
+	exclude: { [Entity]: boolean }?
+): { Entity }
+	local cf = ent.Root.CFrame * CFrame.new(0, 0, -forward)
+	overlap.FilterDescendantsInstances = { ent.Model }
+	local found: { [Entity]: boolean } = {}
+	local list: { Entity } = {}
+	if CombatService.ShowHitboxes then
+		fx("Hitbox", cf, size)
+	end
+	for _, part in Workspace:GetPartBoundsInBox(cf, size, overlap) do
+		local e = entityFromPart(part)
+		if e and e ~= ent and not found[e] and e.Alive and not (exclude and exclude[e]) then
+			if
+				(e.Root.Position - ent.Root.Position).Magnitude <= Config.M1.MaxRange
+				and lineClear(ent, e)
+			then
+				found[e] = true
+				table.insert(list, e)
+			end
+		end
+	end
+	return list
+end
+
+local function resolveM1(ent: Entity, idx: number, variant: string, seq: number)
+	if ent.Seq ~= seq or not ent.Alive then
+		return -- interrupted or dead during wind-up
+	end
+	local size = Vector3.new(Config.M1.HitboxWidth, Config.M1.HitboxHeight, Config.M1.HitboxDepth)
+	local victims = CombatService.QueryBox(ent, Config.M1.Reach, size)
+	local bonus = passiveBonus(ent) -- snapshot at resolution start
+	local look = flatLook(ent.Root)
+	if idx >= 3 and CombatService.OnBoxImpact then
+		CombatService.OnBoxImpact(
+			ent.Root.CFrame * CFrame.new(0, 0, -Config.M1.Reach),
+			size,
+			look,
+			if idx == 4 then 1 else 0.4
+		)
+	end
+	for _, v in victims do
+		local spec: HitSpec = {
+			Base = Config.M1.Damage[idx],
+			Bonus = bonus,
+			Direction = look,
+			Kind = "M1_" .. idx,
+			Strength = 0.5,
+		}
+		if idx < 4 then
+			spec.Hitstun = Config.M1.Hitstun[idx]
+			spec.Velocity = look * 7
+			spec.PushTime = 0.1
+			spec.Brake = true
+		else
+			spec.Strength = 1.2
+			if variant == "Uppercut" then
+				spec.Kind = "Uppercut"
+				spec.Ragdoll = Config.M1.UppercutRagdoll
+				spec.Velocity = look * 6 + Vector3.new(0, Config.M1.UppercutLaunch, 0)
+				spec.PushTime = 0.3
+			elseif variant == "Downslam" then
+				spec.Kind = "Downslam"
+				spec.Ragdoll = Config.M1.DownslamRagdoll
+				spec.Velocity = Vector3.new(0, Config.M1.DownslamVelocity, 0)
+				spec.PushTime = 0.25
+			else
+				spec.Ragdoll = Config.M1.FinisherRagdoll
+				spec.Velocity = look * Config.M1.FinisherKnockback + Vector3.new(0, 14, 0)
+				spec.PushTime = 0.3
+			end
+		end
+		CombatService.ApplyHit(ent, v, spec)
+	end
+	if #victims == 0 and idx == 4 then
+		ent.NextM1At += 0.5 -- whiffed finisher is punishable
+		ent.StateUntil = ent.NextM1At
+		ent.M1Index = 0
+	end
+end
+
+function CombatService.TryM1(ent: Entity, upHeld: boolean?): boolean
+	local t = now()
+	if not ent.Alive then
+		return false
+	end
+	if not States.Can(ent.State, "M1") or t < ent.NextM1At then
+		-- bounded input buffer: only counts near the end of recovery, never skips recovery
+		if ent.State == "Attacking" and t >= ent.NextM1At - Config.M1.BufferWindow then
+			ent.Buffered = true
+		end
+		return false
+	end
+	if t - ent.M1LastStart > Config.M1.ComboTimeout then
+		ent.M1Index = 0
+	end
+	local idx = ent.M1Index + 1
+	if idx > Config.M1ComboLength then
+		idx = 1
+	end
+	ent.M1Index = idx
+	ent.M1LastStart = t
+	local airborne = ent.Humanoid.FloorMaterial == Enum.Material.Air
+	local variant = "Normal"
+	if idx == 4 then
+		if airborne then
+			variant = "Downslam"
+		elseif upHeld then
+			variant = "Uppercut"
+		end
+	end
+	ent.Buffered = false
+	setState(ent, "Attacking", Config.M1.Recovery[idx])
+	ent.NextM1At = t + Config.M1.Recovery[idx]
+	local seq = ent.Seq
+	fx("M1", ent.Model, idx, variant)
+	task.delay(Config.M1.Windup[idx], resolveM1, ent, idx, variant, seq)
+	return true
+end
+
+-- ───────────────────────────── block / dash / recover ─────────────────────────────
+
+function CombatService.SetBlock(ent: Entity, down: boolean)
+	local t = now()
+	if down then
+		if
+			ent.State == "Blocking"
+			or not States.Can(ent.State, "Block")
+			or t < ent.BlockReadyAt
+		then
+			return
+		end
+		setState(ent, "Blocking")
+		ent.Seq += 1
+	elseif ent.State == "Blocking" then
+		ent.BlockReadyAt = t + Config.Block.ReleaseCooldown
+		setState(ent, "Idle")
+	end
+end
+
+local dashDirs: { [string]: Vector3 } = {
+	F = Vector3.new(0, 0, -1),
+	B = Vector3.new(0, 0, 1),
+	L = Vector3.new(-1, 0, 0),
+	R = Vector3.new(1, 0, 0),
+}
+
+function CombatService.Dash(ent: Entity, dirKey: string): boolean
+	local t = now()
+	local local_ = dashDirs[dirKey]
+	if not local_ or not States.Can(ent.State, "Dash") or t < ent.DashReadyAt then
+		return false
+	end
+	ent.DashReadyAt = t + Config.Dash.Cooldown
+	setState(ent, "Dashing", Config.Dash.Duration + Config.Dash.Recovery)
+	local flat = ent.Root.CFrame:VectorToWorldSpace(local_)
+	flat = Vector3.new(flat.X, 0, flat.Z).Unit
+	CombatService.Push(ent, flat * Config.Dash.Speed, Config.Dash.Duration, true)
+	fx("Dash", ent.Model, dirKey)
+	return true
+end
+
+function CombatService.Recover(ent: Entity, dirKey: string): boolean
+	local t = now()
+	if not States.Can(ent.State, "Recover") or t < ent.RecoverReadyAt then
+		return false
+	end
+	local local_ = dashDirs[dirKey] or dashDirs.B
+	ent.RecoverReadyAt = t + Config.Recover.Cooldown
+	local flat = ent.Root.CFrame:VectorToWorldSpace(local_)
+	flat = Vector3.new(flat.X, 0, flat.Z).Unit
+	setState(ent, "Dashing", 0.3)
+	ent.InvulnUntil = t + 0.15 -- brief, defined window only
+	CombatService.Push(ent, flat * Config.Recover.Speed + Vector3.new(0, 8, 0), 0.2)
+	ent.Humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+	fx("Recover", ent.Model)
+	return true
+end
+
+-- ───────────────────────────── abilities & awakening ─────────────────────────────
+
+local function abilityFor(ent: Entity, slot: number): Types.Ability?
+	local s = ent.Streamer
+	if not s then
+		return nil
+	end
+	return (if ent.Awakened then s.Awakened else s.Abilities)[slot]
+end
+
+function CombatService.ResetCooldowns(ent: Entity)
+	table.clear(ent.Cooldowns)
+	local p = ent.Player
+	if p then
+		Remotes.Cooldown:FireClient(p, "*", 0, 0)
+	end
+end
+
+function CombatService.StartCooldown(ent: Entity, ability: Types.Ability)
+	if ent.Dev.NoCooldowns then
+		return
+	end
+	local ready = now() + ability.Cooldown
+	ent.Cooldowns[ability.Id] = ready
+	if ent.Player then
+		Remotes.Cooldown:FireClient(ent.Player, ability.Id, ready, ability.Cooldown)
+	end
+end
+
+function CombatService.TryAbility(ent: Entity, slot: number): boolean
+	local ability = abilityFor(ent, slot)
+	if not ability or not ent.Alive or not States.Can(ent.State, "Ability") then
+		return false
+	end
+	local t = now()
+	if t < (ent.Cooldowns[ability.Id] or 0) then
+		return false
+	end
+	local runner = abilityRunners[ability.Id]
+	if not runner then
+		return false -- not implemented yet: no cooldown consumed
+	end
+	runner(ent, ability, { Slot = slot })
+	return true
+end
+
+function CombatService.EndAwakening(ent: Entity)
+	if ent.Awakened then
+		ent.Awakened = false
+		ent.Ult = 0
+		fx("AwakenEnd", ent.Model)
+	end
+end
+
+function CombatService.Awaken(ent: Entity, force: boolean?): boolean
+	if not ent.Streamer or not ent.Alive or ent.Awakened then
+		return false
+	end
+	if not States.Can(ent.State, "Awaken") then
+		return false
+	end
+	if ent.Ult < Config.HypeMax - 1e-6 and not force then
+		return false
+	end
+	ent.Ult = Config.HypeMax
+	setState(ent, "Awakening", Config.Ultimate.TransformTime + 0.5)
+	local seq = ent.Seq
+	ent.InvulnUntil = now() + Config.Ultimate.TransformTime -- explicit, bounded transformation protection
+	fx("Awaken", ent.Model, Config.Ultimate.TransformTime)
+	task.delay(Config.Ultimate.TransformTime, function()
+		if ent.Seq ~= seq or not ent.Alive or ent.State ~= "Awakening" then
+			return
+		end
+		ent.Awakened = true -- awakened clock starts only after the transformation completes
+		ent.AwakenEndsAt = now() + Config.Ultimate.AwakenDuration
+		setState(ent, "Idle")
+	end)
+	return true
+end
+
+-- ───────────────────────────── lifecycle ─────────────────────────────
+
+-- Server-internal events: CombatService.Died.Event / CombatService.Hit.Event (fired through the BindableEvent).
+local diedBindable = Instance.new("BindableEvent")
+local hitBindable = Instance.new("BindableEvent")
+CombatService.Died = {
+	Event = diedBindable.Event,
+	Fire = function(_self: any, e: Entity)
+		diedBindable:Fire(e)
+	end,
+} :: any
+CombatService.Hit = {
+	Event = hitBindable.Event,
+	Fire = function(_self: any, a: Entity?, t: Entity, s: HitSpec, r: HitResult)
+		hitBindable:Fire(a, t, s, r)
+	end,
+} :: any
+
+function CombatService.Register(
+	model: Model,
+	opts: { IsDummy: boolean?, Player: Player?, StreamerId: string? }
+): Entity?
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not hum or not root or not root:IsA("BasePart") then
+		return nil
+	end
+	local streamer = if opts.StreamerId then getStreamer(opts.StreamerId) else nil
+	local max = if streamer then streamer.MaxHealth else Config.MaxHealth
+	local ent: Entity = {
+		Model = model,
+		Humanoid = hum,
+		Root = root,
+		Player = opts.Player,
+		IsDummy = opts.IsDummy == true,
+		Streamer = streamer,
+		Health = max,
+		MaxHealth = max,
+		Ult = 0,
+		Guard = Config.Block.Guard,
+		State = "Idle",
+		StateUntil = math.huge,
+		Seq = 0,
+		LastCombat = -1e9,
+		LastGuardUse = -1e9,
+		M1Index = 0,
+		M1LastStart = -1e9,
+		NextM1At = 0,
+		Buffered = false,
+		UpHeld = false,
+		Sprinting = false,
+		BlockReadyAt = 0,
+		DashReadyAt = 0,
+		RecoverReadyAt = 0,
+		InvulnUntil = 0,
+		Cooldowns = {},
+		Awakened = false,
+		AwakenEndsAt = 0,
+		Alive = true,
+		Mover = nil,
+		Tokens = Config.Safety.MaxActionsPerSecond,
+		TokenAt = os.clock(),
+		Dev = { NoCooldowns = false, PassiveEnabled = true },
+		Brain = nil,
+		Published = {},
+	}
+	hum.MaxHealth = max
+	hum.Health = max
+	hum.BreakJointsOnDeath = false
+	entities[model] = ent
+	CollectionService:AddTag(model, "CombatEntity")
+	model:SetAttribute("Alive", true)
+	model:SetAttribute("IsDummy", ent.IsDummy)
+	model:SetAttribute("StreamerId", opts.StreamerId or "")
+	model:SetAttribute("State", "Idle")
+	applySpeed(ent)
+	publish(ent)
+	hum.Died:Connect(function()
+		if ent.Alive then
+			kill(ent) -- void death, reset, etc.
+		end
+	end)
+	model.Destroying:Connect(function()
+		clearMover(ent)
+		entities[model] = nil
+	end)
+	return ent
+end
+
+function CombatService.Unregister(model: Model)
+	local e = entities[model]
+	if e then
+		clearMover(e)
+		entities[model] = nil
+	end
+end
+
+-- Heal helper for dev tools (clamped, only while alive).
+function CombatService.SetHealth(ent: Entity, value: number)
+	if not ent.Alive then
+		return
+	end
+	ent.Health = math.clamp(value, 1, ent.MaxHealth)
+	ent.Humanoid.Health = ent.Health
+end
+
+-- ───────────────────────────── remote intake ─────────────────────────────
+
+local validDirs = { F = true, B = true, L = true, R = true }
+
+local function takeToken(ent: Entity): boolean
+	local t = os.clock()
+	ent.Tokens = math.min(
+		Config.Safety.MaxActionsPerSecond,
+		ent.Tokens + (t - ent.TokenAt) * Config.Safety.MaxActionsPerSecond
+	)
+	ent.TokenAt = t
+	if ent.Tokens < 1 then
+		return false
+	end
+	ent.Tokens -= 1
+	return true
+end
+
+Remotes.Action.OnServerEvent:Connect(
+	function(player: Player, action: unknown, arg: unknown, arg2: unknown)
+		local ent = CombatService.ForPlayer(player)
+		if not ent or type(action) ~= "string" or not ent.Alive then
+			return
+		end
+		if not takeToken(ent) then
+			return
+		end
+		if action == "M1" then
+			local upHeld = type(arg2) == "boolean" and arg2
+			ent.UpHeld = upHeld
+			CombatService.TryM1(ent, upHeld)
+		elseif action == "Block" then
+			if type(arg) == "boolean" then
+				CombatService.SetBlock(ent, arg)
+			end
+		elseif action == "Dash" then
+			if type(arg) == "string" and validDirs[arg] then
+				if ent.State == "Ragdolled" then
+					CombatService.Recover(ent, arg)
+				else
+					CombatService.Dash(ent, arg)
+				end
+			end
+		elseif action == "Sprint" then
+			if type(arg) == "boolean" then
+				ent.Sprinting = arg and States.Can(ent.State, "Sprint")
+				applySpeed(ent)
+			end
+		elseif action == "Ability" then
+			if
+				type(arg) == "number"
+				and arg >= 1
+				and arg <= Config.AbilitySlots
+				and arg % 1 == 0
+			then
+				CombatService.TryAbility(ent, arg)
+			end
+		elseif action == "Awaken" then
+			CombatService.Awaken(ent, false)
+		end
+	end
+)
+
+-- ───────────────────────────── tick ─────────────────────────────
+
+RunService.Heartbeat:Connect(function(dt: number)
+	local t = now()
+	for _, ent in entities do
+		if ent.Alive then
+			-- reconcile Roblox's own regen / stray writes: our Health value is the truth
+			local hh = ent.Humanoid.Health
+			if hh > ent.Health + 0.01 then
+				ent.Humanoid.Health = ent.Health
+			elseif hh < ent.Health - 0.01 then
+				ent.Health = math.max(hh, 0)
+			end
+
+			-- custom regeneration
+			if t - ent.LastCombat >= Config.Regen.Delay and ent.Health < ent.MaxHealth then
+				ent.Health = math.min(ent.MaxHealth, ent.Health + Config.Regen.PerSecond * dt)
+				ent.Humanoid.Health = ent.Health
+			end
+
+			-- guard regen
+			if ent.State ~= "Blocking" and t - ent.LastGuardUse >= Config.Block.GuardRegenDelay then
+				ent.Guard =
+					math.min(Config.Block.Guard, ent.Guard + Config.Block.GuardRegenPerSecond * dt)
+			end
+
+			-- awakening drain
+			if ent.Awakened then
+				ent.Ult -= Config.HypeMax / Config.Ultimate.AwakenDuration * dt
+				if ent.Ult <= 0 or t >= ent.AwakenEndsAt then
+					CombatService.EndAwakening(ent)
+				end
+			end
+
+			-- state expiry
+			if ent.State ~= "Idle" and t >= ent.StateUntil then
+				local was = ent.State
+				toNeutral(ent)
+				if was == "Attacking" and ent.Buffered then
+					CombatService.TryM1(ent, ent.UpHeld)
+				end
+			end
+			publish(ent)
+		end
+	end
+end)
+
+Players.RespawnTime = 3
+
+return CombatService

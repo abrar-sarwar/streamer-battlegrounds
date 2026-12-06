@@ -1,0 +1,79 @@
+--!strict
+-- Universal combat constants. Server is authoritative; clients only read these for UI/FX.
+-- Values are provisional design numbers (see "Game Design Decisions.md"); change them here, nowhere else.
+local Config = {
+	MaxHealth = 100, -- internal only, UI shows a bar with no numbers
+	M1ComboLength = 4,
+	AbilitySlots = 4,
+	HypeMax = 100, -- ultimate meter capacity; internal only, UI shows a bar with no numbers
+
+	-- Out-of-combat regeneration (server custom; Roblox default regen is reconciled away).
+	Regen = { Delay = 10, PerSecond = 2 },
+
+	-- Ultimate meter gains. Based on ACTUAL applied damage only.
+	Ultimate = {
+		PerDamageDealt = 0.60,
+		PerDamageTaken = 0.25,
+		Counter = 2,
+		Kill = 10,
+		AwakenDuration = 45, -- seconds of awakened play; meter drains linearly across this
+		TransformTime = 4.5, -- cinematic; awakened clock starts after it
+	},
+
+	M1 = {
+		Damage = { 3, 3, 4, 5 },
+		Windup = { 0.12, 0.12, 0.14, 0.2 }, -- swing start -> hit resolves
+		Recovery = { 0.38, 0.38, 0.42, 1.0 }, -- swing start -> next M1 / action allowed
+		ComboTimeout = 1.1, -- seconds since last swing start before the chain resets
+		BufferWindow = 0.18, -- an M1 pressed this close to recovery end is queued, not dropped
+		Hitstun = { 0.45, 0.45, 0.5 },
+		FinisherRagdoll = 1.4,
+		FinisherKnockback = 48,
+		UppercutLaunch = 62,
+		UppercutRagdoll = 1.8,
+		DownslamRagdoll = 1.2,
+		DownslamVelocity = -90,
+		Reach = 4.5, -- box centre distance in front of the root
+		HitboxWidth = 6.5, -- plain numbers (not Vector3) so Lune can load this module in tests
+		HitboxHeight = 6,
+		HitboxDepth = 7,
+		MaxRange = 9, -- server rejects hits whose target root is further than this
+	},
+
+	Block = {
+		Guard = 40, -- damage the guard absorbs before breaking
+		GuardRegenPerSecond = 12,
+		GuardRegenDelay = 2,
+		BreakStun = 1.5,
+		ReleaseCooldown = 0.35,
+		FrontDot = 0.0, -- attacker must be in front of the blocker's facing (dot > this)
+	},
+
+	Dash = {
+		Cooldown = 2.5,
+		Speed = 72,
+		Duration = 0.22,
+		Recovery = 0.1,
+	},
+
+	Recover = { -- evasive recovery out of ragdoll
+		Cooldown = 8,
+		Speed = 55,
+	},
+
+	Movement = { WalkSpeed = 16, SprintSpeed = 26, StunWalkSpeed = 0 },
+
+	Safety = {
+		MaxActionsPerSecond = 30,
+		MaxStunTime = 4, -- hard cap on any single stun/ragdoll
+	},
+
+	Dummy = {
+		AttackRange = 7,
+		AttackInterval = 1.4,
+		SightRange = 40,
+		CounterDelay = 0.3,
+	},
+}
+
+return table.freeze(Config)
