@@ -1681,6 +1681,22 @@ DEFS.BlitzWindup = {
 	Frames = {
 		F(0, S()),
 		F(
+			0.07,
+			S({ -- anticipation of the anticipation: rise and rock back, arms lift
+				pF = -0.12,
+				py = -0.1,
+				hip = { -4, 8, 0 },
+				R = { 0.5, 0, 8 },
+				L = { -0.55, 0, 8 },
+				T = { -12, 6, 0 },
+				H = { 12, -14, 0 },
+				RA = { 52, 0, 22 },
+				RAL = { 70, 0, 0 },
+				LA = { 40, 0, -22 },
+				LAL = { 80, 0, 0 },
+			})
+		),
+		F(
 			0.2,
 			S({ -- coil low like a sprinter in the blocks
 				pF = 0.3,
@@ -1738,359 +1754,341 @@ DEFS.BlitzRun = {
 		headLook = 0,
 	}),
 }
-DEFS.BlitzPunchA = {
-	Length = 0.2,
-	Frames = {
-		F(
-			0,
-			S({
-				pF = 0.1,
-				py = -0.5,
-				hip = { -20, -8, 0 },
-				R = { 0.9, 0.1, 8 },
-				L = { -0.6, 0.12, 8 },
-				T = { -12, -15, 0 },
-				H = { 8, 30, 0 },
-				RA = { 20, 0, 5 },
-				RAL = { 90, 0, 0 },
-				LA = { 50, 0, 15 },
-				LAL = { 105, 0, 0 },
-			})
-		),
-		F(
-			0.06,
-			S({ -- stepping punch
-				pF = 0.7,
-				py = -0.5,
-				hip = { -14, 26, 0 },
-				R = { 1.45, 0, 8 },
-				L = { -0.4, 0.15, 8, 25 },
-				T = { -14, 24, 0 },
-				H = { 8, -48, 0 },
-				RA = { 96, 0, -6 },
-				RAL = { 0, 0, 0 },
-				LA = { 50, 0, 15 },
-				LAL = { 105, 0, 0 },
-			}),
-			"Impact"
-		),
-		F(
-			0.2,
-			S({
-				pF = 0.6,
-				py = -0.46,
-				hip = { -12, 20, 0 },
-				R = { 1.4, 0, 8 },
-				L = { -0.4, 0.15, 8, 25 },
-				T = { -12, 18, 0 },
-				H = { 8, -36, 0 },
-				RA = { 80, 0, -6 },
-				RAL = { 10, 0, 0 },
-				LA = { 50, 0, 15 },
-				LAL = { 105, 0, 0 },
-			})
-		),
-	},
-}
-DEFS.BlitzPunchB = {
-	Length = 0.2,
-	Frames = {
-		F(
-			0,
-			S({
-				pF = 0.1,
-				py = -0.5,
-				hip = { -20, 8, 0 },
-				R = { 0.6, 0.12, 8 },
-				L = { -0.9, 0.1, 8 },
-				T = { -12, 15, 0 },
-				H = { 8, -30, 0 },
-				LA = { 20, 0, -5 },
-				LAL = { 90, 0, 0 },
-				RA = { 50, 0, -15 },
-				RAL = { 105, 0, 0 },
-			})
-		),
-		F(
-			0.06,
-			S({
-				pF = 0.7,
-				py = -0.5,
-				hip = { -14, -26, 0 },
-				R = { -0.4, 0.15, 8, 25 },
-				L = { 1.45, 0, 8 },
-				T = { -14, -24, 0 },
-				H = { 8, 48, 0 },
-				LA = { 96, 0, 6 },
-				LAL = { 0, 0, 0 },
-				RA = { 50, 0, -15 },
-				RAL = { 105, 0, 0 },
-			}),
-			"Impact"
-		),
-		F(
-			0.2,
-			S({
-				pF = 0.6,
-				py = -0.46,
-				hip = { -12, -20, 0 },
-				R = { -0.4, 0.15, 8, 25 },
-				L = { 1.4, 0, 8 },
-				T = { -12, -18, 0 },
-				H = { 8, 36, 0 },
-				LA = { 80, 0, 6 },
-				LAL = { 10, 0, 0 },
-				RA = { 50, 0, -15 },
-				RAL = { 105, 0, 0 },
-			})
-		),
-	},
-}
-DEFS.BlitzKick = {
-	Length = 0.55,
-	Frames = {
-		F(0, S()),
-		F(
-			0.08,
-			S({ -- chamber: knee up, arms flared for the spin
-				py = -0.5,
-				hip = { 0, 0, 0 },
-				L = { 0, 0, 8 },
-				Rr = { 75, -115, 6 },
-				T = { -10, 0, 0 },
-				H = { 0, 0, 0 },
-				RA = { 20, 0, 70 },
-				RAL = { 0, 0, 0 },
-				LA = { 20, 0, -70 },
-				LAL = { 0, 0, 0 },
-			})
-		),
-		F(
-			0.16,
-			S({
-				py = -0.3,
-				hip = { 0, 120, 0 },
-				L = { 0, 0, 8 },
-				Rr = { 86, -25, 6 },
-				T = { 5, 0, 0 },
-				H = { 0, 0, 0 },
-				RA = { 20, 0, 70 },
-				RAL = { 0, 0, 0 },
-				LA = { 20, 0, -70 },
-				LAL = { 0, 0, 0 },
-			})
-		),
-		F(
-			0.24,
-			S({
-				py = -0.25,
-				hip = { 0, 240, 0 },
-				L = { 0, 0, 8 },
-				Rr = { 90, 0, 6 },
-				T = { 5, 0, 0 },
-				H = { 0, 0, 0 },
-				RA = { 20, 0, 70 },
-				RAL = { 0, 0, 0 },
-				LA = { 20, 0, -70 },
-				LAL = { 0, 0, 0 },
-			})
-		),
-		F(
-			0.32,
-			S({
-				py = -0.25,
-				hip = { 0, 360, 0 },
-				L = { 0, 0, 8 },
-				Rr = { 94, 0, 6 },
-				T = { 5, 0, 0 },
-				H = { 0, 0, 0 },
-				RA = { 20, 0, 70 },
-				RAL = { 0, 0, 0 },
-				LA = { 20, 0, -70 },
-				LAL = { 0, 0, 0 },
-			}),
-			"Impact"
-		),
-		F(
-			0.4,
-			S({
-				py = -0.4,
-				hip = { 0, 372, 0 },
-				L = { 0, 0, 8 },
-				Rr = { 60, -70, 6 },
-				T = { 0, 0, 0 },
-				RA = { 30, 0, 50 },
-				LA = { 30, 0, -50 },
-			})
-		),
-		F(0.55, S()),
-	},
-}
+-- Speed Blitz punch cycle: feet stay planted in a lunge, the hips and shoulders alternate. Every clip starts on
+-- the pose the previous one ends on (Open -> B -> A -> Kick), so the chain has no pops.
+do
+	local function lunge(yaw: number, over: { [string]: any }?): { [string]: PoseSpec }
+		local spec: { [string]: any } = {
+			pF = 0.62,
+			py = -0.48,
+			hip = { -13, yaw, 0 },
+			R = { 1.4, 0, 8 },
+			L = { -0.4, 0.12, 8, 25 },
+			T = { -13, yaw * 0.9, 0 },
+			H = { 8, -yaw * 1.5, 0 },
+			RA = { 50, 0, -15 },
+			RAL = { 105, 0, 0 },
+			LA = { 50, 0, 15 },
+			LAL = { 105, 0, 0 },
+		}
+		if over then
+			for k, v in over do
+				spec[k] = v
+			end
+		end
+		return S(spec)
+	end
+	-- right strike: yaw +, left strike: yaw -
+	local R_END = lunge(20, { RA = { 80, 0, -6 }, RAL = { 10, 0, 0 } })
+	local L_END = lunge(-20, { LA = { 80, 0, 6 }, LAL = { 10, 0, 0 } })
+	local R_HIT = lunge(26, { pF = 0.7, RA = { 96, 0, -6 }, RAL = { 0, 0, 0 } })
+	local L_HIT = lunge(-26, { pF = 0.7, LA = { 96, 0, 6 }, LAL = { 0, 0, 0 } })
+	local R_OVER = lunge(31, { pF = 0.76, RA = { 103, 0, -6 }, RAL = { 0, 0, 0 } })
+	local L_OVER = lunge(-31, { pF = 0.76, LA = { 103, 0, 6 }, LAL = { 0, 0, 0 } })
+
+	-- opener: out of the sprint into the first right hand
+	DEFS.BlitzOpen = {
+		Length = 0.16,
+		Frames = {
+			F(
+				0,
+				S({
+					pF = 0.3,
+					py = -0.78,
+					hip = { -28, 8, 0 },
+					R = { 1.1, 0, 8 },
+					L = { -0.9, 0.25, 8, 15 },
+					T = { -14, 0, 0 },
+					H = { 20, 0, 0 },
+					RA = { -40, 0, 8 },
+					RAL = { 40, 0, 0 },
+					LA = { 70, 0, 20 },
+					LAL = { 50, 0, 0 },
+				})
+			),
+			F(0.045, R_HIT, "Impact"),
+			F(0.09, R_OVER),
+			F(0.16, R_END),
+		},
+	}
+	DEFS.BlitzPunchA = { -- right hand (starts where the left hand ended)
+		Length = 0.16,
+		Frames = {
+			F(0, L_END),
+			F(0.045, R_HIT, "Impact"),
+			F(0.09, R_OVER),
+			F(0.16, R_END),
+		},
+	}
+	DEFS.BlitzPunchB = { -- left hand (starts where the right hand ended)
+		Length = 0.16,
+		Frames = {
+			F(0, R_END),
+			F(0.045, L_HIT, "Impact"),
+			F(0.09, L_OVER),
+			F(0.16, L_END),
+		},
+	}
+	-- finisher: wind the hips back, whip a full spin and snap the right leg through at 0.18 (marker "Impact").
+	-- The hip yaw ends on 372 = 12 + 360 so the last frame is exactly FightStance with no unwinding.
+	local function spin(
+		yaw: number,
+		torso: number,
+		head: number,
+		over: { [string]: any }
+	): { [string]: PoseSpec }
+		local spec: { [string]: any } = {
+			py = -0.4,
+			hip = { 0, yaw, 0 },
+			L = { 0, 0, 8 },
+			T = { -4, torso, 0 },
+			H = { 0, head, 0 },
+			RA = { 20, 0, 70 },
+			RAL = { 0, 0, 0 },
+			LA = { 20, 0, -70 },
+			LAL = { 0, 0, 0 },
+		}
+		for k, v in over do
+			spec[k] = v
+		end
+		return S(spec)
+	end
+	DEFS.BlitzKick = {
+		Length = 0.55,
+		Frames = {
+			F(0, R_END),
+			F(0.06, spin(-40, 35, -40, { py = -0.58, Rr = { 62, -100, 6 } })),
+			F(0.12, spin(170, -25, -70, { py = -0.2, Rr = { 78, -55, 6 } })),
+			F(0.18, spin(372, 0, -24, { py = -0.2, Rr = { 92, 0, 6, 12 } }), "Impact"),
+			F(0.25, spin(384, 8, -16, { py = -0.26, Rr = { 84, -12, 6, 14 } })),
+			F(
+				0.36,
+				spin(
+					374,
+					4,
+					-20,
+					{ py = -0.36, Rr = { 40, -60, 6 }, RA = { 30, 0, 50 }, LA = { 30, 0, -50 } }
+				)
+			),
+			F(0.55, S({ hip = { 0, 372, 0 } })),
+		},
+	}
+end
 
 -- Primal Bark clips
-DEFS.BarkLean = {
-	Length = 0.3,
-	Frames = {
-		F(0, S()),
-		F(
-			0.2,
-			S({ -- plant wide, hunch forward, arms flared back
-				pF = 0.1,
-				py = -0.55,
-				hip = { 0, 0, 0 },
-				R = { 0.75, 0, 14 },
-				L = { -0.75, 0, 14 },
-				T = { 18, 0, 0 },
-				H = { 20, 0, 0 },
-				RA = { -25, 0, 30 },
-				RAL = { 20, 0, 0 },
-				LA = { -25, 0, -30 },
-				LAL = { 20, 0, 0 },
-			})
-		),
-		F(
-			0.3,
-			S({
-				pF = 0.12,
-				py = -0.6,
-				hip = { 0, 0, 0 },
-				R = { 0.78, 0, 15 },
-				L = { -0.78, 0, 15 },
-				T = { 20, 0, 0 },
-				H = { 22, 0, 0 },
-				RA = { -28, 0, 32 },
-				RAL = { 20, 0, 0 },
-				LA = { -28, 0, -32 },
-				LAL = { 20, 0, 0 },
-			})
-		),
-	},
-}
-DEFS.BarkShout = {
-	Length = 0.4,
-	Frames = {
-		F(
-			0,
-			S({
-				pF = 0.12,
-				py = -0.6,
-				hip = { 0, 0, 0 },
-				R = { 0.78, 0, 15 },
-				L = { -0.78, 0, 15 },
-				T = { 20, 0, 0 },
-				H = { 22, 0, 0 },
-				RA = { -28, 0, 32 },
-				RAL = { 20, 0, 0 },
-				LA = { -28, 0, -32 },
-				LAL = { 20, 0, 0 },
-			})
-		),
-		F(
-			0.08,
-			S({ -- chest out, rise on stomp, head thrown back
-				pF = 0,
-				py = -0.1,
-				hip = { -6, 0, 0 },
-				R = { 0.5, 0, 12 },
-				L = { -0.5, 0, 12 },
-				T = { -24, 0, 0 },
-				H = { -30, 0, 0 },
-				RA = { 35, 0, 48 },
-				RAL = { 10, 0, 0 },
-				LA = { 35, 0, -48 },
-				LAL = { 10, 0, 0 },
-			}),
-			"Impact"
-		),
-		F(
-			0.2,
-			S({
-				py = -0.14,
-				hip = { -5, 0, 0 },
-				R = { 0.5, 0, 12 },
-				L = { -0.5, 0, 12 },
-				T = { -20, 0, 0 },
-				H = { -26, 0, 0 },
-				RA = { 32, 0, 50 },
-				RAL = { 10, 0, 0 },
-				LA = { 32, 0, -50 },
-				LAL = { 10, 0, 0 },
-			})
-		),
-		F(0.4, S()),
-	},
-}
-DEFS.BarkFinal = {
-	Length = 0.75,
-	Frames = {
-		F(
-			0,
-			S({
-				pF = 0.12,
-				py = -0.6,
-				hip = { 0, 0, 0 },
-				R = { 0.78, 0, 15 },
-				L = { -0.78, 0, 15 },
-				T = { 20, 0, 0 },
-				H = { 22, 0, 0 },
-				RA = { -28, 0, 32 },
-				RAL = { 20, 0, 0 },
-				LA = { -28, 0, -32 },
-				LAL = { 20, 0, 0 },
-			})
-		),
-		F(
-			0.1,
-			S({ -- hunch hard
-				pF = 0.2,
-				py = -0.95,
-				hip = { 8, 0, 0 },
-				R = { 0.9, 0, 18 },
-				L = { -0.9, 0, 18 },
-				T = { 38, 0, 0 },
-				H = { 32, 0, 0 },
-				RA = { -45, 0, 42 },
-				RAL = { 30, 0, 0 },
-				LA = { -45, 0, -42 },
-				LAL = { 30, 0, 0 },
-			})
-		),
-		F(
-			0.2,
-			S({ -- erupt: arch back, rise onto the toes
-				pF = -0.15,
-				py = 0.08,
-				hip = { -10, 0, 0 },
-				R = { 0.4, 0.05, 12, 25 },
-				L = { -0.4, 0.05, 12, 25 },
-				T = { -40, 0, 0 },
-				H = { -40, 0, 0 },
-				RA = { 65, 0, 58 },
-				RAL = { 10, 0, 0 },
-				LA = { 65, 0, -58 },
-				LAL = { 10, 0, 0 },
-			}),
-			"Impact"
-		),
-		F(
-			0.4,
-			S({
-				pF = -0.1,
-				py = 0,
-				hip = { -8, 0, 0 },
-				R = { 0.4, 0.04, 12, 22 },
-				L = { -0.4, 0.04, 12, 22 },
-				T = { -32, 0, 0 },
-				H = { -32, 0, 0 },
-				RA = { 60, 0, 52 },
-				RAL = { 10, 0, 0 },
-				LA = { 60, 0, -52 },
-				LAL = { 10, 0, 0 },
-			})
-		),
-		F(0.75, S()),
-	},
-}
+-- Primal Bark: LEAN (hunched, wide) is the loaded pose. Lean -> Shout -> Shout -> Final all pass through it.
+do
+	local LEAN = S({
+		pF = 0.12,
+		py = -0.6,
+		hip = { 0, 0, 0 },
+		R = { 0.78, 0, 15 },
+		L = { -0.78, 0, 15 },
+		T = { 20, 0, 0 },
+		H = { 22, 0, 0 },
+		RA = { -28, 0, 32 },
+		RAL = { 20, 0, 0 },
+		LA = { -28, 0, -32 },
+		LAL = { 20, 0, 0 },
+	})
+	DEFS.BarkLean = {
+		Length = 0.3,
+		Frames = {
+			F(0, S()),
+			F(
+				0.09,
+				S({ -- step the feet wide, arms sweep down and back
+					pF = 0.02,
+					py = -0.36,
+					hip = { 0, 4, 0 },
+					R = { 0.7, 0, 12 },
+					L = { -0.7, 0, 12 },
+					T = { 6, 4, 0 },
+					H = { 10, -8, 0 },
+					RA = { -5, 0, 24 },
+					RAL = { 40, 0, 0 },
+					LA = { -5, 0, -24 },
+					LAL = { 40, 0, 0 },
+				})
+			),
+			F(
+				0.22,
+				S({ -- sink past the loaded pose
+					pF = 0.14,
+					py = -0.67,
+					hip = { 0, 0, 0 },
+					R = { 0.8, 0, 16 },
+					L = { -0.8, 0, 16 },
+					T = { 24, 0, 0 },
+					H = { 25, 0, 0 },
+					RA = { -32, 0, 34 },
+					RAL = { 22, 0, 0 },
+					LA = { -32, 0, -34 },
+					LAL = { 22, 0, 0 },
+				})
+			),
+			F(0.3, LEAN),
+		},
+	}
+	local ROAR = S({
+		pF = 0,
+		py = -0.1,
+		hip = { -6, 0, 0 },
+		R = { 0.5, 0, 12 },
+		L = { -0.5, 0, 12 },
+		T = { -24, 0, 0 },
+		H = { -34, 0, 0 },
+		RA = { 38, 0, 52 },
+		RAL = { 10, 0, 0 },
+		LA = { 38, 0, -52 },
+		LAL = { 10, 0, 0 },
+	})
+	DEFS.BarkShout = {
+		Length = 0.42,
+		Frames = {
+			F(0, LEAN),
+			F(
+				0.05,
+				S({ -- gulp: hunch a touch deeper
+					pF = 0.16,
+					py = -0.74,
+					hip = { 4, 0, 0 },
+					R = { 0.8, 0, 16 },
+					L = { -0.8, 0, 16 },
+					T = { 28, 0, 0 },
+					H = { 26, 0, 0 },
+					RA = { -42, 0, 36 },
+					RAL = { 26, 0, 0 },
+					LA = { -42, 0, -36 },
+					LAL = { 26, 0, 0 },
+				})
+			),
+			F(0.12, ROAR, "Impact"),
+			F(
+				0.17,
+				S({ -- the roar shakes the chest
+					pF = 0,
+					py = -0.15,
+					hip = { -5, 0, 0 },
+					R = { 0.5, 0, 12 },
+					L = { -0.5, 0, 12 },
+					T = { -19, 0, 0 },
+					H = { -29, 0, 0 },
+					RA = { 34, 0, 55 },
+					RAL = { 12, 0, 0 },
+					LA = { 34, 0, -55 },
+					LAL = { 12, 0, 0 },
+				})
+			),
+			F(0.22, ROAR),
+			F(
+				0.31,
+				S({
+					pF = 0.08,
+					py = -0.4,
+					hip = { 0, 0, 0 },
+					R = { 0.7, 0, 14 },
+					L = { -0.7, 0, 14 },
+					T = { 8, 0, 0 },
+					H = { 8, 0, 0 },
+					RA = { 0, 0, 38 },
+					RAL = { 20, 0, 0 },
+					LA = { 0, 0, -38 },
+					LAL = { 20, 0, 0 },
+				})
+			),
+			F(0.42, LEAN),
+		},
+	}
+	DEFS.BarkFinal = {
+		Length = 0.75,
+		Frames = {
+			F(0, LEAN),
+			F(
+				0.1,
+				S({ -- hunch hard
+					pF = 0.2,
+					py = -0.95,
+					hip = { 8, 0, 0 },
+					R = { 0.9, 0, 18 },
+					L = { -0.9, 0, 18 },
+					T = { 38, 0, 0 },
+					H = { 32, 0, 0 },
+					RA = { -45, 0, 42 },
+					RAL = { 30, 0, 0 },
+					LA = { -45, 0, -42 },
+					LAL = { 30, 0, 0 },
+				})
+			),
+			F(
+				0.2,
+				S({ -- erupt: arch back, rise onto the toes
+					pF = -0.15,
+					py = 0.08,
+					hip = { -10, 0, 0 },
+					R = { 0.4, 0.05, 12, 25 },
+					L = { -0.4, 0.05, 12, 25 },
+					T = { -40, 0, 0 },
+					H = { -40, 0, 0 },
+					RA = { 65, 0, 58 },
+					RAL = { 10, 0, 0 },
+					LA = { 65, 0, -58 },
+					LAL = { 10, 0, 0 },
+				}),
+				"Impact"
+			),
+			F(
+				0.28,
+				S({
+					pF = -0.18,
+					py = 0.13,
+					hip = { -12, 0, 0 },
+					R = { 0.4, 0.06, 12, 28 },
+					L = { -0.4, 0.06, 12, 28 },
+					T = { -46, 0, 0 },
+					H = { -46, 0, 0 },
+					RA = { 74, 0, 62 },
+					RAL = { 8, 0, 0 },
+					LA = { 74, 0, -62 },
+					LAL = { 8, 0, 0 },
+				})
+			),
+			F(
+				0.42,
+				S({
+					pF = -0.1,
+					py = 0,
+					hip = { -8, 0, 0 },
+					R = { 0.4, 0.04, 12, 22 },
+					L = { -0.4, 0.04, 12, 22 },
+					T = { -32, 0, 0 },
+					H = { -32, 0, 0 },
+					RA = { 60, 0, 52 },
+					RAL = { 10, 0, 0 },
+					LA = { 60, 0, -52 },
+					LAL = { 10, 0, 0 },
+				})
+			),
+			F(
+				0.56,
+				S({
+					pF = 0,
+					py = -0.14,
+					hip = { -3, 6, 0 },
+					R = { 0.55, 0, 9 },
+					L = { -0.5, 0, 9 },
+					T = { -12, 8, 0 },
+					H = { -8, -10, 0 },
+					RA = { 40, 0, 28 },
+					RAL = { 60, 0, 0 },
+					LA = { 44, 0, 8 },
+					LAL = { 70, 0, 0 },
+				})
+			),
+			F(0.75, S()),
+		},
+	}
+end
 
 DEFS.Block = { -- guard: tense hold with a slow breathing sway so it never looks frozen
 	Length = 0.8,
@@ -2393,235 +2391,354 @@ DEFS.SprintPose = DEFS.Run
 
 -- [[CLIPS:LOCOMOTION_AND_COMBAT_POLISH]]
 -- THE FINAL GOAL: drop the ball (wind-up), then a full bicycle kick (leap, body horizontal, kick snaps, land).
-DEFS.FinalGoalDrop = {
-	Length = 0.45,
-	Priority = A4,
-	Frames = {
-		F(
-			0,
-			merge(STAND, {
-				UpperTorso = { -8, 0, 0 },
-				RightUpperArm = { 80, 0, 18 },
-				RightLowerArm = { 30, 0, 0 },
-				LeftUpperArm = { 80, 0, -18 },
-				LeftLowerArm = { 30, 0, 0 },
-				RightUpperLeg = { 8, 0, 0 },
-				LeftUpperLeg = { -8, 0, 0 },
-			})
-		),
-		F(
-			0.2,
-			merge(STAND, {
-				LowerTorso = { 0, 0, 0, 0, -0.35, 0 },
-				UpperTorso = { -20, 0, 0 },
-				Head = { 25, 0, 0 },
-				RightUpperArm = { 25, 0, 14 },
-				RightLowerArm = { 10, 0, 0 },
-				LeftUpperArm = { 25, 0, -14 },
-				LeftLowerArm = { 10, 0, 0 },
-				RightUpperLeg = { 30, 0, 0 },
-				RightLowerLeg = { -55, 0, 0 },
-				LeftUpperLeg = { -20, 0, 0 },
-				LeftLowerLeg = { -25, 0, 0 },
-			})
-		),
-		F(
-			0.45,
-			merge(CROUCH_LEGS, {
-				LowerTorso = { 0, 0, 0, 0, -0.75, 0 },
-				UpperTorso = { -15, 0, 0 },
-				Head = { 15, 0, 0 },
-				RightUpperArm = { -35, 0, 35 },
-				RightLowerArm = { 20, 0, 0 },
-				LeftUpperArm = { -35, 0, -35 },
-				LeftLowerArm = { 20, 0, 0 },
-			})
-		),
-	},
-}
+-- THE FINAL GOAL: the ball rolls in from the side while he sets his feet (Drop, 0.46 s), then an instep strike
+-- (Kick). Drop ends exactly on the Kick's first pose. Marker "Impact" = foot meets ball at 0.14 s.
+do
+	local BACKSWING = S({
+		pF = 0.42,
+		py = -0.36,
+		hip = { 2, -14, 0 },
+		L = { 1.0, 0, 8 },
+		Rr = { -60, -115, 6, 25 },
+		T = { 10, -14, 0 },
+		H = { 24, 6, 0 },
+		RA = { -38, 0, 46 },
+		RAL = { 20, 0, 0 },
+		LA = { 70, 0, -12 },
+		LAL = { 40, 0, 0 },
+	})
+	DEFS.FinalGoalDrop = {
+		Length = 0.46,
+		Frames = {
+			F(0, S()),
+			F(
+				0.12,
+				S({ -- square up, arms wide for balance, eyes on the ball
+					pF = 0.1,
+					py = -0.32,
+					hip = { 0, 0, 0 },
+					R = { 0.4, 0, 10 },
+					L = { -0.4, 0, 10 },
+					T = { 4, 0, 0 },
+					H = { 14, -14, 0 },
+					RA = { 30, 0, 34 },
+					RAL = { 70, 0, 0 },
+					LA = { 30, 0, -34 },
+					LAL = { 70, 0, 0 },
+				})
+			),
+			F(
+				0.3,
+				S({ -- plant the left foot beside the ball, right leg starts to draw back
+					pF = 0.3,
+					py = -0.4,
+					hip = { 3, -8, 0 },
+					L = { 1.0, 0, 8 },
+					Rr = { -22, -48, 6, 15 },
+					T = { 8, -10, 0 },
+					H = { 22, 4, 0 },
+					RA = { -20, 0, 40 },
+					RAL = { 20, 0, 0 },
+					LA = { 55, 0, -14 },
+					LAL = { 45, 0, 0 },
+				})
+			),
+			F(0.46, BACKSWING),
+		},
+	}
+	DEFS.FinalGoalKick = {
+		Length = 0.75,
+		Frames = {
+			F(0, BACKSWING),
+			F(
+				0.07,
+				S({ -- the knee leads, shin still cocked
+					pF = 0.48,
+					py = -0.42,
+					hip = { 2, -4, 0 },
+					L = { 1.0, 0, 8 },
+					Rr = { 28, -112, 6, 12 },
+					T = { 4, -4, 0 },
+					H = { 22, 4, 0 },
+					RA = { 20, 0, 40 },
+					RAL = { 20, 0, 0 },
+					LA = { 60, 0, -20 },
+					LAL = { 35, 0, 0 },
+				})
+			),
+			F(
+				0.14,
+				S({ -- instep meets the ball: shin snaps straight, torso locked over it
+					pF = 0.55,
+					py = -0.52,
+					hip = { -2, 10, 0 },
+					L = { 1.0, 0, 8 },
+					Rr = { 52, -22, 6, 38 },
+					T = { -2, 12, 0 },
+					H = { 18, -10, 0 },
+					RA = { 40, 0, 30 },
+					RAL = { 20, 0, 0 },
+					LA = { 15, 0, -45 },
+					LAL = { 20, 0, 0 },
+				}),
+				"Impact"
+			),
+			F(
+				0.22,
+				S({ -- follow-through: leg whips up, body rises off the planted foot
+					pF = 0.6,
+					py = -0.12,
+					hip = { -6, 16, 0 },
+					L = { 1.0, 0, 8 },
+					Rr = { 92, -6, 6, 30 },
+					T = { -14, 14, 0 },
+					H = { 8, -20, 0 },
+					RA = { 52, 0, 38 },
+					RAL = { 20, 0, 0 },
+					LA = { 10, 0, -60 },
+					LAL = { 20, 0, 0 },
+				})
+			),
+			F(
+				0.36,
+				S({
+					pF = 0.5,
+					py = -0.2,
+					hip = { -3, 12, 0 },
+					L = { 0.9, 0, 8 },
+					Rr = { 62, -42, 6, 20 },
+					T = { -8, 12, 0 },
+					H = { 6, -22, 0 },
+					RA = { 36, 0, 30 },
+					RAL = { 40, 0, 0 },
+					LA = { 25, 0, -30 },
+					LAL = { 40, 0, 0 },
+				})
+			),
+			F(
+				0.5,
+				S({ -- step down and absorb
+					pF = 0.38,
+					py = -0.5,
+					hip = { 0, 12, 0 },
+					R = { 1.3, 0, 8 },
+					L = { 0.2, 0, 8 },
+					T = { 4, 12, 0 },
+					H = { 8, -22, 0 },
+					RA = { 40, 0, 20 },
+					RAL = { 90, 0, 0 },
+					LA = { 50, 0, -10 },
+					LAL = { 100, 0, 0 },
+				})
+			),
+			F(0.75, S()),
+		},
+	}
+end
 
 -- Bicycle kick: body lies back to horizontal in the air, kicking leg snaps overhead. Marker "Impact" at the kick.
-DEFS.FinalGoalKick = {
-	Length = 0.85,
-	Priority = A4,
-	Frames = {
-		F(
-			0,
-			merge(CROUCH_LEGS, {
-				LowerTorso = { 0, 0, 0, 0, -0.75, 0 },
-				RightUpperArm = { -35, 0, 35 },
-				LeftUpperArm = { -35, 0, -35 },
-			})
-		),
-		F(0.1, {
-			LowerTorso = { 35, 0, 0, 0, 1.4, 0 },
-			UpperTorso = { 10, 0, 0 },
-			RightUpperArm = { 30, 0, 70 },
-			LeftUpperArm = { 30, 0, -70 },
-			RightUpperLeg = { 40, 0, 0 },
-			RightLowerLeg = { -90, 0, 0 },
-			LeftUpperLeg = { 15, 0, 0 },
-			LeftLowerLeg = { -30, 0, 0 },
-		}),
-		F(0.2, {
-			LowerTorso = { 78, 0, 0, 0, 2.6, 0 },
-			UpperTorso = { 12, 0, 0 },
-			Head = { 20, 0, 0 },
-			RightUpperArm = { 15, 0, 85 },
-			LeftUpperArm = { 15, 0, -85 },
-			RightUpperLeg = { 80, 0, 0 },
-			RightLowerLeg = { -130, 0, 0 },
-			LeftUpperLeg = { 15, 0, 0 },
-			LeftLowerLeg = { -40, 0, 0 },
-		}, "Impact"),
-		F(0.27, {
-			LowerTorso = { 92, 0, 0, 0, 2.9, 0 },
-			UpperTorso = { 12, 0, 0 },
-			Head = { 20, 0, 0 },
-			RightUpperArm = { 15, 0, 85 },
-			LeftUpperArm = { 15, 0, -85 },
-			RightUpperLeg = { 85, 0, 0 },
-			RightLowerLeg = { 0, 0, 0 },
-			RightFoot = { 20, 0, 0 },
-			LeftUpperLeg = { -25, 0, 0 },
-			LeftLowerLeg = { -55, 0, 0 },
-		}),
-		F(0.5, {
-			LowerTorso = { 40, 0, 0, 0, 1.6, 0 },
-			UpperTorso = { 6, 0, 0 },
-			RightUpperArm = { 35, 0, 50 },
-			LeftUpperArm = { 35, 0, -50 },
-			RightUpperLeg = { 45, 0, 0 },
-			RightLowerLeg = { -40, 0, 0 },
-			LeftUpperLeg = { 10, 0, 0 },
-			LeftLowerLeg = { -30, 0, 0 },
-		}),
-		F(
-			0.64,
-			merge(CROUCH_LEGS, {
-				UpperTorso = { -12, 0, 0 },
-				RightUpperArm = { 20, 0, 35 },
-				LeftUpperArm = { 20, 0, -35 },
-			})
-		),
-		F(0.85, STAND),
-	},
-}
 
 -- [[CLIPS:FINAL_GOAL]]
 -- BACKFLIP BREAKER: coiled counter stance (looped hold), then a full backflip with the legs leading into a kick.
-DEFS.BackflipCounterStance = {
-	Length = 0.5,
-	Looped = true,
-	Priority = A4,
-	Frames = {
-		F(
-			0,
-			merge(CROUCH_LEGS, {
-				LowerTorso = { 0, 0, 0, 0, -0.8, 0 },
-				UpperTorso = { -14, 0, 0 },
-				Head = { 12, 0, 0 },
-				RightUpperArm = { 55, 0, 25 },
-				RightLowerArm = { 95, 0, 0 },
-				LeftUpperArm = { 55, 0, -25 },
-				LeftLowerArm = { 95, 0, 0 },
-			})
-		),
-		F(
-			0.25,
-			merge(CROUCH_LEGS, {
-				LowerTorso = { 0, 0, 0, 0, -0.9, 0 },
-				UpperTorso = { -18, 0, 0 },
-				Head = { 14, 0, 0 },
-				RightUpperArm = { 60, 0, 28 },
+-- BACKFLIP BREAKER: Counter stance (coiled guard) -> Kick (full backflip, leading leg strikes at 0.2 s, tuck,
+-- land, rise to FightStance). Fail = whiffed counter, sluggish recovery. The flip's LowerTorso rx runs 0 -> 360
+-- continuously; landing frames reuse S() poses with the root pitch set to 360 (identical to 0).
+do
+	local function flipped(p: { [string]: PoseSpec }): { [string]: PoseSpec }
+		local lt = table.clone(p.LowerTorso)
+		lt[1] = 360
+		local out = table.clone(p)
+		out.LowerTorso = lt
+		return out
+	end
+	local COIL = S({
+		pF = 0.05,
+		py = -0.82,
+		hip = { 0, 8, 0 },
+		R = { 0.7, 0, 14 },
+		L = { -0.7, 0, 14 },
+		T = { 14, 6, 0 },
+		H = { 8, -12, 0 },
+		RA = { 55, 0, 25 },
+		RAL = { 95, 0, 0 },
+		LA = { 55, 0, -25 },
+		LAL = { 95, 0, 0 },
+	})
+	DEFS.BackflipCounterStance = {
+		Length = 0.55,
+		Priority = A4,
+		Frames = {
+			F(0, S()),
+			F(
+				0.12,
+				S({
+					pF = 0.03,
+					py = -0.86,
+					hip = { 0, 8, 0 },
+					R = { 0.72, 0, 15 },
+					L = { -0.72, 0, 15 },
+					T = { 16, 6, 0 },
+					H = { 9, -12, 0 },
+					RA = { 58, 0, 27 },
+					RAL = { 98, 0, 0 },
+					LA = { 58, 0, -27 },
+					LAL = { 98, 0, 0 },
+				})
+			),
+			F(0.34, COIL),
+			F(0.55, COIL),
+		},
+	}
+	DEFS.BackflipFail = {
+		Length = 0.8,
+		Priority = A4,
+		Frames = {
+			F(0, COIL),
+			F(
+				0.14,
+				S({ -- caught out: slump forward
+					pF = 0.15,
+					py = -1.0,
+					hip = { 4, 8, 0 },
+					R = { 0.8, 0, 14 },
+					L = { -0.6, 0, 14 },
+					T = { 24, 6, 0 },
+					H = { 26, -6, 0 },
+					RA = { 15, 0, 20 },
+					RAL = { 60, 0, 0 },
+					LA = { 15, 0, -20 },
+					LAL = { 60, 0, 0 },
+				})
+			),
+			F(
+				0.42,
+				S({
+					pF = 0.1,
+					py = -0.85,
+					hip = { 2, 10, 0 },
+					T = { 18, 8, 0 },
+					H = { 20, -10, 0 },
+					RA = { 20, 0, 18 },
+					RAL = { 70, 0, 0 },
+					LA = { 25, 0, -14 },
+					LAL = { 70, 0, 0 },
+				})
+			),
+			F(0.8, S()),
+		},
+	}
+	DEFS.BackflipKick = {
+		Length = 0.85,
+		Priority = A4,
+		Frames = {
+			F(0, COIL),
+			F(
+				0.05,
+				S({ -- load the legs, arms sweep down and back
+					pF = 0.0,
+					py = -1.0,
+					hip = { 0, 4, 0 },
+					R = { 0.7, 0, 14 },
+					L = { -0.7, 0, 14 },
+					T = { 18, 0, 0 },
+					H = { 10, 0, 0 },
+					RA = { -35, 0, 25 },
+					RAL = { 30, 0, 0 },
+					LA = { -35, 0, -25 },
+					LAL = { 30, 0, 0 },
+				})
+			),
+			F(0.12, {
+				LowerTorso = { 40, 0, 0, 0, 1.5, 0 },
+				UpperTorso = { -8, 0, 0 },
+				Head = { -10, 0, 0 },
+				RightUpperArm = { 160, 0, 15 },
+				RightLowerArm = { 10, 0, 0 },
+				LeftUpperArm = { 160, 0, -15 },
+				LeftLowerArm = { 10, 0, 0 },
+				RightUpperLeg = { -5, 0, 0 },
+				RightLowerLeg = { -10, 0, 0 },
+				RightFoot = { 30, 0, 0 },
+				LeftUpperLeg = { -5, 0, 0 },
+				LeftLowerLeg = { -10, 0, 0 },
+				LeftFoot = { 30, 0, 0 },
+			}),
+			F(0.2, {
+				LowerTorso = { 105, 0, 0, 0, 3.4, 0 },
+				UpperTorso = { -6, 0, 0 },
+				Head = { -12, 0, 0 },
+				RightUpperArm = { 150, 0, 30 },
+				RightLowerArm = { 15, 0, 0 },
+				LeftUpperArm = { 150, 0, -30 },
+				LeftLowerArm = { 15, 0, 0 },
+				RightUpperLeg = { 20, 0, 0 },
+				RightLowerLeg = { 0, 0, 0 },
+				RightFoot = { 35, 0, 0 },
+				LeftUpperLeg = { 5, 0, 0 },
+				LeftLowerLeg = { -45, 0, 0 },
+				LeftFoot = { 20, 0, 0 },
+			}, "Impact"),
+			F(0.3, {
+				LowerTorso = { 190, 0, 0, 0, 3.8, 0 },
+				UpperTorso = { 10, 0, 0 },
+				Head = { 10, 0, 0 },
+				RightUpperArm = { 110, 0, 35 },
+				RightLowerArm = { 60, 0, 0 },
+				LeftUpperArm = { 110, 0, -35 },
+				LeftLowerArm = { 60, 0, 0 },
+				RightUpperLeg = { 60, 0, 0 },
+				RightLowerLeg = { -105, 0, 0 },
+				LeftUpperLeg = { 65, 0, 0 },
+				LeftLowerLeg = { -115, 0, 0 },
+			}),
+			F(0.42, {
+				LowerTorso = { 275, 0, 0, 0, 3.0, 0 },
+				UpperTorso = { 12, 0, 0 },
+				Head = { 8, 0, 0 },
+				RightUpperArm = { 70, 0, 25 },
 				RightLowerArm = { 100, 0, 0 },
-				LeftUpperArm = { 60, 0, -28 },
+				LeftUpperArm = { 70, 0, -25 },
 				LeftLowerArm = { 100, 0, 0 },
-			})
-		),
-		F(
-			0.5,
-			merge(CROUCH_LEGS, {
-				LowerTorso = { 0, 0, 0, 0, -0.8, 0 },
-				UpperTorso = { -14, 0, 0 },
-				Head = { 12, 0, 0 },
-				RightUpperArm = { 55, 0, 25 },
-				RightLowerArm = { 95, 0, 0 },
-				LeftUpperArm = { 55, 0, -25 },
-				LeftLowerArm = { 95, 0, 0 },
-			})
-		),
-	},
-}
+				RightUpperLeg = { 85, 0, 0 },
+				RightLowerLeg = { -125, 0, 0 },
+				LeftUpperLeg = { 85, 0, 0 },
+				LeftLowerLeg = { -125, 0, 0 },
+			}),
+			F(0.54, {
+				LowerTorso = { 340, 0, 0, 0, 1.3, 0 },
+				UpperTorso = { 0, 0, 0 },
+				Head = { 0, 0, 0 },
+				RightUpperArm = { 30, 0, 45 },
+				RightLowerArm = { 30, 0, 0 },
+				LeftUpperArm = { 30, 0, -45 },
+				LeftLowerArm = { 30, 0, 0 },
+				RightUpperLeg = { 40, 0, 0 },
+				RightLowerLeg = { -65, 0, 0 },
+				LeftUpperLeg = { 30, 0, 0 },
+				LeftLowerLeg = { -50, 0, 0 },
+			}),
+			F(
+				0.64,
+				flipped(S({ -- touchdown: deep absorbing crouch, arms out for balance
+					pF = 0.1,
+					py = -0.95,
+					hip = { 0, 8, 0 },
+					R = { 0.7, 0, 14 },
+					L = { -0.7, 0, 14 },
+					T = { 16, 0, 0 },
+					H = { 8, -8, 0 },
+					RA = { 30, 0, 48 },
+					RAL = { 40, 0, 0 },
+					LA = { 30, 0, -48 },
+					LAL = { 40, 0, 0 },
+				}))
+			),
+			F(0.85, flipped(S())),
+		},
+	}
+end
 
 -- Full 360 backflip; marker "Impact" when the leading leg snaps through the attacker.
-DEFS.BackflipKick = {
-	Length = 0.85,
-	Priority = A4,
-	Frames = {
-		F(
-			0,
-			merge(CROUCH_LEGS, {
-				LowerTorso = { 0, 0, 0, 0, -0.9, 0 },
-				RightUpperArm = { 55, 0, 25 },
-				LeftUpperArm = { 55, 0, -25 },
-			})
-		),
-		F(0.1, {
-			LowerTorso = { 40, 0, 0, 0, 1.6, 0 },
-			RightUpperArm = { 150, 0, 15 },
-			LeftUpperArm = { 150, 0, -15 },
-			RightUpperLeg = { 10, 0, 0 },
-			LeftUpperLeg = { 10, 0, 0 },
-		}),
-		F(0.2, {
-			LowerTorso = { 105, 0, 0, 0, 3.4, 0 },
-			UpperTorso = { 8, 0, 0 },
-			RightUpperArm = { 160, 0, 20 },
-			LeftUpperArm = { 160, 0, -20 },
-			RightUpperLeg = { 20, 0, 0 },
-			RightLowerLeg = { -20, 0, 0 },
-			LeftUpperLeg = { 15, 0, 0 },
-			LeftLowerLeg = { -30, 0, 0 },
-		}, "Impact"),
-		F(0.3, {
-			LowerTorso = { 190, 0, 0, 0, 3.8, 0 },
-			RightUpperArm = { 120, 0, 40 },
-			LeftUpperArm = { 120, 0, -40 },
-			RightUpperLeg = { 40, 0, 0 },
-			RightLowerLeg = { -95, 0, 0 },
-			LeftUpperLeg = { 60, 0, 0 },
-			LeftLowerLeg = { -120, 0, 0 },
-		}),
-		F(0.42, {
-			LowerTorso = { 275, 0, 0, 0, 3.0, 0 },
-			RightUpperArm = { 90, 0, 45 },
-			LeftUpperArm = { 90, 0, -45 },
-			RightUpperLeg = { 70, 0, 0 },
-			RightLowerLeg = { -110, 0, 0 },
-			LeftUpperLeg = { 70, 0, 0 },
-			LeftLowerLeg = { -110, 0, 0 },
-		}),
-		F(0.54, {
-			LowerTorso = { 345, 0, 0, 0, 1.2, 0 },
-			RightUpperArm = { 30, 0, 40 },
-			LeftUpperArm = { 30, 0, -40 },
-			RightUpperLeg = { 50, 0, 0 },
-			RightLowerLeg = { -90, 0, 0 },
-			LeftUpperLeg = { 50, 0, 0 },
-			LeftLowerLeg = { -90, 0, 0 },
-		}),
-		F(
-			0.66,
-			merge(CROUCH_LEGS, {
-				LowerTorso = { 360, 0, 0, 0, -0.8, 0 },
-				RightUpperArm = { 20, 0, 40 },
-				LeftUpperArm = { 20, 0, -40 },
-			})
-		),
-		F(0.85, merge(STAND, { LowerTorso = { 360, 0, 0 } })),
-	},
-}
 
 -- [[CLIPS:BACKFLIP_BREAKER]]
 -- Awakening ("Limitless Freedom") cinematic clips. All are sampled at 30-60 fps from smooth keyed curves
@@ -2845,289 +2962,58 @@ do
 
 	local HAND_ON_HIP = { LeftUpperArm = { -8, 0, -32 }, LeftLowerArm = { 85, 0, 0 } }
 
-	-- ───────── 0-1.6: green apple pops into the right hand (palm-up catch, excited left hand) ─────────
-	do
-		local keys: { Key } = {
-			{
-				T = 0,
-				Pose = pose(legs(0.05), {
-					Head = { -6, 0, 0 },
-					RightUpperArm = { -6, 0, 12 },
-					RightLowerArm = { 22, 0, 0 },
-					LeftUpperArm = { -4, 0, -14 },
-					LeftLowerArm = { 20, 0, 0 },
-				}),
-			},
-			{
-				T = 0.3,
-				Pose = pose(legs(0.3), {
-					UpperTorso = { -10, 0, 0 },
-					Head = { -12, 0, 0 },
-					RightUpperArm = { -32, 0, 16 },
-					RightLowerArm = { 10, 0, 0 },
-					LeftUpperArm = { -22, 0, -18 },
-					LeftLowerArm = { 10, 0, 0 },
-				}),
-			},
-			{
-				T = 0.62,
-				Pose = pose(legs(0), {
-					LowerTorso = { 0, 0, 0, 0, 0.1, 0 },
-					UpperTorso = { 7, 0, 0 },
-					Head = { -12, 0, 0 },
-					RightUpperArm = { 74, 0, -6 },
-					RightLowerArm = { 58, 0, 0 },
-					LeftUpperArm = { 38, 0, -34 },
-					LeftLowerArm = { 52, 0, 0 },
-					RightUpperLeg = { -4, 0, 6 },
-					LeftUpperLeg = { -4, 0, -6 },
-					RightFoot = { 14, 0, 0 },
-					LeftFoot = { 14, 0, 0 },
-				}),
-			},
-			{
-				T = 0.92,
-				Pose = pose(legs(0.14), {
-					UpperTorso = { -4, 0, 0 },
-					Head = { -20, 0, 0 },
-					RightUpperArm = { 58, 0, -8 },
-					RightLowerArm = { 80, 0, 0 },
-					LeftUpperArm = { 30, 0, -24 },
-					LeftLowerArm = { 46, 0, 0 },
-				}),
-			},
-			{
-				T = 1.25,
-				Pose = pose(legs(0.08), {
-					UpperTorso = { -2, 0, 0 },
-					Head = { -22, 0, 0 },
-					RightUpperArm = { 54, 0, -8 },
-					RightLowerArm = { 86, 0, 0 },
-					LeftUpperArm = { 22, 0, -28 },
-					LeftLowerArm = { 56, 0, 0 },
-				}),
-			},
-			{
-				T = 1.6,
-				Pose = pose(legs(0.03), HAND_ON_HIP, {
-					Head = { -8, 0, 0 },
-					RightUpperArm = { 62, 0, -10 },
-					RightLowerArm = { 95, 0, 0 },
-				}),
-			},
-		}
-		DEFS.AwakenApple = {
-			Length = 1.6,
-			Priority = A4,
-			Frames = bake(1.6, 60, lagged(1.6, false, spline(1.6, false, keys))),
-		}
-	end
+	-- ───────── v4: ONE continuous chain. Every clip is a "raw" pose function; raw_n(t) joins its own motion to
+	-- raw_{n+1}(t - len) with a smoothstep window, so the tail of each clip (0.6 s past its length) IS the start of the
+	-- next clip. The client starts the next clip at the boundary with a 0.4-0.5 s crossfade while the old one keeps
+	-- playing its tail: both tracks output the same pose, so there is no pop at any boundary. ─────────
+	type PoseFn = (number) -> { [string]: PoseSpec }
+	local TAIL = 0.6
 
-	-- ───────── 1.6-5.0 (clip 0-3.4): apple to the mouth, four bites with chew bobs, swallow, grin ─────────
-	do
-		local BITES = { 0.55, 1.2, 1.85, 2.5 }
-		local function eatPose(
-			arm: number,
-			head: number,
-			torso: number,
-			k: number
-		): { [string]: PoseSpec }
-			return pose(legs(k), HAND_ON_HIP, {
-				RightUpperArm = { 62, 0, -10 },
-				RightLowerArm = { arm, 0, 0 },
-				Head = { head, 0, 0 },
-				UpperTorso = { torso, 0, 0 },
-			})
-		end
-		local keys: { Key } = {
-			{ T = 0, Pose = eatPose(95, -8, 0, 0.03) },
-			{ T = 0.4, Pose = eatPose(113, -10, -2, 0.05) },
-		}
-		for _, b in BITES do
-			table.insert(keys, { T = b - 0.14, Pose = eatPose(106, -2, 0, 0.06) }) -- draw back
-			table.insert(keys, { T = b, Pose = eatPose(120, -16, -9, 0.12) }) -- chomp: head and chest lunge in
-			table.insert(keys, { T = b + 0.16, Pose = eatPose(112, 6, 3, 0.05) }) -- savour
-		end
-		table.insert(keys, {
-			T = 3.0,
-			Pose = pose(legs(0.05), HAND_ON_HIP, {
-				RightUpperArm = { 40, 0, -14 },
-				RightLowerArm = { 70, 0, 0 },
-				Head = { 22, 0, 0 },
-				UpperTorso = { 3, 0, 0 },
-			}),
-		}) -- gulp
-		table.insert(keys, {
-			T = 3.4,
-			Pose = pose(legs(0.1), {
-				Head = { 26, 0, 0 },
-				UpperTorso = { -8, 0, 0 },
-				RightUpperArm = { 14, 0, -16 },
-				RightLowerArm = { 70, 0, 0 },
-				LeftUpperArm = { 18, 0, 18 },
-				LeftLowerArm = { 70, 0, 0 },
-			}),
-		})
-		local base = spline(3.4, false, keys)
-		local function fn(t: number): { [string]: PoseSpec }
-			local p = base(t)
-			-- chew bob after each bite (decays before the next one)
-			for _, b in BITES do
-				local dtc = t - b
-				if dtc > 0.05 and dtc < 0.65 then
-					local env = math.sin(math.pi * math.clamp((dtc - 0.05) / 0.6, 0, 1))
-					local ph = (dtc - 0.05) * TAU2 * 3.3
-					add(p, "Head", 1, 6 * env * math.sin(ph))
-					add(p, "Head", 3, 3 * env * math.sin(ph * 0.5))
-					add(p, "UpperTorso", 1, 2 * env * math.sin(ph + 0.6))
-					add(p, "LowerTorso", 5, 0.04 * env * math.abs(math.sin(ph * 0.5)))
-				end
+	local function mixPose(
+		a: { [string]: PoseSpec },
+		b: { [string]: PoseSpec },
+		w: number
+	): { [string]: PoseSpec }
+		local out: { [string]: PoseSpec } = {}
+		for _, j in JOINTS do
+			local va, vb = a[j], b[j]
+			local v: { number } = {}
+			for c = 1, 6 do
+				v[c] = va[c] + (vb[c] - va[c]) * w
 			end
-			-- gulp: neck stretch
-			local g = math.exp(-((t - 3.0) / 0.12) ^ 2)
-			add(p, "Head", 1, -6 * g)
-			add(p, "UpperTorso", 5, 0.05 * g)
-			-- trembling, building into the laugh
-			local lt = smooth01((t - 3.0) / 0.4)
-			add(p, "UpperTorso", 3, 2.5 * lt * math.sin(t * TAU2 * 5))
-			return p
+			out[j] = v
 		end
-		local marks: { [number]: string } = {}
-		for _, b in BITES do
-			marks[b] = "Bite"
-		end
-		DEFS.AwakenEat =
-			{ Length = 3.4, Priority = A4, Frames = bake(3.4, 60, lagged(3.4, false, fn), marks) }
+		return out
 	end
 
-	-- ───────── 5-8: laughing, head thrown back, shoulders shaking, hands on belly (loop 0.6 s = 3 ha's) ─────────
-	do
-		local still = pose(legs(0.22, 10), {
-			UpperTorso = { 16, 0, 0 },
-			Head = { 38, 0, 0 },
-			RightUpperArm = { 30, 0, -18 },
-			RightLowerArm = { 92, 0, 0 },
-			LeftUpperArm = { 30, 0, 18 },
-			LeftLowerArm = { 92, 0, 0 },
-		})
-		local keys: { Key } = {
-			{ T = 0, Pose = still },
-			{ T = 0.3, Pose = still },
-			{ T = 0.6, Pose = still },
-			{ T = 0.9, Pose = still },
-		}
-		local base = spline(0.6, true, { keys[1], keys[2], keys[3] })
-		local function fn(t: number): { [string]: PoseSpec }
-			local p = base(t)
-			local ph = t / 0.2 * TAU2
-			local s = math.sin(ph)
-			local c = math.sin(ph + 1.57)
-			add(p, "UpperTorso", 1, 7 * s) -- chest heave
-			add(p, "UpperTorso", 3, 5 * math.sin(ph * 0.5 + 0.4)) -- shoulder shake side to side
-			add(p, "Head", 1, -6 * s + 3)
-			add(p, "Head", 3, 4 * math.sin(ph * 0.5))
-			add(p, "RightUpperArm", 1, 5 * c)
-			add(p, "LeftUpperArm", 1, 5 * c)
-			add(p, "LowerTorso", 5, 0.05 * (0.5 + 0.5 * s))
-			local kneeBob = 0.07 * (0.5 + 0.5 * s)
-			add(p, "RightUpperLeg", 1, 58 * kneeBob / 0.85)
-			add(p, "LeftUpperLeg", 1, 58 * kneeBob / 0.85)
-			add(p, "RightLowerLeg", 1, -112 * kneeBob / 0.85)
-			add(p, "LeftLowerLeg", 1, -112 * kneeBob / 0.85)
-			add(p, "RightFoot", 1, 54 * kneeBob / 0.85)
-			add(p, "LeftFoot", 1, 54 * kneeBob / 0.85)
-			add(p, "LowerTorso", 5, -kneeBob)
-			return p
-		end
-		DEFS.AwakenLaugh = {
-			Length = 0.6,
-			Looped = true,
-			Priority = A4,
-			Frames = bake(0.6, 60, lagged(0.6, true, fn)),
-		}
-	end
-
-	-- ───────── 8-12.5: haki goes crazy: deep wide crouch, flexed arms pumping, whole body vibrating (loop 0.5 s) ─────────
-	do
-		local still = pose(legs(0.92, 15), {
-			UpperTorso = { 14, 0, 0 },
-			Head = { 24, 0, 0 },
-			RightUpperArm = { -14, 0, 66 },
-			RightLowerArm = { 112, 0, 0 },
-			LeftUpperArm = { -14, 0, -66 },
-			LeftLowerArm = { 112, 0, 0 },
-		})
-		local base = spline(
-			0.5,
-			true,
-			{ { T = 0, Pose = still }, { T = 0.25, Pose = still }, { T = 0.5, Pose = still } }
-		)
-		local function fn(t: number): { [string]: PoseSpec }
-			local p = base(t)
-			local ph = t / 0.25 * TAU2 -- 2 big pumps per loop
-			local pump = math.sin(ph)
-			local jit = math.sin(t / 0.5 * TAU2 * 4) -- 8 Hz vibration at clip speed 1
-			add(p, "RightUpperArm", 3, 20 * pump)
-			add(p, "LeftUpperArm", 3, -20 * pump)
-			add(p, "RightLowerArm", 1, -14 * pump)
-			add(p, "LeftLowerArm", 1, 14 * pump)
-			add(p, "UpperTorso", 1, 6 * math.sin(ph + 0.8))
-			add(p, "UpperTorso", 3, 3 * jit)
-			add(p, "Head", 1, 5 * math.sin(ph + 1.6))
-			add(p, "Head", 3, 3 * jit)
-			add(p, "LowerTorso", 4, 0.05 * jit)
-			add(p, "LowerTorso", 5, 0.06 * math.sin(ph))
-			return p
-		end
-		DEFS.AwakenCharge = {
-			Length = 0.5,
-			Looped = true,
-			Priority = A4,
-			Frames = bake(0.5, 60, lagged(0.5, true, fn)),
-		}
-	end
-
-	-- ───────── 12.5-16: rubber bounce (loop 0.5 s per hop; marker "Land" just after touchdown) ─────────
-	do
-		local D, H = 0.8, 1.3
-		local function fn(t: number): { [string]: PoseSpec }
-			local phi = t / 0.5
-			local lift = (0.5 - 0.5 * math.cos(phi * TAU2)) ^ 0.85
-			local py = -D + (H + D) * lift
-			local kc = math.clamp(-py / D, 0, 1) -- crouch while in contact
-			local air = math.clamp(py / H, 0, 1) -- 0 at take-off, 1 at the apex
-			local pyn = (py + D) / (H + D)
-			local p = full(pose(legs(kc * 0.95, 10)))
-			p.LowerTorso[5] = py
-			p.LowerTorso[3] = 3 * math.sin(phi * TAU2)
-			-- tucked, loose legs while airborne
-			for _, side in { "Right", "Left" } do
-				local sg = if side == "Right" then 1 else -1
-				p[side .. "UpperLeg"][1] += 34 * air
-				p[side .. "LowerLeg"][1] -= 66 * air
-				p[side .. "Foot"][1] += 26 * air
-				p[side .. "UpperLeg"][3] += sg * 12 * air
+	local function join(own: PoseFn, nxt: PoseFn, len: number, j: number): PoseFn
+		return function(t: number): { [string]: PoseSpec }
+			local w = smooth01((t - (len - j)) / j) -- window ends exactly at the boundary
+			if w <= 0 then
+				return own(t)
+			elseif w >= 1 then
+				return nxt(t - len)
 			end
-			-- arms trail the body (lag), flung up as he leaves the ground
-			local lag = 0.5 + 0.5 * math.cos((phi - 0.58) * TAU2)
-			p.RightUpperArm = { -8 * lag, 0, 24 + 118 * lag, 0, 0, 0 }
-			p.LeftUpperArm = { -8 * lag, 0, -24 - 118 * lag, 0, 0, 0 }
-			p.RightLowerArm = { 14 + 22 * (1 - lag), 0, 0, 0, 0, 0 }
-			p.LeftLowerArm = { 14 + 22 * (1 - lag), 0, 0, 0, 0, 0 }
-			-- squash and stretch: chest + head ride up at the apex and compress on landing
-			p.UpperTorso = { -14 * (1 - pyn) + 12 * pyn, 0, 0, 0, -0.2 + 0.46 * pyn, 0 }
-			p.Head = { -5 + 26 * pyn + 4 * math.sin(phi * TAU2 * 2), 0, 0, 0, 0.12 * pyn, 0 }
-			return p
+			return mixPose(own(t), nxt(math.max(t - len, 0)), w)
 		end
-		DEFS.AwakenBounce = {
-			Length = 0.5,
-			Looped = true,
-			Priority = A4,
-			Frames = bake(0.5, 60, lagged(0.5, true, fn), { [0.03] = "Land" }),
-		}
 	end
 
-	-- ───────── 16-16.9: coil, explode upward into the hero stance (overshoot, then settle) ─────────
+	-- never frozen: slow breathing, hip sway with torso/head counter-rotation (td = design time, so it is continuous)
+	local function alive(p: { [string]: PoseSpec }, td: number, amp: number)
+		local a = math.sin(td * TAU2 / 3.7)
+		local b = math.sin(td * TAU2 / 2.6)
+		local c = math.sin(td * TAU2 / 3.1 + 1)
+		add(p, "LowerTorso", 2, 2.2 * a * amp)
+		add(p, "UpperTorso", 2, -1.6 * a * amp)
+		add(p, "Head", 2, -0.8 * a * amp)
+		add(p, "LowerTorso", 3, 1.2 * c * amp)
+		add(p, "UpperTorso", 3, -0.9 * c * amp)
+		add(p, "UpperTorso", 1, 1.3 * b * amp)
+		add(p, "Head", 1, -0.9 * b * amp)
+		add(p, "RightUpperArm", 1, 0.8 * b * amp)
+		add(p, "LeftUpperArm", 1, 0.8 * b * amp)
+	end
+
 	local HERO = pose(legs(0.2, 12), {
 		UpperTorso = { 16, 0, 0 },
 		Head = { 30, 0, 0 },
@@ -3136,92 +3022,375 @@ do
 		LeftUpperArm = { 0, 0, -112 },
 		LeftLowerArm = { 8, 0, 0 },
 	})
-	do
-		local keys: { Key } = {
-			{
-				T = 0,
-				Pose = pose(legs(0.95, 10), {
-					UpperTorso = { -14, 0, 0 },
-					Head = { -4, 0, 0 },
-					RightUpperArm = { -8, 0, 24 },
-					RightLowerArm = { 36, 0, 0 },
-					LeftUpperArm = { -8, 0, -24 },
-					LeftLowerArm = { 36, 0, 0 },
-				}),
-			},
-			{
-				T = 0.14,
-				Pose = pose(legs(1.0, 14), {
-					UpperTorso = { -22, 0, 0 },
-					Head = { -6, 0, 0 },
-					RightUpperArm = { -40, 0, 20 },
-					RightLowerArm = { 40, 0, 0 },
-					LeftUpperArm = { -40, 0, -20 },
-					LeftLowerArm = { 40, 0, 0 },
-				}),
-			},
-			{
-				T = 0.32,
-				Pose = pose(legs(0), {
-					LowerTorso = { 0, 0, 0, 0, 0.9, 0 },
-					UpperTorso = { 22, 0, 0, 0, 0.4, 0 },
-					Head = { 36, 0, 0 },
-					RightUpperArm = { 6, 0, 140 },
-					RightLowerArm = { 4, 0, 0 },
-					LeftUpperArm = { 6, 0, -140 },
-					LeftLowerArm = { 4, 0, 0 },
-					RightUpperLeg = { -6, 0, 12 },
-					LeftUpperLeg = { -6, 0, -12 },
-					RightFoot = { 30, 0, 0 },
-					LeftFoot = { 30, 0, 0 },
-				}),
-			},
-			{
-				T = 0.58,
-				Pose = pose(legs(0.3, 12), {
-					UpperTorso = { 18, 0, 0, 0, 0.1, 0 },
-					Head = { 28, 0, 0 },
-					RightUpperArm = { 0, 0, 96 },
-					RightLowerArm = { 8, 0, 0 },
-					LeftUpperArm = { 0, 0, -102 },
-					LeftLowerArm = { 8, 0, 0 },
-				}),
-			},
-			{ T = 0.9, Pose = HERO },
+
+	-- ── bounce (own, len 3.0 = six rubber hops; each hop starts at the deepest crouch; hops get higher) ──
+	local BOUNCE_LEN = 3.0
+	local function bounceOwn(t: number): { [string]: PoseSpec }
+		local D = 0.8
+		local H = 1.0 + 0.55 * math.clamp(t / BOUNCE_LEN, 0, 1.2)
+		local phi = (t % 0.5) / 0.5
+		local lift = (0.5 - 0.5 * math.cos(phi * TAU2)) ^ 0.85
+		local py = -D + (H + D) * lift
+		local kc = math.clamp(-py / D, 0, 1)
+		local air = math.clamp(py / H, 0, 1)
+		local pyn = (py + D) / (H + D)
+		local p = full(pose(legs(kc * 0.95, 10)))
+		p.LowerTorso[5] = py
+		p.LowerTorso[3] = 3 * math.sin(phi * TAU2)
+		p.LowerTorso[2] = 3 * math.sin(t * TAU2 / 1.0)
+		for _, side in { "Right", "Left" } do
+			local sg = if side == "Right" then 1 else -1
+			p[side .. "UpperLeg"][1] += 34 * air
+			p[side .. "LowerLeg"][1] -= 66 * air
+			p[side .. "Foot"][1] += 26 * air
+			p[side .. "UpperLeg"][3] += sg * 12 * air
+		end
+		local lag = 0.5 + 0.5 * math.cos((phi - 0.58) * TAU2)
+		p.RightUpperArm = { -8 * lag, 0, 24 + 118 * lag, 0, 0, 0 }
+		p.LeftUpperArm = { -8 * lag, 0, -24 - 118 * lag, 0, 0, 0 }
+		p.RightLowerArm = { 14 + 22 * (1 - lag), 0, 0, 0, 0, 0 }
+		p.LeftLowerArm = { 14 + 22 * (1 - lag), 0, 0, 0, 0, 0 }
+		p.UpperTorso = {
+			-14 * (1 - pyn) + 12 * pyn,
+			-2 * math.sin(t * TAU2 / 1.0),
+			0,
+			0,
+			-0.2 + 0.46 * pyn,
+			0,
 		}
-		DEFS.AwakenReveal = {
-			Length = 0.9,
-			Priority = A4,
-			Frames = bake(0.9, 60, lagged(0.9, false, spline(0.9, false, keys))),
-		}
+		p.Head = { -5 + 26 * pyn + 4 * math.sin(phi * TAU2 * 2), 0, 0, 0, 0.12 * pyn, 0 }
+		return p
 	end
 
-	-- ───────── 16.9-18: hero pose: arms flung wide, chest out, big laugh loop (1.2 s) ─────────
-	do
-		local base = spline(
-			1.2,
-			true,
-			{ { T = 0, Pose = HERO }, { T = 0.6, Pose = HERO }, { T = 1.2, Pose = HERO } }
-		)
-		local function fn(t: number): { [string]: PoseSpec }
-			local p = base(t)
-			local ph = t / 0.6 * TAU2
-			local s = math.sin(ph)
-			add(p, "UpperTorso", 1, 4 * s)
-			add(p, "Head", 1, -3 * s)
-			add(p, "RightUpperArm", 3, 4 * s)
-			add(p, "LeftUpperArm", 3, -4 * s)
-			add(p, "LowerTorso", 5, 0.05 * s)
-			add(p, "LowerTorso", 3, 3 * math.sin(t / 1.2 * TAU2))
-			return p
+	-- ── hero pose (own, loop 1.2 s) ──
+	local function poseOwn(t: number): { [string]: PoseSpec }
+		local p = full(HERO)
+		local ph = t / 0.6 * TAU2
+		local s = math.sin(ph)
+		local slow = math.sin(t / 1.2 * TAU2)
+		add(p, "UpperTorso", 1, 4 * s)
+		add(p, "Head", 1, -3 * s)
+		add(p, "RightUpperArm", 3, 4 * s)
+		add(p, "LeftUpperArm", 3, -4 * s)
+		add(p, "LowerTorso", 5, 0.05 * s)
+		add(p, "LowerTorso", 3, 3 * slow)
+		add(p, "LowerTorso", 2, 3 * slow)
+		add(p, "UpperTorso", 2, -2 * slow)
+		add(p, "Head", 2, -1.5 * slow)
+		return p
+	end
+
+	-- ── reveal (own, len 1.5): deeper coil with a growing tremor, explosive launch at 0.5-0.72, overshoot, settle ──
+	local REVEAL_LEN = 1.5
+	local revealSpline = spline(REVEAL_LEN, false, {
+		{ T = 0, Pose = bounceOwn(0) },
+		{
+			T = 0.28,
+			Pose = pose(legs(1.0, 14), {
+				UpperTorso = { -22, 0, 0 },
+				Head = { -6, 0, 0 },
+				RightUpperArm = { -40, 0, 20 },
+				RightLowerArm = { 40, 0, 0 },
+				LeftUpperArm = { -40, 0, -20 },
+				LeftLowerArm = { 40, 0, 0 },
+			}),
+		},
+		{
+			T = 0.5,
+			Pose = pose(legs(1.0, 17), {
+				UpperTorso = { -27, 0, 0 },
+				Head = { -9, 0, 0 },
+				RightUpperArm = { -52, 0, 14 },
+				RightLowerArm = { 48, 0, 0 },
+				LeftUpperArm = { -52, 0, -14 },
+				LeftLowerArm = { 48, 0, 0 },
+			}),
+		},
+		{
+			T = 0.72,
+			Pose = pose(legs(0), {
+				LowerTorso = { 0, 0, 0, 0, 0.9, 0 },
+				UpperTorso = { 22, 0, 0, 0, 0.4, 0 },
+				Head = { 36, 0, 0 },
+				RightUpperArm = { 6, 0, 140 },
+				RightLowerArm = { 4, 0, 0 },
+				LeftUpperArm = { 6, 0, -140 },
+				LeftLowerArm = { 4, 0, 0 },
+				RightUpperLeg = { -6, 0, 12 },
+				LeftUpperLeg = { -6, 0, -12 },
+				RightFoot = { 30, 0, 0 },
+				LeftFoot = { 30, 0, 0 },
+			}),
+		},
+		{
+			T = 1.0,
+			Pose = pose(legs(0.3, 12), {
+				UpperTorso = { 18, 0, 0, 0, 0.1, 0 },
+				Head = { 28, 0, 0 },
+				RightUpperArm = { 0, 0, 96 },
+				RightLowerArm = { 8, 0, 0 },
+				LeftUpperArm = { 0, 0, -102 },
+				LeftLowerArm = { 8, 0, 0 },
+			}),
+		},
+		{ T = 1.5, Pose = HERO },
+	})
+	local function revealOwn(t: number): { [string]: PoseSpec }
+		local p = revealSpline(t)
+		local tr = math.sin(t * TAU2 * 12) * smooth01(t / 0.45) * (1 - smooth01((t - 0.5) / 0.08))
+		add(p, "UpperTorso", 1, 1.8 * tr)
+		add(p, "LowerTorso", 3, 1.5 * tr)
+		add(p, "RightUpperArm", 3, 2.5 * tr)
+		add(p, "LeftUpperArm", 3, -2.5 * tr)
+		return p
+	end
+	local revealRaw = join(revealOwn, poseOwn, REVEAL_LEN, 0.3)
+	local bounceRaw = join(bounceOwn, revealRaw, BOUNCE_LEN, 0.25)
+
+	-- ── charge (own, len 4.5): deep crouch, flexed arms; pumping and vibration build in speed and size ──
+	local CHARGE_LEN = 4.5
+	local CHARGE_STILL = pose(legs(0.92, 15), {
+		UpperTorso = { 14, 0, 0 },
+		Head = { 24, 0, 0 },
+		RightUpperArm = { -14, 0, 66 },
+		RightLowerArm = { 112, 0, 0 },
+		LeftUpperArm = { -14, 0, -66 },
+		LeftLowerArm = { 112, 0, 0 },
+	})
+	local function chargeOwn(t: number): { [string]: PoseSpec }
+		local p = full(CHARGE_STILL)
+		local u = math.clamp(t / CHARGE_LEN, 0, 1.2)
+		local amp = (0.25 + 0.75 * smooth01(t / 3.2)) * smooth01(t / 0.5)
+		local ph = TAU2 * (4 * t + 3.2 * CHARGE_LEN / 2.1 * u ^ 2.1) -- accelerating pump phase (2 pumps/0.5 s -> ~2x)
+		local pump = math.sin(ph / 2)
+		local jit = math.sin(ph * 1.1) * math.min(1, amp * 1.2)
+		add(p, "RightUpperArm", 3, 20 * amp * pump)
+		add(p, "LeftUpperArm", 3, -20 * amp * pump)
+		add(p, "RightLowerArm", 1, -14 * amp * pump)
+		add(p, "LeftLowerArm", 1, 14 * amp * pump)
+		add(p, "UpperTorso", 1, 6 * amp * math.sin(ph / 2 + 0.8))
+		add(p, "UpperTorso", 3, 2.2 * jit)
+		add(p, "Head", 1, 5 * amp * math.sin(ph / 2 + 1.6))
+		add(p, "Head", 3, 2.2 * jit)
+		add(p, "LowerTorso", 4, 0.035 * jit)
+		add(p, "LowerTorso", 5, 0.06 * amp * math.sin(ph / 2))
+		add(p, "LowerTorso", 2, 2 * math.sin(t * TAU2 / 1.7)) -- hips sway, torso counters
+		add(p, "UpperTorso", 2, -1.5 * math.sin(t * TAU2 / 1.7))
+		return p
+	end
+	local chargeRaw = join(chargeOwn, bounceRaw, CHARGE_LEN, 0.6)
+
+	-- ── laugh (own, len 3.0): head thrown back, chest heaving, shaking; the laugh swells ──
+	local LAUGH_LEN = 3.0
+	local LAUGH_STILL = pose(legs(0.22, 10), {
+		UpperTorso = { 16, 0, 0 },
+		Head = { 38, 0, 0 },
+		RightUpperArm = { 30, 0, -18 },
+		RightLowerArm = { 92, 0, 0 },
+		LeftUpperArm = { 30, 0, 18 },
+		LeftLowerArm = { 92, 0, 0 },
+	})
+	local function laughOwn(t: number): { [string]: PoseSpec }
+		local p = full(LAUGH_STILL)
+		local amp = smooth01(t / 0.35) * (0.75 + 0.35 * smooth01(t / 2.2))
+		local ph = t / 0.2 * TAU2
+		local s = math.sin(ph)
+		local c = math.sin(ph + 1.57)
+		add(p, "UpperTorso", 1, 7 * amp * s)
+		add(p, "UpperTorso", 3, 5 * amp * math.sin(ph * 0.5 + 0.4))
+		add(p, "UpperTorso", 2, -3 * amp * math.sin(t * TAU2 / 1.3))
+		add(p, "LowerTorso", 2, 3 * amp * math.sin(t * TAU2 / 1.3))
+		add(p, "Head", 1, -6 * amp * s + 3 * amp)
+		add(p, "Head", 3, 4 * amp * math.sin(ph * 0.5))
+		add(p, "RightUpperArm", 1, 5 * amp * c)
+		add(p, "LeftUpperArm", 1, 5 * amp * c)
+		local kneeBob = 0.07 * amp * (0.5 + 0.5 * s)
+		add(p, "RightUpperLeg", 1, 58 * kneeBob / 0.85)
+		add(p, "LeftUpperLeg", 1, 58 * kneeBob / 0.85)
+		add(p, "RightLowerLeg", 1, -112 * kneeBob / 0.85)
+		add(p, "LeftLowerLeg", 1, -112 * kneeBob / 0.85)
+		add(p, "RightFoot", 1, 54 * kneeBob / 0.85)
+		add(p, "LeftFoot", 1, 54 * kneeBob / 0.85)
+		add(p, "LowerTorso", 5, -kneeBob + 0.05 * amp * (0.5 + 0.5 * s))
+		return p
+	end
+	local laughRaw = join(laughOwn, chargeRaw, LAUGH_LEN, 0.8)
+
+	-- ── eat (own, len 3.4): hand brings the apple to the MOUTH (elbow tucked, forearm ~vertical), 4 bites ──
+	local EAT_LEN = 3.4
+	local BITES = { 0.75, 1.35, 1.95, 2.55 }
+	-- measured in game with forward kinematics on the real R15 joints: puts the hand on the mouth, elbow tucked
+	local MOUTH_ARM = { 75, 15, -70 }
+	local function eatPose(
+		flex: number,
+		head: number,
+		torso: number,
+		k: number
+	): { [string]: PoseSpec }
+		return pose(legs(k), HAND_ON_HIP, {
+			RightUpperArm = MOUTH_ARM,
+			RightLowerArm = { flex, 0, 0 },
+			Head = { head, 0, 0 },
+			UpperTorso = { torso, 0, 0 },
+		})
+	end
+	local eatKeys: { Key } = {
+		{
+			T = 0,
+			Pose = pose(legs(0.03), HAND_ON_HIP, {
+				Head = { -8, 0, 0 },
+				RightUpperArm = { 60, 6, -30 },
+				RightLowerArm = { 70, 0, 0 },
+			}),
+		},
+		{ T = 0.32, Pose = eatPose(64, -7, -1, 0.04) },
+		{ T = 0.58, Pose = eatPose(70, -4, 0, 0.06) },
+	}
+	for _, b in BITES do
+		table.insert(eatKeys, { T = b - 0.14, Pose = eatPose(67, -2, 0, 0.06) }) -- draw back
+		table.insert(eatKeys, { T = b, Pose = eatPose(76, -11, -6, 0.1) }) -- chomp: head and chest lunge in
+		table.insert(eatKeys, { T = b + 0.16, Pose = eatPose(72, 4, 2, 0.05) }) -- savour
+	end
+	table.insert(eatKeys, {
+		T = 3.0,
+		Pose = pose(legs(0.05), HAND_ON_HIP, {
+			RightUpperArm = { 38, 0, -14 },
+			RightLowerArm = { 66, 0, 0 },
+			Head = { 22, 0, 0 },
+			UpperTorso = { 3, 0, 0 },
+		}),
+	}) -- gulp, arm lowers
+	table.insert(eatKeys, { T = EAT_LEN, Pose = laughOwn(0) })
+	local eatSpline = spline(EAT_LEN, false, eatKeys)
+	local function eatOwn(t: number): { [string]: PoseSpec }
+		local p = eatSpline(t)
+		for _, b in BITES do
+			local dtc = t - b
+			if dtc > 0.05 and dtc < 0.65 then
+				local env = math.sin(math.pi * math.clamp((dtc - 0.05) / 0.6, 0, 1))
+				local ph = (dtc - 0.05) * TAU2 * 3.3
+				add(p, "Head", 1, 6 * env * math.sin(ph))
+				add(p, "Head", 3, 3 * env * math.sin(ph * 0.5))
+				add(p, "UpperTorso", 1, 2 * env * math.sin(ph + 0.6))
+				add(p, "LowerTorso", 5, 0.04 * env * math.abs(math.sin(ph * 0.5)))
+			end
 		end
-		DEFS.AwakenPose = {
-			Length = 1.2,
-			Looped = true,
+		local g = math.exp(-((t - 3.0) / 0.12) ^ 2)
+		add(p, "Head", 1, -6 * g)
+		add(p, "UpperTorso", 5, 0.05 * g)
+		local lt = smooth01((t - 3.0) / 0.4) * (1 - smooth01((t - 3.2) / 0.2))
+		add(p, "UpperTorso", 3, 2.5 * lt * math.sin(t * TAU2 * 5))
+		alive(p, 1.6 + t, 1 - smooth01((t - 2.9) / 0.5))
+		return p
+	end
+	local eatRaw = join(eatOwn, laughRaw, EAT_LEN, 0.4)
+
+	-- ── apple (own, len 1.6): starts from the fight stance, excited crouch, reach, catch the apple ──
+	local APPLE_LEN = 1.6
+	local appleSpline = spline(APPLE_LEN, false, {
+		{
+			T = 0,
+			Pose = {
+				Head = { 4, -24, 0, 0, 0, 0 },
+				LowerTorso = { 0, 12, 0, 0, -0.2, 0 },
+				UpperTorso = { -6, 12, 0, 0, 0, 0 },
+				RightUpperArm = { 28, 0, 14, 0, 0, 0 },
+				RightLowerArm = { 112, 0, 0, 0, 0, 0 },
+				LeftUpperArm = { 48, 0, -8, 0, 0, 0 },
+				LeftLowerArm = { 108, 0, 0, 0, 0, 0 },
+				RightUpperLeg = { 37.8, 0, 7, 0, 0, 0 },
+				RightLowerLeg = { -36.5, 0, 0, 0, 0, 0 },
+				RightFoot = { 6.7, 0, -7, 0, 0, 0 },
+				LeftUpperLeg = { 0.6, 0, -7, 0, 0, 0 },
+				LeftLowerLeg = { -43.4, 0, 0, 0, 0, 0 },
+				LeftFoot = { 60.8, 0, 7, 0, 0, 0 },
+			},
+		},
+		{
+			T = 0.38,
+			Pose = pose(legs(0.3), {
+				UpperTorso = { -10, 0, 0 },
+				Head = { -12, 0, 0 },
+				RightUpperArm = { -32, 0, 16 },
+				RightLowerArm = { 10, 0, 0 },
+				LeftUpperArm = { -22, 0, -18 },
+				LeftLowerArm = { 10, 0, 0 },
+			}),
+		},
+		{
+			T = 0.7,
+			Pose = pose(legs(0), {
+				LowerTorso = { 0, 0, 0, 0, 0.1, 0 },
+				UpperTorso = { 7, 0, 0 },
+				Head = { -12, 0, 0 },
+				RightUpperArm = { 74, 0, -6 },
+				RightLowerArm = { 58, 0, 0 },
+				LeftUpperArm = { 38, 0, -34 },
+				LeftLowerArm = { 52, 0, 0 },
+				RightUpperLeg = { -4, 0, 6 },
+				LeftUpperLeg = { -4, 0, -6 },
+				RightFoot = { 14, 0, 0 },
+				LeftFoot = { 14, 0, 0 },
+			}),
+		},
+		{
+			T = 1.0,
+			Pose = pose(legs(0.14), {
+				UpperTorso = { -4, 0, 0 },
+				Head = { -20, 0, 0 },
+				RightUpperArm = { 58, 0, -8 },
+				RightLowerArm = { 80, 0, 0 },
+				LeftUpperArm = { 30, 0, -24 },
+				LeftLowerArm = { 46, 0, 0 },
+			}),
+		},
+		{
+			T = 1.3,
+			Pose = pose(legs(0.08), {
+				UpperTorso = { -2, 0, 0 },
+				Head = { -22, 0, 0 },
+				RightUpperArm = { 54, 0, -8 },
+				RightLowerArm = { 86, 0, 0 },
+				LeftUpperArm = { 22, 0, -28 },
+				LeftLowerArm = { 56, 0, 0 },
+			}),
+		},
+		{ T = APPLE_LEN, Pose = eatSpline(0) },
+	})
+	local function appleOwn(t: number): { [string]: PoseSpec }
+		local p = appleSpline(t)
+		alive(p, t, smooth01(t / 0.4))
+		return p
+	end
+	local appleRaw = join(appleOwn, eatRaw, APPLE_LEN, 0.3)
+
+	local function clip(len: number, fn: PoseFn, fps: number, markers: { [number]: string }?)
+		return {
+			Length = len + TAIL,
 			Priority = A4,
-			Frames = bake(1.2, 60, lagged(1.2, true, fn)),
+			Frames = bake(len + TAIL, fps, lagged(len + TAIL, false, fn), markers),
 		}
 	end
+	DEFS.AwakenApple = clip(APPLE_LEN, appleRaw, 50)
+	local eatMarks: { [number]: string } = {}
+	for _, b in BITES do
+		eatMarks[b] = "Bite"
+	end
+	DEFS.AwakenEat = clip(EAT_LEN, eatRaw, 50, eatMarks)
+	DEFS.AwakenLaugh = clip(LAUGH_LEN, laughRaw, 60)
+	DEFS.AwakenCharge = clip(CHARGE_LEN, chargeRaw, 60)
+	local landMarks: { [number]: string } = {}
+	for k = 0, 5 do
+		landMarks[0.03 + 0.5 * k] = "Land"
+	end
+	DEFS.AwakenBounce = clip(BOUNCE_LEN, bounceRaw, 50, landMarks)
+	DEFS.AwakenReveal = clip(REVEAL_LEN, revealRaw, 50)
+	DEFS.AwakenPose = {
+		Length = 1.2,
+		Looped = true,
+		Priority = A4,
+		Frames = bake(1.2, 60, lagged(1.2, true, poseOwn)),
+	}
 end
 -- [[CLIPS:AWAKENING]]
 -- Around the World / Reality Breaker (awakened, Action4)
@@ -4388,17 +4557,6 @@ do
 		"DashR",
 		"Flinch",
 		"Stagger",
-		"BlitzWindup",
-		"BlitzPunchA",
-		"BlitzPunchB",
-		"BlitzKick",
-		"BarkLean",
-		"BarkShout",
-		"BarkFinal",
-		"FinalGoalDrop",
-		"FinalGoalKick",
-		"BackflipCounterStance",
-		"BackflipKick",
 	}
 	local ARM =
 		{ RightUpperArm = true, RightLowerArm = true, LeftUpperArm = true, LeftLowerArm = true }

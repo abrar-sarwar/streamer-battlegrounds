@@ -2,6 +2,8 @@
 -- WORLD CUP (key 3, Awakened): golden-glow telegraph -> kick launches a giant football that rolls forward as a
 -- server-simulated swept projectile (a virtual ball: the server owns position/hits, clients draw it from the
 -- Launch/Stop events). One hit of Hits[1] per enemy; shockwaves are purely visual (no extra damage).
+-- Victim death never affects this move: the ball only targets by position, skips dead entities (no corpse hits)
+-- and flies/ends/sends "Stop" + ArenaImpact on its own; only the CASTER dying cancels the kick before launch.
 -- Timeline: golden windup + ground lane (leg stretches back) -> overhead scissor kick -> giant ball flies.
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")

@@ -69,6 +69,15 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 			return
 		end
 		local target: CombatService.Entity = victim
+		-- Last known victim position, frozen once they die: the finisher plays out anchored on it
+		-- (only the CASTER dying/being interrupted ends the move).
+		local lastPos = target.Root.Position
+		local function tp(): Vector3
+			if target.Alive and target.Root.Parent then
+				lastPos = target.Root.Position
+			end
+			return lastPos
+		end
 
 		local function dealt(base: number, extra: { [string]: any }): CombatService.HitResult
 			local spec: any = {
@@ -83,34 +92,44 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 				PushTime = extra.PushTime,
 				Brake = extra.Brake,
 			}
+			if not target.Alive then
+				-- victim already dead: no damage (never hit a corpse) but the stage still plays out
+				return {
+					Hit = true,
+					Blocked = false,
+					Applied = 0,
+					Killed = false,
+					GuardBroken = false,
+				}
+			end
 			return CombatService.ApplyHit(ent, target, spec)
 		end
+		-- A dead victim never cancels the move; a living one that was knocked out of reach still does.
 		local function canContinue(): boolean
 			return alive()
-				and target.Alive
-				and (target.Root.Position - ent.Root.Position).Magnitude <= FOLLOWUP_RANGE
+				and (not target.Alive or (tp() - ent.Root.Position).Magnitude <= FOLLOWUP_RANGE)
 		end
 
 		-- STAGE 1: slingshot grab (blockable gate)
-		fx("Ability", ent.Model, id, "Grab", 0, target.Model)
+		fx("Ability", ent.Model, id, "Grab", 0, target.Model, lastPos)
 		local opener = dealt(hits[1], { Tag = "grab", Hitstun = 1.3, Brake = true, Strength = 1 })
-		if opener.Blocked or not opener.Hit or opener.Applied <= 0 then
+		if opener.Blocked or (target.Alive and (not opener.Hit or opener.Applied <= 0)) then -- killed = play on
 			fx("Ability", ent.Model, id, "Blocked")
 			finish(BLOCKED_RECOVERY)
 			return
 		end
 		-- yank the caster in; stop at contact distance (physics collision still applies, no teleport)
-		local gap = target.Root.Position - ent.Root.Position
+		local gap = tp() - ent.Root.Position
 		local flat = Vector3.new(gap.X, 0, gap.Z)
 		if flat.Magnitude > CONTACT_DISTANCE then
 			local travel = flat.Magnitude - CONTACT_DISTANCE
 			local dur = math.min(travel / YANK_SPEED, YANK_MAX)
 			CombatService.Push(ent, flat.Unit * YANK_SPEED, dur, true)
-			fx("Ability", ent.Model, id, "Yank", 0, target.Model)
+			fx("Ability", ent.Model, id, "Yank", 0, target.Model, lastPos)
 			local t0 = os.clock()
 			while os.clock() - t0 < dur + 0.08 do
 				task.wait()
-				if not alive() or not target.Alive then
+				if not alive() then -- dead victim: keep yanking toward the last known spot
 					fx("Ability", ent.Model, id, "End")
 					return
 				end
@@ -122,7 +141,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		end
 
 		-- STAGE 2: drum gatling, 12 equal sub-hits, remainder on the last
-		fx("Ability", ent.Model, id, "Barrage", GATLING_HITS, target.Model)
+		fx("Ability", ent.Model, id, "Barrage", GATLING_HITS, target.Model, tp())
 		local each = math.floor(hits[2] / GATLING_HITS)
 		local spent = 0
 		for i = 1, GATLING_HITS do
@@ -143,7 +162,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 				Velocity = look * 3,
 				PushTime = 0.05,
 			})
-			fx("Ability", ent.Model, id, "Punch", i, target.Model)
+			fx("Ability", ent.Model, id, "Punch", i, target.Model, tp())
 		end
 		fx("Ability", ent.Model, id, "BarrageEnd")
 
@@ -161,6 +180,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		CombatService.Push(ent, Vector3.new(0, 38, 0), 0.2, false) -- the leap that carries the fist
 		task.wait(CONTACT)
 		if canContinue() then
+			local pos = tp() -- snapshot before the hit (a kill freezes it here)
 			dealt(hits[3], {
 				Tag = "colossal",
 				Ragdoll = 1.8,
@@ -168,7 +188,6 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 				PushTime = 0.3,
 				Strength = 2,
 			})
-			local pos = target.Root.Position
 			fx("Ability", ent.Model, id, "Impact", 0, pos)
 			fx("Ability", ent.Model, id, "ArenaImpact", ARENA_RADIUS, pos)
 			if CombatService.OnBoxImpact then

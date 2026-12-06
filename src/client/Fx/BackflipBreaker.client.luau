@@ -4,12 +4,12 @@
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clips = require(Shared.Animation.Clips)
+local ImpactFrame = require(script.Parent.Lib.ImpactFrame)
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
 local Fx = Remotes:WaitForChild("Fx") :: RemoteEvent
 
@@ -59,6 +59,19 @@ local function play(model: Model, name: string)
 	end
 end
 
+local function hitstop(model: Model, name: string, seconds: number)
+	local perModel = cache[model]
+	local t = perModel and perModel[name]
+	if t and t.IsPlaying then
+		t:AdjustSpeed(0.05)
+		task.delay(seconds, function()
+			if t.IsPlaying then
+				t:AdjustSpeed(1)
+			end
+		end)
+	end
+end
+
 local function stop(model: Model, name: string)
 	local perModel = cache[model]
 	local t = perModel and perModel[name]
@@ -95,17 +108,6 @@ local function neonPart(pos: Vector3, size: Vector3, color: Color3, shape: Enum.
 	return p
 end
 
-local function burst(pos: Vector3, size: number, color: Color3)
-	local p = neonPart(pos, Vector3.one, color, Enum.PartType.Ball)
-	p.Transparency = 0.15
-	TweenService:Create(
-		p,
-		TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.one * size, Transparency = 1 }
-	):Play()
-	Debris:AddItem(p, 0.3)
-end
-
 -- Expanding ring lying on the surface with the given normal.
 local function ring(pos: Vector3, normal: Vector3, radius: number, color: Color3)
 	local p = neonPart(pos, Vector3.new(0.2, 2, 2), color, Enum.PartType.Cylinder)
@@ -130,21 +132,6 @@ local function dust(pos: Vector3, scale: number)
 		:Play()
 	Debris:AddItem(p, 0.4)
 end
-
--- Camera shake: bounded offset applied after the camera has updated (does not touch Humanoid.CameraOffset).
-local shake = 0
-RunService:BindToRenderStep("BackflipShake", Enum.RenderPriority.Camera.Value + 1, function(dt)
-	if shake <= 0.01 then
-		return
-	end
-	local cam = Workspace.CurrentCamera
-	if cam then
-		local m = math.min(shake, 0.6)
-		cam.CFrame = cam.CFrame
-			* CFrame.new((math.random() - 0.5) * m, (math.random() - 0.5) * m, 0)
-	end
-	shake = math.max(0, shake - dt * 5)
-end)
 
 local function nearMe(pos: Vector3, range: number): boolean
 	local c = player.Character
@@ -188,6 +175,7 @@ end
 
 stages.Fail = function(model, root)
 	stop(model, "BackflipCounterStance")
+	play(model, "BackflipFail")
 	clearGlow(model)
 	dust(root.Position - Vector3.new(0, 2.8, 0), 1.1)
 	sound("rbxasset://sounds/kerplunk.wav", root, 0.3, 1.4)
@@ -198,28 +186,33 @@ stages.Counter = function(model, root, attackerModel)
 	clearGlow(model)
 	play(model, "BackflipKick")
 	local p = root.Position
-	burst(p, 7, Color3.fromRGB(120, 220, 255))
-	ring(p, Vector3.yAxis, 10, Color3.fromRGB(255, 255, 255))
+	ring(p - Vector3.new(0, 2.6, 0), Vector3.yAxis, 8, Color3.fromRGB(255, 255, 255))
 	dust(p - Vector3.new(0, 2.8, 0), 1.5)
 	sound("rbxasset://sounds/swordlunge.wav", root, 0.8, 1.3)
 	if model == player.Character or attackerModel == player.Character then
-		shake = math.max(shake, 0.3)
+		ImpactFrame.Shake(1.2)
+		ImpactFrame.FovPunch(5, 0.2)
 	end
 end
 
-stages.Kick = function(_model, root, pos)
+-- Foot connects with the attacker: impact frame, hit-stop, shockwave ring and dust.
+stages.Kick = function(model, root, pos)
 	local p = pos :: Vector3
-	burst(p + Vector3.new(0, 1, 0), 6, Color3.fromRGB(255, 220, 120))
-	ring(p, Vector3.yAxis, 8, Color3.fromRGB(255, 160, 60))
+	ring(p, Vector3.yAxis, 8, Color3.fromRGB(255, 255, 255))
+	dust(p - Vector3.new(0, 1.8, 0), 1.6)
 	sound("rbxasset://sounds/bass.wav", root, 0.9, 1.0)
-	if nearMe(p, 40) then
-		shake = math.max(shake, 0.55)
+	hitstop(model, "BackflipKick", 0.06)
+	if model == player.Character or nearMe(p, 30) then
+		ImpactFrame.Flash(0.22)
+		ImpactFrame.Shake(2.6)
+		ImpactFrame.FovPunch(8, 0.25)
 	end
 end
 
 stages.End = function(model)
 	stop(model, "BackflipCounterStance")
 	stop(model, "BackflipKick")
+	stop(model, "BackflipFail")
 	clearGlow(model)
 end
 

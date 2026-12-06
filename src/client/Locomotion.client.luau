@@ -87,7 +87,7 @@ local WALK_SET = {
 }
 local FADE = 0.18
 local MOVE_ON, MOVE_OFF = 2.5, 1.5
-local SPRINT_WALKSPEED = 22
+local SPRINT_WALKSPEED = 28
 
 type Ctl = {
 	tracks: { [string]: AnimationTrack },
@@ -211,7 +211,7 @@ local function animate(hum: Humanoid, root: BasePart, stateName: string?)
 	}
 	local fastRun = hum.WalkSpeed >= SPRINT_WALKSPEED and dirs.F > 0.5 and speed > 12
 	if fastRun then
-		setTrack(hum, "Run", 1, math.clamp(speed / 20, 0.7, 1.6))
+		setTrack(hum, "Run", 1, math.clamp(speed / 20, 0.7, 1.9))
 		for _, w in WALK_SET do
 			setTrack(hum, w.name, 0)
 		end
@@ -226,7 +226,7 @@ local function animate(hum: Humanoid, root: BasePart, stateName: string?)
 	end
 	for _, w in WALK_SET do
 		local weight = if sum > 0 then dirs[w.axis] / sum else 0
-		setTrack(hum, w.name, weight, math.clamp(speed / w.design, 0.5, 1.9))
+		setTrack(hum, w.name, weight, math.clamp(speed / w.design, 0.5, 2.3))
 	end
 end
 

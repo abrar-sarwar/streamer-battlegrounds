@@ -427,7 +427,9 @@ end
 local function victimPos(v: unknown, fallback: Vector3): () -> Vector3
 	local last = fallback
 	return function()
-		if typeof(v) == "Instance" and v.Parent then
+		-- follows the live victim; once dead/removed it freezes on the last known spot (the server also sends one
+		-- as the fallback) so the finisher keeps playing instead of bailing
+		if typeof(v) == "Instance" and v.Parent and v:GetAttribute("Alive") ~= false then
 			local r = (v :: Model):FindFirstChild("HumanoidRootPart") :: BasePart?
 			if r then
 				last = r.Position
@@ -455,7 +457,7 @@ local function pillar(pos: Vector3)
 	Debris:AddItem(core, 0.5)
 end
 
-local handlers: { [string]: (model: Model, root: BasePart, n: number?, a: any) -> () } = {}
+local handlers: { [string]: (model: Model, root: BasePart, n: number?, a: any, b: any) -> () } = {}
 handlers.Windup = function(model, root)
 	playOnly(model, "BtlSling")
 	aura(model, root, 5)
@@ -463,8 +465,10 @@ handlers.Windup = function(model, root)
 	cloud(root.Position - Vector3.new(0, 2.4, 0), 6)
 	sound("rbxasset://sounds/swordlunge.wav", root, 0.6, 0.6)
 end
-handlers.Grab = function(model, root, _n, v)
-	local fallback = root.Position + root.CFrame.LookVector * 30
+handlers.Grab = function(model, root, _n, v, lastPos)
+	local fallback = if typeof(lastPos) == "Vector3"
+		then lastPos
+		else root.Position + root.CFrame.LookVector * 30
 	local goal = victimPos(v, fallback)
 	punch(
 		model,
@@ -497,10 +501,13 @@ handlers.Barrage = function(model, root)
 	pool.Arms.Right = RubberArm.new(model, "Right", { Thickness = 1, FistSize = 1.9 })
 	pool.Arms.Left = RubberArm.new(model, "Left", { Thickness = 1, FistSize = 1.9 })
 end
-handlers.Punch = function(model, root, n, v)
+handlers.Punch = function(model, root, n, v, lastPos)
 	local i = n or 1
 	local side = if i % 2 == 1 then "Right" else "Left"
-	local base = victimPos(v, root.Position + root.CFrame.LookVector * 5)
+	local base = victimPos(
+		v,
+		if typeof(lastPos) == "Vector3" then lastPos else root.Position + root.CFrame.LookVector * 5
+	)
 	local jitter = Vector3.new((math.random() - 0.5) * 2.4, (math.random() - 0.5) * 2.6, 0)
 	local big = i % 4 == 0
 	punch(
@@ -598,7 +605,15 @@ handlers.End = function(model)
 end
 
 Fx.OnClientEvent:Connect(
-	function(kind: unknown, model: unknown, id: unknown, stage: unknown, n: unknown, a: unknown)
+	function(
+		kind: unknown,
+		model: unknown,
+		id: unknown,
+		stage: unknown,
+		n: unknown,
+		a: unknown,
+		b: unknown
+	)
 		if
 			kind ~= "Ability"
 			or id ~= ID
@@ -610,7 +625,7 @@ Fx.OnClientEvent:Connect(
 		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local h = type(stage) == "string" and handlers[stage]
 		if h and root then
-			h(model, root, n :: number?, a)
+			h(model, root, n :: number?, a, b)
 		end
 	end
 )

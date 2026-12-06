@@ -17,7 +17,7 @@ local FAIL_RECOVERY = 0.8
 local TRIGGER_RANGE = 12
 local KICK_DELAY = 0.2 -- trigger -> foot connects (matches BackflipKick "Impact")
 local KICK_REACH = 13
-local FINISH_RECOVERY = 0.5 -- after the kick connects
+local FINISH_RECOVERY = 0.65 -- after the kick connects (BackflipKick clip is 0.85 s long)
 local RAGDOLL = 1.0
 local KNOCKBACK = 26
 local HOP_BACK = 15 -- backwards speed
@@ -152,21 +152,24 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		end
 
 		-- downward kick; guard-breaking so a blocking attacker cannot stop it. No-counter kind prevents recursion.
+		-- If the attacker died meanwhile the kick still plays out at their last position; only the damage is skipped.
 		local gap = attacker.Root.Position - ent.Root.Position
-		if attacker.Alive and gap.Magnitude <= KICK_REACH then
+		if gap.Magnitude <= KICK_REACH then
 			local dir = Vector3.new(gap.X, 0, gap.Z)
 			dir = if dir.Magnitude > 1e-3 then dir.Unit else face
-			CombatService.ApplyHit(ent, attacker, {
-				Base = hits[1],
-				Bonus = bonus,
-				Direction = dir,
-				Kind = id .. "_kick",
-				GuardBreak = true,
-				Ragdoll = RAGDOLL,
-				Velocity = dir * KNOCKBACK + Vector3.new(0, -6, 0),
-				PushTime = 0.3,
-				Strength = 1.5,
-			})
+			if attacker.Alive then
+				CombatService.ApplyHit(ent, attacker, {
+					Base = hits[1],
+					Bonus = bonus,
+					Direction = dir,
+					Kind = id .. "_kick",
+					GuardBreak = true,
+					Ragdoll = RAGDOLL,
+					Velocity = dir * KNOCKBACK + Vector3.new(0, -6, 0),
+					PushTime = 0.3,
+					Strength = 1.5,
+				})
+			end
 			fx("Ability", ent.Model, id, "Kick", 1, attacker.Root.Position)
 		end
 		finish(FINISH_RECOVERY)

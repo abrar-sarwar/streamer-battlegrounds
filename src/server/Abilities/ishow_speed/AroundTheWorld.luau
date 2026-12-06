@@ -125,6 +125,15 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 			return
 		end
 		local target: CombatService.Entity = victim
+		-- Last known victim position; frozen once they die so the whole combo plays out anchored on it
+		-- (only the CASTER dying/being interrupted ends the move).
+		local lastPos = target.Root.Position
+		local function tp(): Vector3
+			if target.Alive and target.Root.Parent then
+				lastPos = target.Root.Position
+			end
+			return lastPos
+		end
 
 		local rayParams = RaycastParams.new()
 		rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -142,7 +151,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		ent.InvulnUntil = math.max(ent.InvulnUntil, armorUntil)
 
 		-- orbit: the radius shrinks from the current distance to END_DISTANCE while we sweep around
-		local center = target.Root.Position
+		local center = tp()
 		local startOffset = ent.Root.Position - center
 		local a0 = math.atan2(startOffset.Z, startOffset.X)
 		local r0 = math.max(Vector3.new(startOffset.X, 0, startOffset.Z).Magnitude, END_DISTANCE)
@@ -150,18 +159,18 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		local y = ent.Root.Position.Y
 
 		CombatService.Push(ent, Vector3.zero, ORBIT_TIME + 0.3, false)
-		fx("Ability", ent.Model, id, "Orbit", ORBIT_TIME, target.Model)
+		fx("Ability", ent.Model, id, "Orbit", ORBIT_TIME, target.Model, lastPos)
 		local t0 = os.clock()
 		while true do
 			local dt = task.wait()
 			local frac = math.min((os.clock() - t0) / ORBIT_TIME, 1)
-			if not alive() or not target.Alive then
+			if not alive() then -- a dead victim no longer aborts the orbit
 				CombatService.Push(ent, Vector3.zero, 0.05, false)
 				dropArmor()
 				fx("Ability", ent.Model, id, "End")
 				return
 			end
-			center = target.Root.Position
+			center = tp()
 			local ease = frac * frac * (3 - 2 * frac) -- smooth in/out sweep
 			local ang = a0 + dir * ORBIT_SWEEP * ease
 			local r = r0 + (END_DISTANCE - r0) * ease
@@ -193,28 +202,28 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 
 		-- Snap next to the victim (bounded, never through geometry) so reach never depends on drift.
 		local function regroup(): boolean
-			local tp = target.Root.Position
+			local vp = tp()
 			local here = ent.Root.Position
-			local flat = Vector3.new(tp.X - here.X, 0, tp.Z - here.Z)
-			if flat.Magnitude <= END_DISTANCE + 2 and math.abs(tp.Y - here.Y) < 6 then
+			local flat = Vector3.new(vp.X - here.X, 0, vp.Z - here.Z)
+			if flat.Magnitude <= END_DISTANCE + 2 and math.abs(vp.Y - here.Y) < 6 then
 				return true
 			end
 			if flat.Magnitude > DETECT_RANGE + 15 then
 				return false
 			end
 			local d = if flat.Magnitude > 0.1 then flat.Unit else CombatService.FlatLook(ent.Root)
-			local dest = Vector3.new(tp.X, tp.Y, tp.Z) - d * END_DISTANCE
+			local dest = Vector3.new(vp.X, vp.Y, vp.Z) - d * END_DISTANCE
 			local hit = Workspace:Raycast(here, dest - here, rayParams)
 			if hit then
 				dest = hit.Position - (dest - here).Unit * 1.5
 			end
-			ent.Root.CFrame = CFrame.lookAt(dest, Vector3.new(tp.X, dest.Y, tp.Z))
+			ent.Root.CFrame = CFrame.lookAt(dest, Vector3.new(vp.X, dest.Y, vp.Z))
 			ent.Root.AssemblyLinearVelocity = Vector3.zero
-			return (Vector3.new(tp.X, 0, tp.Z) - Vector3.new(dest.X, 0, dest.Z)).Magnitude
+			return (Vector3.new(vp.X, 0, vp.Z) - Vector3.new(dest.X, 0, dest.Z)).Magnitude
 				<= END_DISTANCE + 4
 		end
 		local function faceTarget(): Vector3
-			local gap = target.Root.Position - ent.Root.Position
+			local gap = tp() - ent.Root.Position
 			local flatGap = Vector3.new(gap.X, 0, gap.Z)
 			local look = if flatGap.Magnitude > 0.1
 				then flatGap.Unit
@@ -242,21 +251,32 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 				PushTime = extra.PushTime,
 				Brake = extra.Brake,
 			}
+			if not target.Alive then
+				-- victim already dead: skip the damage (never hit a corpse) but let the stage play out
+				return {
+					Hit = true,
+					Blocked = false,
+					Applied = 0,
+					Killed = false,
+					GuardBroken = false,
+				}
+			end
 			return CombatService.ApplyHit(ent, target, spec)
 		end
 		local function stageOk(): boolean
-			return alive() and target.Alive
+			return alive() -- caster-only: a dead victim does not cancel later stages
 		end
 
 		-- STAGE 1: opener
-		fx("Ability", ent.Model, id, "Strike", 1, target.Model)
+		fx("Ability", ent.Model, id, "Strike", 1, target.Model, lastPos)
 		task.wait(0.1) -- the lasso whips in
 		if not stageOk() then
 			finish(0.3)
 			return
 		end
 		local opener = dealt(hits[1], { Tag = "open", Hitstun = OPENER_STUN, Brake = true })
-		if opener.Blocked or not opener.Hit or opener.Applied <= 0 then
+		-- a victim killed by (or during) the opener is not a block: the combo plays on
+		if opener.Blocked or (target.Alive and (not opener.Hit or opener.Applied <= 0)) then
 			finish(BLOCKED_RECOVERY)
 			return
 		end
@@ -269,7 +289,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		end
 		regroup()
 		look = faceTarget()
-		fx("Ability", ent.Model, id, "Slam", 2, target.Model)
+		fx("Ability", ent.Model, id, "Slam", 2, target.Model, tp())
 		task.wait(SLAM_ARM_OUT)
 		if not stageOk() then
 			finish(0.3)
@@ -278,11 +298,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		regroup()
 		look = faceTarget()
 		do -- slingshot in: close to 3 studs
-			local gap = Vector3.new(
-				target.Root.Position.X - ent.Root.Position.X,
-				0,
-				target.Root.Position.Z - ent.Root.Position.Z
-			)
+			local gap = Vector3.new(tp().X - ent.Root.Position.X, 0, tp().Z - ent.Root.Position.Z)
 			local travel = math.max(gap.Magnitude - 3, 0)
 			if travel > 0.5 then
 				CombatService.Push(ent, look * (travel / SLAM_SLING), SLAM_SLING, true)
@@ -305,7 +321,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		})
 		if CombatService.OnBoxImpact then
 			CombatService.OnBoxImpact(
-				target.Root.CFrame * CFrame.new(0, -1, 0),
+				CFrame.new(tp() + Vector3.new(0, -1, 0)),
 				Vector3.new(9, 4, 9),
 				look,
 				0.9
@@ -320,7 +336,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		end
 		regroup()
 		look = faceTarget()
-		fx("Ability", ent.Model, id, "Launch", 3, target.Model)
+		fx("Ability", ent.Model, id, "Launch", 3, target.Model, tp())
 		task.wait(LAUNCH_HIT_AT)
 		if not stageOk() then
 			finish(0.3)
@@ -343,7 +359,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 				1
 			)
 		end
-		fx("Ability", ent.Model, id, "ArenaImpact", AREA_IMPACT_RADIUS, target.Root.Position)
+		fx("Ability", ent.Model, id, "ArenaImpact", AREA_IMPACT_RADIUS, tp())
 		finish(END_RECOVERY)
 	end)
 end

@@ -9,7 +9,9 @@ local BARK_GAP = 0.42
 local AREA_FORWARD = 8
 local AREA_SIZE = Vector3.new(13, 6, 15)
 local RANGE = 16
-local RECOVERY = 0.45
+local RECOVERY = 0.55 -- BarkFinal is 0.75 s long; contact at 0.2 s
+local SHOUT_REACH = 0.12 -- BarkShout "Impact" marker
+local FINAL_REACH = 0.2 -- BarkFinal "Impact" marker
 
 return function(ent: CombatService.Entity, ability: any, _ctx: any)
 	local seq = ent.Seq
@@ -34,7 +36,8 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 			end
 			local look = CombatService.FlatLook(ent.Root)
 			fx("Ability", ent.Model, id, "Bark", i)
-			task.wait(0.12) -- shout reaches the area
+			local reach = if i == 3 then FINAL_REACH else SHOUT_REACH
+			task.wait(reach) -- shout reaches the area
 			if not alive() then
 				fx("Ability", ent.Model, id, "End")
 				return
@@ -46,7 +49,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 					Bonus = bonus,
 					Direction = look,
 					Kind = id .. "_" .. i,
-					Strength = if final then 1.4 else 0.5,
+					Strength = if final then 1.4 else 0.8,
 					Hitstun = if final then nil else 0.3,
 					Ragdoll = if final then 1.1 else nil,
 					GuardBreak = final,
@@ -64,7 +67,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 				)
 			end
 			if not final then
-				task.wait(BARK_GAP - 0.12)
+				task.wait(BARK_GAP - reach)
 			end
 		end
 		task.wait(RECOVERY)

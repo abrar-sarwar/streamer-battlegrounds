@@ -1,6 +1,7 @@
 --!strict
--- THE FINAL GOAL (key 3): drop a football, then a bicycle kick launches it as a server-owned projectile.
--- Wind-up is readable (telegraph line + ball drop). The ball is an anchored Part moved every Heartbeat with
+-- THE FINAL GOAL (key 3): a football rolls in along the ground to his feet and he drives it with an instep kick.
+-- Timeline (deterministic): 0 -> ROLL_TIME the ball rolls in (decelerating) and reaches the kicking spot exactly
+-- when the foot connects (FinalGoalKick "Impact" at KICK_CONTACT after the Kick stage starts). The ball is an anchored Part moved every Heartbeat with
 -- a swept test between positions (no tunnelling); it hits the first enemy entity on its path (blockable via
 -- ApplyHit), stops on world geometry, has finite range and is destroyed on hit / range / caster death.
 local Debris = game:GetService("Debris")
@@ -9,18 +10,23 @@ local Workspace = game:GetService("Workspace")
 
 local CombatService = require("../../Combat/CombatService")
 
-local WINDUP = 0.45 -- ball drop + crouch (telegraph)
-local KICK_CONTACT = 0.2 -- stage "Kick" start -> foot meets ball (matches FinalGoalKick "Impact")
-local RECOVERY = 0.5 -- after the ball leaves; the kick clip finishes inside this
+local WINDUP = 0.46 -- ball rolls in while he sets his feet (FinalGoalDrop clip length)
+local KICK_CONTACT = 0.14 -- stage "Kick" start -> foot meets ball (matches FinalGoalKick "Impact")
+local ROLL_TIME = WINDUP + KICK_CONTACT -- the ball reaches his foot exactly at contact
+local ROLL_AHEAD = 10 -- ball starts this far ahead and ...
+local ROLL_SIDE = 11 -- ... this far to his right (about 15 studs away)
+local FOOT_AHEAD = 2.6 -- kicking spot in front of the root
+local RECOVERY = 0.61 -- after contact; the 0.75 s kick clip finishes inside this
 local BALL_SPEED = 85 -- studs/s
 local MAX_RANGE = 70
 local BALL_RADIUS = 1.1
 local HIT_RADIUS = 2.6 -- ball centre to target root (covers body width + ball)
 local HIT_HALF_HEIGHT = 3.4 -- vertical tolerance around the target root
-local LAUNCH_HEIGHT = -0.4 -- launch height relative to the caster root
+local LAUNCH_LIFT = 0.4 -- the struck ball leaves slightly above its resting height
 local RAGDOLL = 0.9
 local KNOCKBACK = 34
 
+local UP = Vector3.new(0, 1, 0)
 local BALL_WHITE = Color3.fromRGB(245, 245, 245)
 local BALL_BLACK = Color3.fromRGB(25, 25, 25)
 local PATCHES = {
@@ -67,19 +73,6 @@ local function makeBall(): Part
 		weld.Part1 = patch
 		weld.Parent = ball
 	end
-	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-	a0.Position = Vector3.new(0, 0.9, 0)
-	a1.Position = Vector3.new(0, -0.9, 0)
-	a0.Parent, a1.Parent = ball, ball
-	local trail = Instance.new("Trail")
-	trail.Name = "Trail"
-	trail.Attachment0, trail.Attachment1 = a0, a1
-	trail.Lifetime = 0.3
-	trail.LightEmission = 1
-	trail.Color = ColorSequence.new(Color3.fromRGB(255, 240, 160), Color3.fromRGB(255, 120, 40))
-	trail.Transparency = NumberSequence.new(0.1, 1)
-	trail.Enabled = false
-	trail.Parent = ball
 	return ball
 end
 
@@ -98,58 +91,75 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 
 	task.spawn(function()
 		local look = CombatService.FlatLook(ent.Root)
+		local right = look:Cross(Vector3.yAxis)
 		local ball = makeBall()
-		-- start the ball above the foot spot in front of the caster; it drops during the wind-up
-		local dropFrom = ent.Root.Position + look * 2.6 + Vector3.new(0, 2.2, 0)
-		local dropTo = ent.Root.Position + look * 2.8 + Vector3.new(0, LAUNCH_HEIGHT, 0)
-		ball.CFrame = CFrame.new(dropFrom)
+		local groundParams = RaycastParams.new()
+		groundParams.FilterType = Enum.RaycastFilterType.Exclude
+		local excluded: { Instance } = { ball }
+		for model in CombatService.All() do
+			table.insert(excluded, model)
+		end
+		groundParams.FilterDescendantsInstances = excluded
+		local down = Workspace:Raycast(ent.Root.Position, Vector3.new(0, -8, 0), groundParams)
+		local ballY = (if down then down.Position.Y else ent.Root.Position.Y - 3) + BALL_RADIUS
+		local function onGround(p: Vector3): Vector3
+			return Vector3.new(p.X, ballY, p.Z)
+		end
+		local spawnPos = onGround(ent.Root.Position + look * ROLL_AHEAD + right * ROLL_SIDE)
+		local rollAxis = UP:Cross((onGround(ent.Root.Position + look * FOOT_AHEAD) - spawnPos).Unit)
+		local rolled = 0
+		local prev = spawnPos
+		ball.CFrame = CFrame.new(spawnPos)
 		ball.Parent = Workspace
-		Debris:AddItem(ball, WINDUP + KICK_CONTACT + 2 + MAX_RANGE / BALL_SPEED + 1) -- hard safety net
+		Debris:AddItem(ball, ROLL_TIME + 2 + MAX_RANGE / BALL_SPEED + 1) -- hard safety net
 
 		fx("Ability", ent.Model, id, "Windup", 1, look, WINDUP)
 		local t0 = os.clock()
-		while os.clock() - t0 < WINDUP do
+		local kicked = false
+		while true do
 			task.wait()
 			if not alive() then
 				ball:Destroy()
 				fx("Ability", ent.Model, id, "End")
 				return
 			end
-			local a = math.clamp((os.clock() - t0) / (WINDUP * 0.6), 0, 1)
-			-- accelerating fall, then it rests at kicking height
-			local pos = dropFrom:Lerp(dropTo, a * a)
-			ball.CFrame = CFrame.new(pos) * CFrame.Angles(a * 2, 0, 0)
+			local elapsed = os.clock() - t0
+			if not kicked and elapsed >= WINDUP then
+				kicked = true
+				fx("Ability", ent.Model, id, "Kick")
+			end
+			local u = math.clamp(elapsed / ROLL_TIME, 0, 1)
+			local eased = u * (1.3 - 0.3 * u) -- gentle deceleration, still rolling at contact
+			local dest = onGround(ent.Root.Position + look * FOOT_AHEAD)
+			local pos = spawnPos:Lerp(dest, eased)
+			rolled += (pos - prev).Magnitude
+			prev = pos
+			ball.CFrame = CFrame.new(pos) * CFrame.fromAxisAngle(rollAxis, rolled / BALL_RADIUS)
+			if u >= 1 then
+				break
+			end
 		end
-		ball.CFrame = CFrame.new(dropTo)
-
-		fx("Ability", ent.Model, id, "Kick")
-		task.wait(KICK_CONTACT)
-		if not alive() then
-			ball:Destroy()
-			fx("Ability", ent.Model, id, "End")
-			return
+		if not kicked then
+			fx("Ability", ent.Model, id, "Kick")
 		end
 
-		-- launch
+		-- foot meets ball: launch
 		look = CombatService.FlatLook(ent.Root) -- aim where the caster faces at the moment of the kick
-		local origin = ent.Root.Position + look * 2.8 + Vector3.new(0, LAUNCH_HEIGHT, 0)
+		local origin = ball.Position + Vector3.new(0, LAUNCH_LIFT, 0)
 		local pos = origin
 		local travelled = 0
-		local spin = 0
 		local hitVictims: { [CombatService.Entity]: boolean } = {}
-		local trail = ball:FindFirstChild("Trail") :: Trail?
-		if trail then
-			trail.Enabled = true
-		end
 		fx("Ability", ent.Model, id, "Launch", 1, origin, look)
+		local flightAxis = UP:Cross(look)
 
 		local worldParams = RaycastParams.new()
 		worldParams.FilterType = Enum.RaycastFilterType.Exclude
 		worldParams.RespectCanCollide = true
 
+		local travelledSpin = 0
 		local ending = false
 		local conn: RBXScriptConnection? = nil
-		local function endBall(impactPos: Vector3?, normal: Vector3?)
+		local function endBall(impactPos: Vector3?, normal: Vector3?, struck: boolean?)
 			if ending then
 				return
 			end
@@ -159,7 +169,16 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 			end
 			ball:Destroy()
 			if impactPos then
-				fx("Ability", ent.Model, id, "Impact", 1, impactPos, normal or Vector3.yAxis)
+				-- n = 2: struck an enemy, n = 1: spent on the world / range
+				fx(
+					"Ability",
+					ent.Model,
+					id,
+					"Impact",
+					if struck then 2 else 1,
+					impactPos,
+					normal or Vector3.yAxis
+				)
 			end
 		end
 
@@ -221,7 +240,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 				}
 				local result = CombatService.ApplyHit(ent, best, spec)
 				if result.Hit then
-					endBall(contact, -look)
+					endBall(contact, -look, true)
 					return
 				end
 			end
@@ -232,10 +251,8 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 
 			travelled += step
 			pos = nextPos
-			spin += dt * 14
-			ball.CFrame = CFrame.new(pos)
-				* CFrame.Angles(spin, 0, 0)
-				* CFrame.Angles(0, 0, spin * 0.3)
+			travelledSpin += step / BALL_RADIUS
+			ball.CFrame = CFrame.new(pos) * CFrame.fromAxisAngle(flightAxis, travelledSpin)
 			if travelled >= MAX_RANGE - 1e-3 then
 				endBall(pos, Vector3.yAxis)
 			end

@@ -10,8 +10,10 @@
 --   1.6-5.0   eats it: 4 bites, chewing, close-up        (clip AwakenEat)
 --   5.0-8.0   laughing, world dims, low rumble           (clip AwakenLaugh)
 --   8.0-12.5  haki goes crazy (black/red lightning)      (clip AwakenCharge)
---   12.5-16.0 rubber bouncing, haki turns white          (clip AwakenBounce)
---   16.0      flash + boom, reveal of the white-cloud form (clip AwakenReveal -> AwakenPose)
+--   12.5-15.5 rubber bouncing, haki turns white          (clip AwakenBounce)
+--   15.5-17.0 coil, 16.0-16.2 launch + arena pop         (clip AwakenReveal; pop = flashMoment at T_FLASH)
+--   17.0-     hero pose                                  (clip AwakenPose)
+-- Clips are one continuous chain (each clip carries 0.6 s of the next one as its tail); crossfades are 0.3-0.5 s.
 --   16.4-18   title, camera orbit, smooth camera release
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -24,6 +26,9 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clips = require(Shared.Animation.Clips)
+local ImpactFrame = require(
+	script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("ImpactFrame") :: ModuleScript
+) :: any
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
 local Fx = Remotes:WaitForChild("Fx") :: RemoteEvent
 
@@ -39,9 +44,10 @@ local TEX_SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 -- design-time beats
 local CINEMATIC = 18
 local T_EAT, T_LAUGH, T_HAKI, T_BOUNCE, T_FLASH = 1.6, 5.0, 8.0, 12.5, 16.0
-local T_POSE = 16.9
+local T_REVEAL = 15.5 -- the coil/launch clip starts here (the pop lands at T_FLASH, mid-launch)
+local T_POSE = 17.0
 local HOP = 0.5 -- bounce clip loop length (design seconds); "Land" marker sits at 0.03
-local BITE_TIMES = { 2.2, 2.85, 3.5, 4.15 } -- fallbacks for the "Bite" markers (clip bites at 0.55+0.65k from T_EAT)
+local BITE_TIMES = { 2.35, 2.95, 3.55, 4.15 } -- fallbacks for the "Bite" markers (clip bites at 0.75+0.6k from T_EAT)
 
 local WHITE = Color3.new(1, 1, 1)
 local GOLD = Color3.fromRGB(255, 205, 80)
@@ -62,7 +68,27 @@ type Rock = {
 	Blast: Vector3?,
 	BlastAt: number,
 }
-type Puff = { Part: Part, Off: CFrame, Size: number, Phase: number }
+type Puff = {
+	Part: Part,
+	Bone: string,
+	Off: CFrame,
+	Size: number,
+	Phase: number,
+	Kind: number, -- 1 hair, 2 halo, 3 shoulder/foot cluster, 4 mist pool
+	Em: ParticleEmitter?, -- the cloud emitter this anchor hosts; Size = its full rate
+	A: number,
+	R: number,
+	Squash: number,
+}
+type RingCloud = {
+	Anchor: Part,
+	Gui: BillboardGui,
+	Scale: UIScale,
+	A: number,
+	R: number,
+	Phase: number,
+}
+type Fly = { Part: Part, Pos: Vector3, Vel: Vector3, Spin: Vector3, Born: number, Landed: number }
 type HatPart = { Part: Part, Off: CFrame, Size: Vector3 }
 type AuraEm = { E: ParticleEmitter, Base: number }
 type Run = {
@@ -115,8 +141,15 @@ type Run = {
 	Rumble: Sound?,
 	-- transformed look
 	LookAt: number?,
-	Hair: { Puff },
-	Ring: { Puff },
+	Clouds: { Puff },
+	Ring: { RingCloud },
+	RingAt: number?,
+	Mist: { Puff },
+	MistAt: number?,
+	MistPlate: Part?,
+	Flying: { Fly },
+	PoseOut: boolean,
+	Flesh: Part?,
 	Sash: { Puff },
 	Grin: UIScale?,
 	-- local-only
@@ -311,7 +344,7 @@ local function groundRing(
 	)
 	p.CFrame = CFrame.new(run.Root.Position.X, run.GroundY + 0.15, run.Root.Position.Z)
 		* CFrame.Angles(0, 0, math.pi / 2)
-	p.Transparency = 0.45
+	p.Transparency = 0.6
 	TweenService:Create(p, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Size = Vector3.new(thickness * 0.4, radius * 2, radius * 2),
 		Transparency = 1,
@@ -433,7 +466,8 @@ local function spawnRock(run: Run, now: number)
 end
 
 -- ───────────── green apple ─────────────
-local APPLE_SIZES = { 1.0, 0.8, 0.6, 0.42, 0.26 }
+local APPLE_SIZES = { 0.9, 0.7, 0.52, 0.34, 0.12 } -- diameter after 0..4 bites (radius 0.45 at the start)
+local FLESH_SPOTS = { { 0.22, 0.18 }, { -0.24, 0.1 }, { 0.1, -0.22 }, { -0.05, 0.02 } }
 local APPLE_HOLD = CFrame.new(0, -0.4, -0.3)
 
 local function makeApple(run: Run)
@@ -457,6 +491,16 @@ local function makeApple(run: Run)
 		Color3.fromRGB(70, 190, 70),
 		Enum.Material.SmoothPlastic
 	)
+	local flesh = mkPart(
+		run,
+		Vector3.one * 0.05,
+		Color3.fromRGB(250, 242, 190),
+		Enum.Material.SmoothPlastic,
+		Enum.PartType.Ball
+	)
+	flesh.Transparency = 1
+	run.Flesh = flesh
+	owned(run, flesh)
 	run.Apple, run.Stem, run.Leaf = ball, stem, leaf
 	run.AppleBorn = os.clock()
 	run.AppleSize = 0.05
@@ -571,13 +615,25 @@ local function dropApple(run: Run)
 		if run.Leaf then
 			run.Leaf.Transparency = 1
 		end
+		if run.Flesh then
+			run.Flesh.Transparency = 1
+		end
 		Debris:AddItem(apple, 1)
 	end
+end
+
+-- the mouth target is computed from the Head every frame: just in front of the lips, slightly tilted
+local function mouthCF(head: BasePart, s: number): CFrame
+	local hs = head.Size
+	return head.CFrame
+		* CFrame.new(0, -hs.Y * 0.2, -(hs.Z * 0.5 + s * 0.36))
+		* CFrame.Angles(math.rad(-14), 0, math.rad(10))
 end
 
 local function updateApple(run: Run, t: number, now: number)
 	local ball, stem, leaf = run.Apple, run.Stem, run.Leaf
 	local hand = bodyPart(run.Model, "RightHand")
+	local head = bodyPart(run.Model, "Head")
 	if not ball or not stem or not leaf or not hand then
 		return
 	end
@@ -591,6 +647,17 @@ local function updateApple(run: Run, t: number, now: number)
 		local pos = hover:Lerp(held.Position, land)
 		local spin = (now - run.AppleBorn) * 9 * (1 - land)
 		cf = CFrame.new(pos) * CFrame.Angles(0.35 * (1 - land), spin, 0) * (held - held.Position)
+	elseif head and t >= 1.7 then
+		-- hand brings it to the mouth along a small arc, then it is welded to the face for the whole meal
+		local mouth = mouthCF(head, s)
+		local u = smooth(seg(t, 1.7, 2.3))
+		if u >= 1 then
+			cf = mouth
+		else
+			local mix = held:Lerp(mouth, u)
+			cf = CFrame.new(mix.Position + Vector3.new(0, math.sin(math.pi * u) * 0.5, 0))
+				* (mix - mix.Position)
+		end
 	end
 	ball.Size = Vector3.one * s
 	ball.CFrame = cf
@@ -602,6 +669,18 @@ local function updateApple(run: Run, t: number, now: number)
 	local gone = run.BitesDone >= 1
 	stem.Transparency = if run.BitesDone >= 3 then 1 else 0
 	leaf.Transparency = if gone then 1 else 0
+	-- visible bitten chunk: a pale flesh patch on the camera-facing side that moves round with every bite
+	local flesh = run.Flesh
+	if flesh then
+		if run.BitesDone >= 1 then
+			local spot = FLESH_SPOTS[math.min(run.BitesDone, #FLESH_SPOTS)]
+			flesh.Size = Vector3.new(s * 0.7, s * 0.7, s * 0.3)
+			flesh.CFrame = cf * CFrame.new(spot[1] * s, spot[2] * s, -s * 0.36)
+			flesh.Transparency = if run.BitesDone >= 4 then 1 else 0
+		else
+			flesh.Transparency = 1
+		end
+	end
 end
 
 -- ───────────── transformed look ─────────────
@@ -638,8 +717,8 @@ local function whiten(run: Run, part: BasePart, tint: Color3)
 	end)
 end
 
-local STRAW = Color3.fromRGB(226, 190, 104)
-local STRAW_DARK = Color3.fromRGB(198, 158, 78)
+local STRAW = Color3.fromRGB(232, 200, 120)
+local STRAW_DARK = Color3.fromRGB(176, 138, 70)
 local HAT_BAND = Color3.fromRGB(184, 30, 38)
 
 -- attachment whose emitters belong to the cinematic only (faded and destroyed when it ends)
@@ -649,45 +728,178 @@ local function cinAtt(run: Run, part: BasePart, offset: Vector3): Attachment
 	return a
 end
 
-local function cloudBall(run: Run, size: number, tone: number): Part
-	return mkPart(
-		run,
-		Vector3.one * size,
-		Color3.fromRGB(tone, tone, math.min(255, tone + 6)),
-		Enum.Material.SmoothPlastic,
-		Enum.PartType.Ball
-	)
-end
-
--- soft, semi-transparent white smoke (no glow): the persistent "cloud" wisps around the body
-local function cloudEmitter(
+-- A billowy cloud layer: big soft smoke sprites (no solid parts) that overlap into one irregular mass. `size` is the
+-- sprite size in studs; the long life, slow drift and random rotation give wispy, shifting edges.
+local function softCloud(
 	parent: Instance,
 	rate: number,
 	size: number,
 	life: number,
-	speed: number
+	speed: number,
+	accel: Vector3?
 ): ParticleEmitter
-	return newEmitter(parent, {
+	local e = newEmitter(parent, {
 		Texture = TEX_SMOKE,
 		Color = ColorSequence.new(WHITE),
 		Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, size * 0.5),
+			NumberSequenceKeypoint.new(0, size * 0.65),
 			NumberSequenceKeypoint.new(0.5, size),
-			NumberSequenceKeypoint.new(1, size * 1.2),
+			NumberSequenceKeypoint.new(1, size * 1.25),
 		}),
-		Life = NumberRange.new(life * 0.7, life),
+		Life = NumberRange.new(life * 0.6, life),
 		Rate = rate,
-		Speed = NumberRange.new(speed * 0.4, speed),
+		Speed = NumberRange.new(speed * 0.3, speed),
 		Spread = 180,
 		Trans = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.62),
-			NumberSequenceKeypoint.new(0.5, 0.8),
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.15, 0.28),
+			NumberSequenceKeypoint.new(0.6, 0.55),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
-		Accel = Vector3.new(0, 0.5, 0),
-		Light = 0.04,
-		RotSpeed = NumberRange.new(-25, 25),
+		Accel = accel or Vector3.new(0, 0.3, 0),
+		Light = 0.15,
+		RotSpeed = NumberRange.new(-30, 30),
 	})
+	e.LightInfluence = 0.5
+	e.ZOffset = 0.5
+	e.Orientation = Enum.ParticleOrientation.FacingCamera
+	return e
+end
+
+-- an invisible anchor part (moved every frame by updateLook) hosting one cloud emitter that emits from a sphere
+-- around it; `rate` is the full rate (scaled up while the look grows in)
+local function addCloud(
+	run: Run,
+	list: { Puff },
+	bone: string,
+	off: Vector3,
+	extent: Vector3,
+	kind: number,
+	rate: number,
+	size: number,
+	life: number,
+	speed: number,
+	seed: Random,
+	accel: Vector3?,
+	a: number?,
+	r: number?
+): ParticleEmitter
+	local anchor = mkPart(run, extent, WHITE, Enum.Material.SmoothPlastic)
+	anchor.Transparency = 1
+	local em = softCloud(anchor, 0, size, life, speed, accel)
+	em.Shape = Enum.ParticleEmitterShape.Sphere
+	em.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	table.insert(list, {
+		Part = anchor,
+		Bone = bone,
+		Off = CFrame.new(off),
+		Size = rate,
+		Phase = seed:NextNumber(0, 6),
+		Kind = kind,
+		A = a or 0,
+		R = r or 0,
+		Squash = 1,
+		Em = em,
+	})
+	return em
+end
+
+-- a classic cartoon cloud drawn with white Frames on a BillboardGui: 3-5 round bumps (biggest in the middle) on a
+-- flat rounded base, plus a faintly blue-grey copy offset down-right behind it for depth. Layout is random per cloud.
+local CLOUD_SHADE = Color3.fromRGB(235, 242, 250)
+local function buildCloudGui(anchor: Part, w: number, rnd: Random): (BillboardGui, UIScale)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(w, w * 0.62) -- scale = studs
+	gui.AlwaysOnTop = false
+	gui.LightInfluence = 0
+	gui.MaxDistance = 250
+	gui.Adornee = anchor
+	gui.Parent = anchor
+	local holder = Instance.new("Frame")
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.5)
+	holder.Size = UDim2.fromScale(1, 1)
+	holder.BackgroundTransparency = 1
+	holder.Parent = gui
+	local us = Instance.new("UIScale")
+	us.Parent = holder
+	local n = rnd:NextInteger(3, 5)
+	local bumps: { { number } } = {}
+	for i = 1, n do
+		local f = (i - 0.5) / n
+		local mid = 1 - math.abs(f - 0.5) * 1.6
+		table.insert(bumps, {
+			0.15 + 0.7 * f + rnd:NextNumber(-0.04, 0.04),
+			(0.2 + 0.2 * mid) * rnd:NextNumber(0.85, 1.1),
+		})
+	end
+	local function layer(color: Color3, dx: number, dy: number, z: number)
+		local function blob(cx: number, cy: number, sw: number, sh: number)
+			local f = Instance.new("Frame")
+			f.AnchorPoint = Vector2.new(0.5, 0.5)
+			f.Position = UDim2.fromScale(cx + dx, cy + dy)
+			f.Size = UDim2.fromScale(sw, sh)
+			f.BackgroundColor3 = color
+			f.BorderSizePixel = 0
+			f.ZIndex = z
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0.5, 0)
+			c.Parent = f
+			f.Parent = holder
+		end
+		blob(0.5, 0.74, 0.9 + rnd:NextNumber(-0.04, 0.04), 0.34) -- flat-ish rounded base
+		for _, b in bumps do
+			local hf = b[2] / 0.62 -- billboard is 1 : 0.62, so this keeps the bump circular
+			blob(b[1], 0.8 - hf * 0.5, b[2], hf)
+		end
+	end
+	layer(CLOUD_SHADE, 0.025, 0.04, 1)
+	layer(WHITE, 0, 0, 2)
+	return gui, us
+end
+
+-- ring of ~11 little cartoon clouds orbiting at waist/chest height (persistent: starts in the bounce phase)
+local function startRing(run: Run, instant: boolean)
+	if #run.Ring > 0 or run.Dead then
+		return
+	end
+	local was = run.Persist
+	run.Persist = true
+	run.RingAt = os.clock() - (if instant then 10 else 0)
+	local rnd = Random.new(55)
+	for i = 0, 10 do
+		local anchor = mkPart(run, Vector3.one * 0.2, WHITE, Enum.Material.SmoothPlastic)
+		anchor.Transparency = 1
+		local w = rnd:NextNumber(1.8, 3.2)
+		local gui, us = buildCloudGui(anchor, w, rnd)
+		table.insert(run.Ring, {
+			Anchor = anchor,
+			Gui = gui,
+			Scale = us,
+			A = i / 11 * math.pi * 2,
+			R = rnd:NextNumber(4.0, 5.0),
+			Phase = rnd:NextNumber(0, 6),
+		})
+	end
+	run.Persist = was
+end
+
+local function updateRing(run: Run, now: number)
+	local at = run.RingAt
+	if not at then
+		return
+	end
+	local grow = smooth((now - at) / 1.2)
+	local rp = run.Root.Position
+	for _, c in run.Ring do
+		local a = c.A + now * 0.25
+		local nz = math.noise(now * 0.4 + c.Phase, c.A)
+		local r = c.R * (1 + 0.05 * math.sin(now * 0.5 + c.Phase)) * (0.4 + 0.6 * grow)
+		local y = 0.4 + 0.45 * math.sin(a * 2 + now * 0.7) + 0.8 * nz + 0.4 * math.sin(a)
+		c.Anchor.CFrame = CFrame.new(rp.X + math.cos(a) * r, rp.Y + y, rp.Z + math.sin(a) * r)
+		c.Scale.Scale = grow * (1 + 0.04 * math.sin(now * 1.7 + c.Phase))
+		c.Gui.Enabled = grow > 0.02
+	end
 end
 
 local function applyLook(run: Run, instant: boolean)
@@ -698,7 +910,6 @@ local function applyLook(run: Run, instant: boolean)
 	run.Persist = true -- parts made below belong to the persistent look, not the cinematic
 	local model = run.Model
 	local head = bodyPart(model, "Head")
-	local upper = bodyPart(model, "UpperTorso")
 	local lower = bodyPart(model, "LowerTorso")
 
 	-- hair accessories + jacket/shorts parts -> white (restored on cleanup)
@@ -734,52 +945,60 @@ local function applyLook(run: Run, instant: boolean)
 	end
 
 	-- no Highlight and no PointLight on purpose: the look must not glow
+	local cseed = Random.new(21)
 	local old = model:FindFirstChild("AwakenAura")
 	if old then
 		old:Destroy()
 	end
 
 	if head then
-		-- swept, tapered flame-cloud tufts: each is a chain of 4 shrinking overlapping balls that curls up at the
-		-- tip; they fan out around the sides and back of the head (front is left open for the face)
+		local hs = head.Size
+		local k = hs.Z
 		local seed = Random.new(7)
-		local TUFTS = 11
-		for i = 0, TUFTS - 1 do
-			local a = math.rad(58 + i / (TUFTS - 1) * 244) -- 0 = straight ahead (-Z)
-			local dir = Vector3.new(math.sin(a), 0, -math.cos(a))
-			local tangent = Vector3.new(math.cos(a), 0, math.sin(a))
-			local curl = if i % 2 == 0 then 1 else -1
-			local baseY = seed:NextNumber(-0.05, 0.4)
-			local reach = seed:NextNumber(0.9, 1.45)
-			local s0 = seed:NextNumber(0.85, 1.2)
-			for j = 0, 3 do
-				local pos = dir * (0.5 + 0.4 * j * reach)
-					+ tangent * (curl * 0.12 * j ^ 1.4)
-					+ Vector3.new(0, baseY + 0.07 * j + (if j == 3 then 0.22 else 0), 0)
-				local ball = cloudBall(run, 1, 255 - j * 3)
-				table.insert(run.Hair, {
-					Part = ball,
-					Off = CFrame.new(pos),
-					Size = (0.8 - 0.17 * j) * s0,
-					Phase = seed:NextNumber(0, 6) + j * 0.5,
-				})
-			end
-		end
-		-- fringe: small fluffy balls hugging the hairline at the temples and nape
-		for i = 0, 7 do
-			local a = math.rad(50 + i / 7 * 260)
-			local ball = cloudBall(run, 1, 246)
-			table.insert(run.Hair, {
-				Part = ball,
-				Off = CFrame.new(math.sin(a) * 0.58, 0.32, -math.cos(a) * 0.58),
-				Size = 0.5,
-				Phase = seed:NextNumber(0, 6),
-			})
+		-- white hair inside a cloud: a soft cloud cap behind/around the head, and four cloud-flame emitters that
+		-- stream up and back (the real hair accessories are whitened underneath)
+		-- hair clouds sit BELOW and around the hat: lower and tighter, drawn behind it (negative ZOffset)
+		local cap = addCloud(
+			run,
+			run.Clouds,
+			"Head",
+			Vector3.new(0, -0.1 * k, 0.25 * k),
+			Vector3.new(1.0, 0.9, 1.0) * k,
+			1,
+			14,
+			1.3,
+			1.6,
+			0.6,
+			seed
+		)
+		cap.ZOffset = -3
+		for i, fx in { -0.6, -0.2, 0.2, 0.6 } do
+			local em = addCloud(
+				run,
+				run.Clouds,
+				"Head",
+				Vector3.new(fx * k, 0.1 * k, 0.5 * k),
+				Vector3.one * 0.5 * k,
+				1,
+				10,
+				1.3 + 0.2 * (i % 2),
+				1.5,
+				1.6,
+				seed,
+				Vector3.new(0, 1.4, 0.4)
+			)
+			em.EmissionDirection = Enum.NormalId.Back
+			em.SpreadAngle = Vector2.new(35, 35)
+			em.ZOffset = -3
 		end
 
-		-- classic straw hat resting on top of the head, tilted slightly back, hair poking out beneath the brim
-		local base = CFrame.new(0, 0.5, 0) * CFrame.Angles(math.rad(8), 0, 0)
+		-- straw hat measured from the Head (real head is ~1.2 studs, not 2): brim 1.7x head width and thin, crown
+		-- 0.8 tall, red band, darker underside; sits on top of the head, tilted a little
+		local W = hs.X
+		local base = CFrame.new(0, hs.Y * 0.5 + 0.02, 0)
+			* CFrame.Angles(math.rad(7), 0, math.rad(4))
 		local flat = CFrame.Angles(0, 0, math.pi / 2)
+		local brimD, crownD = W * 1.7, W * 0.95
 		local function hatPart(
 			size: Vector3,
 			color: Color3,
@@ -787,42 +1006,43 @@ local function applyLook(run: Run, instant: boolean)
 			shape: Enum.PartType,
 			off: CFrame
 		)
-			local p = mkPart(run, size, color, material, shape)
-			table.insert(run.Hat, { Part = p, Off = off, Size = size })
+			local hp = mkPart(run, size, color, material, shape)
+			table.insert(run.Hat, { Part = hp, Off = off, Size = size })
 		end
 		hatPart(
-			Vector3.new(0.14, 3.4, 3.4),
+			Vector3.new(0.12, brimD, brimD),
 			STRAW,
 			Enum.Material.Fabric,
 			Enum.PartType.Cylinder,
 			base * flat
 		)
 		hatPart(
-			Vector3.new(0.6, 1.9, 1.9),
+			Vector3.new(0.06, brimD * 0.985, brimD * 0.985),
+			STRAW_DARK,
+			Enum.Material.Fabric,
+			Enum.PartType.Cylinder,
+			base * CFrame.new(0, -0.07, 0) * flat
+		)
+		hatPart(
+			Vector3.new(0.8, crownD, crownD),
 			STRAW,
 			Enum.Material.Fabric,
 			Enum.PartType.Cylinder,
-			base * CFrame.new(0, 0.3, 0) * flat
+			base * CFrame.new(0, 0.46, 0) * flat
 		)
 		hatPart(
-			Vector3.new(0.27, 1.97, 1.97),
+			Vector3.new(0.16, crownD + 0.04, crownD + 0.04),
 			HAT_BAND,
 			Enum.Material.SmoothPlastic,
 			Enum.PartType.Cylinder,
-			base * CFrame.new(0, 0.13, 0) * flat
+			base * CFrame.new(0, 0.17, 0) * flat
 		)
 		hatPart(
-			Vector3.one * 1.88,
-			STRAW_DARK,
+			Vector3.new(crownD * 0.98, 0.5, crownD * 0.98),
+			STRAW,
 			Enum.Material.Fabric,
 			Enum.PartType.Ball,
-			base * CFrame.new(0, 0.6, 0)
-		)
-
-		-- soft cloud trailing from the hair, very faint
-		owned(
-			run,
-			cloudEmitter(attachmentOn(run, head, Vector3.new(0, 0.4, 0.5)), 3, 1.3, 1.4, 0.8)
+			base * CFrame.new(0, 0.78, 0)
 		)
 
 		-- big toothy grin painted on the face front
@@ -859,32 +1079,43 @@ local function applyLook(run: Run, instant: boolean)
 		mouth.Parent = sg
 	end
 
-	-- cloud ring halo behind the back: 14 soft translucent balls, slow swirl, no glow
-	if upper then
-		for i = 0, 13 do
-			local ball = cloudBall(run, 1, 250)
-			table.insert(run.Ring, {
-				Part = ball,
-				Off = CFrame.identity,
-				Size = if i % 2 == 1 then 1.1 else 1.55,
-				Phase = i,
-			})
-			if i % 5 == 0 then
-				local att = Instance.new("Attachment")
-				att.Parent = ball
-				addCleanup(run, function()
-					att:Destroy()
-				end)
-				cloudEmitter(att, 1.5, 1.0, 1.2, 0.8).RotSpeed = NumberRange.new(-60, 60)
-			end
-		end
+	startRing(run, instant)
+	-- small merged clouds on the shoulders and round the feet
+	for _, side in { "Right", "Left" } do
+		addCloud(
+			run,
+			run.Clouds,
+			side .. "UpperArm",
+			Vector3.new(0, 0.4, 0),
+			Vector3.new(0.9, 0.9, 0.9),
+			3,
+			12,
+			2.6,
+			1.8,
+			0.7,
+			cseed
+		)
+		addCloud(
+			run,
+			run.Clouds,
+			side .. "Foot",
+			Vector3.new(0, 0, 0),
+			Vector3.new(1.3, 0.4, 1.4),
+			3,
+			14,
+			3,
+			1.5,
+			0.8,
+			cseed
+		)
 	end
 
 	-- purple sash around the waist (12 blocks on an ellipse) with two trailing tails
 	if lower then
-		for i = 0, 11 do
-			local a = i / 12 * math.pi * 2
-			local blk = mkPart(run, Vector3.new(0.6, 0.3, 0.3), PURPLE, Enum.Material.SmoothPlastic)
+		for i = 0, 9 do
+			local a = i / 10 * math.pi * 2
+			local blk =
+				mkPart(run, Vector3.new(0.75, 0.3, 0.3), PURPLE, Enum.Material.SmoothPlastic)
 			table.insert(run.Sash, {
 				Part = blk,
 				Off = CFrame.new(math.cos(a) * 1.06, 0.12, math.sin(a) * 0.58)
@@ -907,28 +1138,106 @@ local function applyLook(run: Run, instant: boolean)
 
 	-- cloud wisps: small low-rate puffs at the torso, shoulders, elbows, hands, knees and feet
 	local wisps: { { string | number } } = {
-		{ "UpperTorso", 3, 1.6, 1.6, 0.6 },
-		{ "RightUpperArm", 2, 1.0, 1.4, 0.5 },
-		{ "LeftUpperArm", 2, 1.0, 1.4, 0.5 },
-		{ "RightLowerArm", 1.5, 0.8, 1.2, 0.5 },
-		{ "LeftLowerArm", 1.5, 0.8, 1.2, 0.5 },
-		{ "RightHand", 1.5, 0.7, 1.0, 0.5 },
-		{ "LeftHand", 1.5, 0.7, 1.0, 0.5 },
-		{ "RightLowerLeg", 2, 0.9, 1.3, 0.5 },
-		{ "LeftLowerLeg", 2, 0.9, 1.3, 0.5 },
-		{ "RightFoot", 5, 1.4, 1.2, 0.9 },
-		{ "LeftFoot", 5, 1.4, 1.2, 0.9 },
+		{ "UpperTorso", 10, 3.2, 1.8, 0.6 },
+		{ "RightHand", 6, 1.8, 1.4, 0.5 },
+		{ "LeftHand", 6, 1.8, 1.4, 0.5 },
 	}
 	for _, w in wisps do
 		local part = bodyPart(model, w[1] :: string)
 		if part then
 			owned(
 				run,
-				cloudEmitter(part, w[2] :: number, w[3] :: number, w[4] :: number, w[5] :: number)
+				softCloud(part, w[2] :: number, w[3] :: number, w[4] :: number, w[5] :: number)
 			)
 		end
 	end
 	run.Persist = false
+end
+
+local CLOUD_BONES =
+	{ "Head", "UpperTorso", "RightUpperArm", "LeftUpperArm", "RightFoot", "LeftFoot" }
+
+local function groundHeight(run: Run): number
+	local hum = run.Model:FindFirstChildOfClass("Humanoid")
+	local drop = if hum then hum.HipHeight + run.Root.Size.Y * 0.5 else 3
+	return run.Root.Position.Y - drop
+end
+
+-- lasting area effect after the cinematic: a ground mist pool (fog emitters + a ring of merged flat puffs) that follows him
+local function startMist(run: Run)
+	if run.MistAt or run.Dead then
+		return
+	end
+	run.MistAt = os.clock()
+	local was = run.Persist
+	run.Persist = true
+	local seed = Random.new(33)
+	for i = 0, 5 do
+		local anchor = mkPart(run, Vector3.new(4.5, 0.5, 4.5), WHITE, Enum.Material.SmoothPlastic)
+		anchor.Transparency = 1
+		local em = softCloud(anchor, 0, 5, 2.6, 0.5, Vector3.new(0, 0.2, 0))
+		em.Shape = Enum.ParticleEmitterShape.Sphere
+		em.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		table.insert(run.Mist, {
+			Part = anchor,
+			Bone = "",
+			Off = CFrame.identity,
+			Size = 7,
+			Phase = seed:NextNumber(0, 6),
+			Kind = 4,
+			A = i / 6 * math.pi * 2,
+			R = seed:NextNumber(4.5, 6),
+			Squash = 0.2,
+			Em = em,
+		})
+	end
+	local plate = mkPart(run, Vector3.new(16, 0.2, 16), WHITE, Enum.Material.SmoothPlastic)
+	plate.Transparency = 1
+	plate.CFrame = CFrame.new(run.Root.Position.X, groundHeight(run) + 0.3, run.Root.Position.Z)
+	run.MistPlate = plate
+	newEmitter(plate, {
+		Texture = TEX_SMOKE,
+		Color = ColorSequence.new(Color3.fromRGB(246, 246, 250)),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 3.5),
+			NumberSequenceKeypoint.new(1, 7),
+		}),
+		Life = NumberRange.new(3, 4.5),
+		Rate = 5,
+		Speed = NumberRange.new(0.3, 1.2),
+		Spread = 25,
+		Trans = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.2, 0.72),
+			NumberSequenceKeypoint.new(0.7, 0.82),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Accel = Vector3.new(0, 0.15, 0),
+		Light = 0.02,
+		RotSpeed = NumberRange.new(-8, 8),
+	})
+	-- a few slow drifting wisps rising off the pool
+	newEmitter(plate, {
+		Texture = TEX_SMOKE,
+		Color = ColorSequence.new(WHITE),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1.4),
+			NumberSequenceKeypoint.new(1, 2.6),
+		}),
+		Life = NumberRange.new(3.5, 5),
+		Rate = 1.4,
+		Speed = NumberRange.new(1, 2.2),
+		Spread = 70,
+		Trans = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.25, 0.6),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Accel = Vector3.new(0.3, 0.45, 0),
+		Light = 0.02,
+		RotSpeed = NumberRange.new(-20, 20),
+	})
+	run.Persist = was
 end
 
 local function updateLook(run: Run, now: number)
@@ -936,48 +1245,58 @@ local function updateLook(run: Run, now: number)
 	if not look then
 		return
 	end
-	local grow = smooth((now - look) / 0.5)
-	local sc = grow * (1 + 0.15 * math.sin(math.pi * grow))
+	local grow = smooth((now - look) / 0.7)
+	local sc = grow * (1 + 0.1 * math.sin(math.pi * grow))
 	local head = bodyPart(run.Model, "Head")
-	local upper = bodyPart(run.Model, "UpperTorso")
 	local lower = bodyPart(run.Model, "LowerTorso")
-	if head then
-		local base = head.CFrame
-		for _, p in run.Hair do
-			local w = Vector3.new(
-				math.sin(now * 2.6 + p.Phase) * 0.05,
-				math.sin(now * 3.4 + p.Phase * 1.7) * 0.06,
-				math.cos(now * 2.2 + p.Phase) * 0.05
-			)
-			p.Part.Size = Vector3.one
-				* math.max(p.Size * sc * (1 + 0.05 * math.sin(now * 4 + p.Phase)), 0.001)
-			p.Part.CFrame = base * p.Off * CFrame.new(w)
+	local bones: { [string]: BasePart } = {}
+	for _, n in CLOUD_BONES do
+		local b = bodyPart(run.Model, n)
+		if b then
+			bones[n] = b
 		end
+	end
+	-- every puff shares the same slow breath and spatially-coherent noise, so each cluster moves as one body
+	local breath = 1 + 0.035 * math.sin(now * 1.5)
+	for _, p in run.Clouds do
+		local bone = bones[p.Bone]
+		local em = p.Em
+		if not bone or not em then
+			continue
+		end
+		local o = p.Off.Position
+		local ph = p.Phase * 0.05
+		local nx = math.noise(o.X * 0.7 + now * 0.5, o.Y * 0.7 + ph, 1.7)
+		local ny = math.noise(o.Y * 0.7 + now * 0.42, o.Z * 0.7 + ph, 4.3)
+		local nz = math.noise(o.Z * 0.7 + now * 0.38, o.X * 0.7 + ph, 8.1)
+		local pos = o * sc + Vector3.new(nx, ny, nz) * 0.25
+		p.Part.CFrame = bone.CFrame * CFrame.new(pos)
+		local rate = p.Size * clamp01(grow) * breath
+		em.Rate = rate
+		em.Enabled = rate > 0.5
+	end
+	if head then
+		local hb = head.CFrame
 		local sway = CFrame.Angles(
 			math.sin(now * 2.3) * 0.02 + run.Pulse * 0.04,
 			0,
 			math.sin(now * 1.7 + 1) * 0.025
 		)
+		local alive = 0
 		for _, h in run.Hat do
 			h.Part.Size = h.Size * math.max(sc, 0.001)
-			h.Part.CFrame = base * sway * h.Off
+			h.Part.CFrame = hb * sway * h.Off
+			if h.Part.Parent then
+				alive += 1
+			end
+		end
+		run.Model:SetAttribute("AwakenHatParts", alive)
+		if run.Model == player.Character then
+			player:SetAttribute("AwakenHatParts", alive)
 		end
 		local grin = run.Grin
 		if grin then
 			grin.Scale = 1 + 0.08 * math.sin(now * 14) * math.max(0, math.sin(now * 2))
-		end
-	end
-	if upper then
-		local center = upper.CFrame * CFrame.new(0, 1.15, 1.15)
-		local spin = now * 0.25
-		local radius = 3.1 * sc
-		for i, p in run.Ring do
-			local a = (i - 1) / #run.Ring * math.pi * 2 + spin
-			p.Part.Size = Vector3.one
-				* math.max(p.Size * sc * (1 + 0.06 * math.sin(now * 2 + p.Phase)), 0.001)
-			p.Part.CFrame = center * CFrame.new(math.cos(a) * radius, math.sin(a) * radius, 0)
-			local baseT = if p.Phase % 2 == 0 then 0.35 else 0.55
-			p.Part.Transparency = 1 - (1 - baseT) * sc
 		end
 	end
 	if lower then
@@ -988,6 +1307,27 @@ local function updateLook(run: Run, now: number)
 				else CFrame.identity
 			p.Part.CFrame = base * p.Off * sway
 			p.Part.Transparency = 1 - sc
+		end
+	end
+	local mistAt = run.MistAt
+	if mistAt then
+		local mg = smooth((now - mistAt) / 1.6)
+		local rp = run.Root.Position
+		local gy = groundHeight(run)
+		for _, p in run.Mist do
+			local a = p.A + now * 0.12
+			local nn = math.noise(now * 0.35 + p.Phase, p.A)
+			local r = p.R * (1 + 0.1 * math.sin(now * 0.6 + p.Phase))
+			p.Part.CFrame =
+				CFrame.new(rp.X + math.cos(a) * r, gy + 0.5 + 0.12 * nn, rp.Z + math.sin(a) * r)
+			if p.Em then
+				p.Em.Rate = p.Size * mg
+				p.Em.Enabled = mg > 0.05
+			end
+		end
+		local plate = run.MistPlate
+		if plate then
+			plate.CFrame = CFrame.new(rp.X, gy + 0.3, rp.Z)
 		end
 	end
 end
@@ -1483,9 +1823,9 @@ local function updateLocal(run: Run, t: number, dt: number, now: number)
 	if run.FlashFrame then
 		local a = 0.25 * seg(t, T_FLASH - 0.4, T_FLASH)
 		if t >= T_FLASH then
-			a = if t < T_FLASH + 0.06
-				then 0.6
-				else 0.6 * clamp01(1 - (t - T_FLASH - 0.06) / 0.5) ^ 2
+			a = if t < T_FLASH + 0.16
+				then 0.3
+				else 0.3 * clamp01(1 - (t - T_FLASH - 0.16) / 0.5) ^ 2
 		end
 		run.FlashFrame.BackgroundTransparency = 1 - a
 	end
@@ -1504,19 +1844,19 @@ local function updateLocal(run: Run, t: number, dt: number, now: number)
 		run.CC.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(205, 195, 225), dim * keep)
 		run.CC.Saturation = (-0.3 * dim + 0.05 * flashDecay) * keep
 		run.CC.Contrast = (0.2 * dim + 0.2 * haki * (1 - seg(t, T_BOUNCE, T_BOUNCE + 0.5))) * keep
-		run.CC.Brightness = (-0.22 * dim + bright + 0.15 * flashDecay) * keep
+		run.CC.Brightness = (-0.22 * dim + bright + 0.06 * flashDecay) * keep
 	end
 	if run.Bloom then
 		run.Bloom.Intensity = (
-			0.1
-			+ 0.3 * haki
-			+ 0.2 * seg(t, T_BOUNCE, T_FLASH)
-			+ 0.6 * flashDecay
+			0.05
+			+ 0.15 * haki
+			+ 0.1 * seg(t, T_BOUNCE, T_FLASH)
+			+ 0.2 * flashDecay
 			+ 0.1 * run.Pulse
 		) * keep
 	end
 	if run.Blur then
-		run.Blur.Size = (run.Pulse * 6 + haki * 2 + 8 * flashDecay) * keep
+		run.Blur.Size = (run.Pulse * 6 + haki * 2 + 4 * flashDecay) * keep
 	end
 end
 
@@ -1526,6 +1866,10 @@ local function cleanup(run: Run)
 		return
 	end
 	run.Dead = true
+	run.Model:SetAttribute("AwakenHatParts", nil)
+	if run.Model == player.Character then
+		player:SetAttribute("AwakenHatParts", 0)
+	end
 	if runs[run.Model] == run then
 		runs[run.Model] = nil
 	end
@@ -1566,8 +1910,7 @@ local function auraColors(mode: number): (ColorSequence, NumberSequence)
 		return ColorSequence.new(Color3.fromRGB(105, 14, 18), Color3.fromRGB(10, 8, 10)),
 			NumberSequence.new({ kp(0, 0.35), kp(0.6, 0.6), kp(1, 1) })
 	elseif mode == 2 then -- bounce: white clouds
-		return ColorSequence.new(WHITE),
-			NumberSequence.new({ kp(0, 0.45), kp(0.6, 0.72), kp(1, 1) })
+		return ColorSequence.new(WHITE), NumberSequence.new({ kp(0, 0.3), kp(0.6, 0.6), kp(1, 1) })
 	end
 	return ColorSequence.new(Color3.fromRGB(215, 225, 215)),
 		NumberSequence.new({ kp(0, 0.7), kp(1, 1) })
@@ -1654,7 +1997,7 @@ local function updateAura(run: Run, t: number)
 		return
 	end
 	local level = auraLevel(t)
-	local sz = 0.7 + 1.5 * level
+	local sz = (0.7 + 1.5 * level) * (if run.AuraMode == 2 then 1.5 else 1) -- bigger, softer white sprites in the bounce phase
 	local size = NumberSequence.new({ kp(0, sz * 0.6), kp(1, sz * 1.6) })
 	local speed = NumberRange.new(1 + level * 3, 2 + level * 6)
 	local mul = if run.AuraMode == 2 then 0.8 else 1
@@ -1668,6 +2011,74 @@ local function updateAura(run: Run, t: number)
 	end
 end
 
+-- debris chunks thrown up by the pop; they arc, land, and fade out (all in run.Cin)
+local function throwDebris(run: Run, now: number)
+	local root = run.Root.Position
+	for _ = 1, 14 do
+		local sz = rng:NextNumber(0.35, 1.1)
+		local part = mkPart(
+			run,
+			Vector3.new(sz, sz * rng:NextNumber(0.6, 1), sz * rng:NextNumber(0.7, 1.2)),
+			Color3.fromRGB(
+				rng:NextInteger(95, 130),
+				rng:NextInteger(88, 118),
+				rng:NextInteger(80, 108)
+			),
+			Enum.Material.Slate
+		)
+		local ang = rng:NextNumber(0, math.pi * 2)
+		local rad = rng:NextNumber(2.5, 12)
+		local out = rng:NextNumber(5, 20)
+		table.insert(run.Flying, {
+			Part = part,
+			Pos = Vector3.new(
+				root.X + math.cos(ang) * rad,
+				run.GroundY + 0.3,
+				root.Z + math.sin(ang) * rad
+			),
+			Vel = Vector3.new(math.cos(ang) * out, rng:NextNumber(20, 36), math.sin(ang) * out),
+			Spin = Vector3.new(rng:NextNumber(-5, 5), rng:NextNumber(-5, 5), rng:NextNumber(-5, 5)),
+			Born = now,
+			Landed = 0,
+		})
+	end
+end
+
+-- 16 horizontal emitters fire a ring of dust racing out to ~110 studs
+local function dustWave(run: Run)
+	local plate = mkPart(run, Vector3.new(2, 0.2, 2), WHITE, Enum.Material.SmoothPlastic)
+	plate.Transparency = 1
+	plate.CFrame = CFrame.new(run.Root.Position.X, run.GroundY + 0.5, run.Root.Position.Z)
+	for i = 0, 15 do
+		local a = i / 16 * math.pi * 2
+		local out = Vector3.new(math.cos(a), 0, math.sin(a))
+		local att = Instance.new("Attachment")
+		att.CFrame = CFrame.fromMatrix(Vector3.zero, out:Cross(Vector3.yAxis), out)
+		att.Parent = plate
+		local e = newEmitter(att, {
+			Texture = TEX_SMOKE,
+			Color = ColorSequence.new(Color3.fromRGB(232, 228, 220)),
+			Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 4),
+				NumberSequenceKeypoint.new(1, 12),
+			}),
+			Life = NumberRange.new(1.2, 1.7),
+			Rate = 0,
+			Speed = NumberRange.new(60, 90),
+			Spread = 10,
+			Trans = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.5),
+				NumberSequenceKeypoint.new(0.5, 0.72),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+			Light = 0.02,
+			RotSpeed = NumberRange.new(-20, 20),
+		})
+		e:Emit(7)
+	end
+	Debris:AddItem(plate, 3)
+end
+
 local function flashMoment(run: Run)
 	local root = run.Root
 	sound(root, SOUND_BASS, 2.0, 0.3)
@@ -1678,19 +2089,40 @@ local function flashMoment(run: Run)
 	if rumble then
 		rumble:Stop()
 	end
-	-- short, soft shockwave (no neon)
+	local now = os.clock()
+	-- short, soft pop sphere (no neon)
 	local sphere =
 		mkPart(run, Vector3.one * 2, WHITE, Enum.Material.SmoothPlastic, Enum.PartType.Ball)
 	sphere.Position = root.Position
-	sphere.Transparency = 0.55
+	sphere.Transparency = 0.6
 	TweenService:Create(
 		sphere,
-		TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.one * 60, Transparency = 1 }
+		TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = Vector3.one * 70, Transparency = 1 }
 	):Play()
-	Debris:AddItem(sphere, 0.55)
-	groundRing(run, 50, WHITE, 0.7, 1.0)
-	groundRing(run, 30, WHITE, 0.5, 0.6)
+	Debris:AddItem(sphere, 0.6)
+	-- three pale ground shockwave rings racing out to the edge of the arena
+	local PALE = Color3.fromRGB(246, 246, 252)
+	groundRing(run, 120, PALE, 1.5, 0.3, 2)
+	task.delay(0.14, function()
+		if not run.Dead then
+			groundRing(run, 105, PALE, 1.2, 0.25, 2)
+		end
+	end)
+	task.delay(0.3, function()
+		if not run.Dead then
+			groundRing(run, 85, WHITE, 1.0, 0.2, 2)
+		end
+	end)
+	dustWave(run)
+	throwDebris(run, now)
+	-- brief, soft impact frame + shake for everyone near the arena centre (the local cinematic has its own camera shake)
+	local lp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if lp and lp:IsA("BasePart") and (lp.Position - root.Position).Magnitude < 160 then
+		ImpactFrame.Flash(0.3, Color3.fromRGB(255, 248, 235))
+		ImpactFrame.Shake(3.5)
+		ImpactFrame.FovPunch(10, 0.4)
+	end
 	setAuraMode(run, 2)
 	for _, a in run.AuraEms do
 		a.E:Emit(5)
@@ -1710,7 +2142,7 @@ local function flashMoment(run: Run)
 		rock.Blast = (if d.Magnitude > 0.1 then d.Unit else Vector3.yAxis) * rng:NextNumber(18, 34)
 		rock.BlastAt = os.clock()
 	end
-	run.Pulse = 1.4
+	run.Pulse = 1.6
 end
 
 -- one rubber hop touched down: white cloud puff + soft shockwave ring + drum
@@ -1735,6 +2167,7 @@ local function startHaki(run: Run)
 end
 
 local function startBounce(run: Run)
+	startRing(run, false) -- the ring of little clouds grows in during the bounce phase
 	run.Mode = 2
 	-- haki turns into white cloud: the smoke shells, dust and a big foot puff all go white
 	setAuraMode(run, 2)
@@ -1807,6 +2240,7 @@ local function endCinematic(run: Run)
 	end
 	run.CinOver = true
 	fadeCinematic(run)
+	startMist(run)
 	table.clear(run.Rocks)
 	table.clear(run.AuraEms)
 	run.FootPuff = nil
@@ -1882,7 +2316,11 @@ local function step(run: Run, dt: number)
 	for _, e in run.Events do
 		if not e.Done and t >= e.T then
 			e.Done = true
-			e.Fn()
+			local ok, err = pcall(e.Fn) -- one failing effect must not take the rest of the cinematic down
+			if not ok then
+				warn("[Awakening] event at", e.T, "failed:", err)
+				player:SetAttribute("AwakeningErr", string.format("%.2f: %s", e.T, tostring(err)))
+			end
 			if run.Dead then
 				return
 			end
@@ -1898,10 +2336,26 @@ local function step(run: Run, dt: number)
 			rumble.PlaybackSpeed = 0.28 + 0.2 * seg(t, T_LAUGH, T_BOUNCE)
 		end
 		local haki = seg(t, T_HAKI, T_BOUNCE)
-		-- the haki clip accelerates
-		local charging = run.Tracks.AwakenCharge
-		if charging and charging.IsPlaying then
-			charging:AdjustSpeed((1 + 0.9 * haki) / run.S)
+		-- debris from the pop: arc, land, fade
+		for i = #run.Flying, 1, -1 do
+			local f = run.Flying[i]
+			local age = now - f.Born
+			if f.Landed > 0 then
+				f.Part.Transparency = clamp01((now - f.Landed - 0.4) / 0.9)
+				if now - f.Landed > 1.4 then
+					f.Part:Destroy()
+					table.remove(run.Flying, i)
+				end
+				continue
+			end
+			local pos = f.Pos + f.Vel * age - Vector3.new(0, 45 * age * age, 0)
+			local floorY = run.GroundY + 0.3
+			local rot = CFrame.Angles(f.Spin.X * age, f.Spin.Y * age, f.Spin.Z * age)
+			if pos.Y <= floorY and age > 0.1 then
+				f.Landed = now
+				pos = Vector3.new(pos.X, floorY, pos.Z)
+			end
+			f.Part.CFrame = CFrame.new(pos) * rot
 		end
 		if run.CinStuff[1] then
 			updateAura(run, t)
@@ -1944,12 +2398,27 @@ local function step(run: Run, dt: number)
 		end
 	end
 
+	-- hand back to the normal fight stance: keep the hero pose until the server leaves "Awakening", then fade it out
+	-- slowly while the locomotion FightStance fades in underneath (our own stance track holds the base meanwhile)
+	if
+		not run.LookOnly
+		and not run.PoseOut
+		and t >= CINEMATIC
+		and (state ~= "Awakening" or t >= CINEMATIC + 1)
+	then
+		run.PoseOut = true
+		stopClip(run, "AwakenPose", 0.6)
+		task.delay(0.6, function()
+			stopClip(run, "FightStance", 0.5)
+		end)
+	end
 	if t >= EXIT0 then
 		fadeCinematic(run)
 	end
 	if t >= CINEMATIC + 0.2 then
 		endCinematic(run)
 	end
+	updateRing(run, now)
 	updateLook(run, now)
 
 	if run.IsLocal and not run.LookOnly then
@@ -2030,8 +2499,11 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 		Tracks = {},
 		AppleBorn = 0,
 		AppleSize = 0.05,
-		Hair = {},
+		Clouds = {},
 		Ring = {},
+		Mist = {},
+		Flying = {},
+		PoseOut = false,
 		Sash = {},
 		VigFrames = {},
 		Persist = false,
@@ -2086,6 +2558,8 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 	if lookOnly then
 		applyLook(run, true)
 		run.Mode = 2
+		run.PoseOut = true
+		startMist(run)
 		return
 	end
 
@@ -2107,8 +2581,11 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 	end
 
 	-- ── timeline (design seconds) ──
+	-- every transition: the next clip starts at the boundary with a 0.3-0.5 s fade-in while the previous clip keeps
+	-- playing its tail (which already contains the next clip's opening pose) and fades out over the same time
 	schedule(run, 0, function()
-		playClip(run, "AwakenApple", 0.2)
+		playClip(run, "FightStance", 0.1) -- holds the base stance under the cinematic (locomotion stops its own)
+		playClip(run, "AwakenApple", 0.4)
 	end)
 	schedule(run, 0.3, function()
 		startAura(run)
@@ -2117,8 +2594,8 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 		makeApple(run)
 	end)
 	schedule(run, T_EAT, function()
-		stopClip(run, "AwakenApple", 0.3)
-		local eat = playClip(run, "AwakenEat", 0.3)
+		stopClip(run, "AwakenApple", 0.35)
+		local eat = playClip(run, "AwakenEat", 0.35)
 		if eat then
 			local c = eat:GetMarkerReachedSignal("Bite"):Connect(function()
 				bite(run, run.BitesDone + 1)
@@ -2134,12 +2611,12 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 			bite(run, i)
 		end)
 	end
-	schedule(run, 4.55, function()
+	schedule(run, 4.4, function()
 		dropApple(run)
 	end)
 	schedule(run, T_LAUGH, function()
-		stopClip(run, "AwakenEat", 0.35)
-		playClip(run, "AwakenLaugh", 0.35)
+		stopClip(run, "AwakenEat", 0.4)
+		playClip(run, "AwakenLaugh", 0.4)
 		-- low rumble starts and swells
 		local r = Instance.new("Sound")
 		r.SoundId = SOUND_BASS
@@ -2153,8 +2630,8 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 		sound(root, SOUND_WHOOSH, 0.6, 0.4)
 	end)
 	schedule(run, T_HAKI, function()
-		stopClip(run, "AwakenLaugh", 0.35)
-		playClip(run, "AwakenCharge", 0.35)
+		stopClip(run, "AwakenLaugh", 0.5)
+		playClip(run, "AwakenCharge", 0.5)
 		startHaki(run)
 		sound(root, SOUND_BASS, 1.4, 0.4)
 	end)
@@ -2181,8 +2658,8 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 		end)
 	end
 	schedule(run, T_BOUNCE, function()
-		stopClip(run, "AwakenCharge", 0.3)
-		local b = playClip(run, "AwakenBounce", 0.3)
+		stopClip(run, "AwakenCharge", 0.5)
+		local b = playClip(run, "AwakenBounce", 0.5)
 		startBounce(run)
 		if run.Rumble then
 			run.Rumble:Stop()
@@ -2203,17 +2680,16 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 			land(run, T_BOUNCE + 0.05 + k * HOP)
 		end)
 	end
-	schedule(run, T_FLASH, function()
-		flashMoment(run)
-		stopClip(run, "AwakenBounce", 0.15)
-		playClip(run, "AwakenReveal", 0.15)
+	schedule(run, T_REVEAL, function()
+		stopClip(run, "AwakenBounce", 0.3)
+		playClip(run, "AwakenReveal", 0.3)
+	end)
+	schedule(run, T_FLASH + 0.1, function()
+		flashMoment(run) -- the pop: lands on the launch of the Reveal clip (coil peaks at 16.0, apex ~16.22)
 	end)
 	schedule(run, T_POSE, function()
-		stopClip(run, "AwakenReveal", 0.3)
-		playClip(run, "AwakenPose", 0.3)
-	end)
-	schedule(run, CINEMATIC, function()
-		stopClip(run, "AwakenPose", 0.35)
+		stopClip(run, "AwakenReveal", 0.4)
+		playClip(run, "AwakenPose", 0.4)
 	end)
 end
 

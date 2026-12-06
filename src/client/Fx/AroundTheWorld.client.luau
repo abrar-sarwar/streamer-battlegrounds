@@ -237,6 +237,27 @@ local function rootOf(m: Instance?): BasePart?
 	return nil
 end
 
+-- Victim position tracker that survives the victim dying or being removed: follows the live root while the victim
+-- is alive, then freezes on the last known position (server also passes one as `fallback`). Lets every stage
+-- play out fully instead of bailing when the target is gone.
+local function tracker(m: Instance?, fallback: unknown): (() -> Vector3)?
+	local r = rootOf(m)
+	local pos: Vector3? = if typeof(fallback) == "Vector3" then fallback else nil
+	if r then
+		pos = r.Position
+	end
+	if not pos then
+		return nil
+	end
+	local last: Vector3 = pos
+	return function()
+		if r and r.Parent and (m :: Instance):GetAttribute("Alive") ~= false then
+			last = r.Position
+		end
+		return last
+	end
+end
+
 local function groundRingAt(pos: Vector3, radius: number, color: Color3, delay: number?)
 	task.delay(delay or 0, function()
 		ringAt(pos, radius, color)
@@ -268,7 +289,7 @@ local function near(model: Model): boolean
 	return involvesMe(model)
 end
 
-local handlers: { [string]: (model: Model, root: BasePart, n: any, a: any) -> () } = {}
+local handlers: { [string]: (model: Model, root: BasePart, n: any, a: any, b: any) -> () } = {}
 
 handlers.Windup = function(model, root)
 	play(model, "AtwWindup")
@@ -283,12 +304,12 @@ handlers.Windup = function(model, root)
 end
 
 -- Stage 1: lasso orbit. Both rubber arms circle the victim while a helix of white beads wraps them.
-handlers.Orbit = function(model, root, n, victimModel)
+handlers.Orbit = function(model, root, n, victimModel, lastPos)
 	play(model, "AtwOrbit")
 	trailOn(root, 0.9)
 	sound("rbxasset://sounds/swordlunge.wav", root, 0.7, 1.4)
-	local vroot = rootOf(victimModel)
-	if not vroot then
+	local vpos = tracker(victimModel, lastPos)
+	if not vpos then
 		return
 	end
 	local c = cast(model)
@@ -307,7 +328,7 @@ handlers.Orbit = function(model, root, n, victimModel)
 	local conn: RBXScriptConnection
 	conn = RunService.RenderStepped:Connect(function()
 		local t = os.clock() - t0
-		if t > duration + 0.1 or not vroot.Parent or not root.Parent then
+		if t > duration + 0.1 or not root.Parent then -- dead/removed victim: keep circling the last spot
 			conn:Disconnect()
 			for _, b in beads do
 				TweenService
@@ -320,7 +341,7 @@ handlers.Orbit = function(model, root, n, victimModel)
 		local f = math.clamp(t / duration, 0, 1)
 		local r = 9 - 5.5 * f
 		local phi = t * 15
-		local center = vroot.Position
+		local center = vpos()
 		armR:SetTarget(center + Vector3.new(math.cos(phi) * r, 1.2, math.sin(phi) * r), 1)
 		armL:SetTarget(
 			center + Vector3.new(math.cos(phi + math.pi) * r, -0.6, math.sin(phi + math.pi) * r),
@@ -341,9 +362,9 @@ handlers.Orbit = function(model, root, n, victimModel)
 end
 
 -- Opener: the lasso snaps tight and the right arm whips into the victim.
-handlers.Strike = function(model, root, _n, victimModel)
+handlers.Strike = function(model, root, _n, victimModel, lastPos)
 	play(model, "AtwStrike")
-	local vroot = rootOf(victimModel)
+	local vpos = tracker(victimModel, lastPos)
 	local c = casts[model]
 	if c then
 		for _, a in c.Arms do
@@ -351,20 +372,20 @@ handlers.Strike = function(model, root, _n, victimModel)
 		end
 		c.Arms = {}
 	end
-	if not vroot then
+	if not vpos then
 		return
 	end
 	local arm = newArm(model, "Right", 1.1, 2.2)
 	arm:Punch(
 		function()
-			return vroot.Position + Vector3.new(0, 0.8, 0)
+			return vpos() + Vector3.new(0, 0.8, 0)
 		end,
 		0.08,
 		0.12,
 		0.2,
 		function()
-			puff(vroot.Position, 1.2, GOLD)
-			ringAt(vroot.Position - Vector3.new(0, 2.8, 0), 6, WHITE)
+			puff(vpos(), 1.2, GOLD)
+			ringAt(vpos() - Vector3.new(0, 2.8, 0), 6, WHITE)
 			if near(model) then
 				shake(1.5)
 			end
@@ -375,23 +396,23 @@ handlers.Strike = function(model, root, _n, victimModel)
 end
 
 -- Stage 2: rocket slingshot slam. Arm shoots out and grabs, he is slung in, a huge overhead slam follows.
-handlers.Slam = function(model, root, _n, victimModel)
+handlers.Slam = function(model, root, _n, victimModel, lastPos)
 	play(model, "AtwSlam")
-	local vroot = rootOf(victimModel)
-	if not vroot then
+	local vpos = tracker(victimModel, lastPos)
+	if not vpos then
 		return
 	end
 	local c = cast(model)
 	local grab = newArm(model, "Right", 1.2, 2.4)
 	grab:Punch(
 		function()
-			return vroot.Position
+			return vpos()
 		end,
 		0.2,
 		0.1,
 		0.12,
 		function()
-			puff(vroot.Position, 1.4, GOLD)
+			puff(vpos(), 1.4, GOLD)
 			sound("rbxasset://sounds/swordlunge.wav", root, 0.6, 0.8)
 		end,
 		1.3
@@ -409,7 +430,7 @@ handlers.Slam = function(model, root, _n, victimModel)
 
 	-- the overhead slam arm (custom path: up and over, then crashing down)
 	task.delay(0.3, function()
-		if not root.Parent or not vroot.Parent or casts[model] ~= c then
+		if not root.Parent or casts[model] ~= c then
 			return
 		end
 		local arm = newArm(model, "Left", 1.7, 4.2)
@@ -418,12 +439,12 @@ handlers.Slam = function(model, root, _n, victimModel)
 		local conn: RBXScriptConnection
 		conn = RunService.RenderStepped:Connect(function()
 			local t = os.clock() - t0
-			if t > 0.55 or not root.Parent or not vroot.Parent then
+			if t > 0.55 or not root.Parent then -- victim death does not cut the slam short
 				conn:Disconnect()
 				arm:Destroy()
 				return
 			end
-			local floorPos = vroot.Position - Vector3.new(0, 2.8, 0)
+			local floorPos = vpos() - Vector3.new(0, 2.8, 0)
 			local up = root.Position + Vector3.new(0, 18, 0) + root.CFrame.LookVector * 1.5
 			local goal: Vector3
 			if t < 0.15 then
@@ -456,9 +477,9 @@ handlers.Slam = function(model, root, _n, victimModel)
 end
 
 -- Stage 3: spinning gale launch. Both arms windmill around him, then sweep up through the victim.
-handlers.Launch = function(model, root, _n, victimModel)
+handlers.Launch = function(model, root, _n, victimModel, lastPos)
 	play(model, "AtwLaunch")
-	local vroot = rootOf(victimModel)
+	local vpos = tracker(victimModel, lastPos)
 	local c = cast(model)
 	local armR = newArm(model, "Right", 1.3, 2.4)
 	local armL = newArm(model, "Left", 1.3, 2.4)
@@ -515,7 +536,7 @@ handlers.Launch = function(model, root, _n, victimModel)
 		if not root.Parent or casts[model] ~= c then
 			return
 		end
-		local from = (if vroot then vroot.Position else root.Position + root.CFrame.LookVector * 5)
+		local from = (if vpos then vpos() else root.Position + root.CFrame.LookVector * 5)
 		armR:Destroy()
 		armL:Destroy()
 		local up = newArm(model, "Right", 1.7, 4)
@@ -554,7 +575,15 @@ handlers.End = function(model)
 end
 
 Fx.OnClientEvent:Connect(
-	function(kind: unknown, model: unknown, id: unknown, stage: unknown, n: unknown, a: unknown)
+	function(
+		kind: unknown,
+		model: unknown,
+		id: unknown,
+		stage: unknown,
+		n: unknown,
+		a: unknown,
+		b: unknown
+	)
 		if
 			kind ~= "Ability"
 			or id ~= ID
@@ -567,7 +596,7 @@ Fx.OnClientEvent:Connect(
 		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local h = handlers[stage]
 		if root and h then
-			h(model, root, n, a)
+			h(model, root, n, a, b)
 		end
 	end
 )

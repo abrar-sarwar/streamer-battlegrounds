@@ -286,10 +286,16 @@ handlers.Hit = function(
 	attacker: Model?
 )
 	local heavy = strength >= 1
+	local abilityHit = string.find(kind, "speed_blitz", 1, true) == 1
+		or string.find(kind, "primal_bark", 1, true) == 1
+		or string.find(kind, "the_final_goal", 1, true) == 1
+		or string.find(kind, "backflip_breaker", 1, true) == 1
 	burst(
 		pos + Vector3.new(0, 1, 0),
 		strength,
-		if heavy then Color3.fromRGB(255, 190, 60) else Color3.fromRGB(255, 255, 255)
+		if heavy and not abilityHit
+			then Color3.fromRGB(255, 190, 60)
+			else Color3.fromRGB(255, 255, 255)
 	)
 	local root = victim:FindFirstChild("HumanoidRootPart")
 	if root then
@@ -310,7 +316,7 @@ handlers.Hit = function(
 			math.min(SHAKE_CAP, if finisher then 1.5 + 0.6 * strength else 0.65 + 0.5 * strength)
 		)
 		if finisher then
-			ImpactFrame.FovPunch(7, 0.3)
+			ImpactFrame.Hit(strength) -- ink-line impact frame + ring + shake on heavy hits
 		end
 		local cam = Workspace.CurrentCamera
 		if cam and dir.Magnitude > 0.01 then
@@ -324,7 +330,7 @@ handlers.Hit = function(
 		end
 	end
 	if kind == "speed_blitz_kick" then
-		ring(pos + Vector3.new(0, 0.5, 0), 9, Color3.fromRGB(255, 190, 70))
+		ring(pos + Vector3.new(0, 0.5, 0), 9, Color3.fromRGB(240, 240, 245))
 		dust(pos - Vector3.new(0, 2.5, 0), 1.6)
 	end
 	if kind == "Downslam" and root then
@@ -449,53 +455,6 @@ local function ghost(model: Model, color: Color3)
 	Debris:AddItem(folder, 0.35)
 end
 
-local function speedLines(root: BasePart, dir: Vector3)
-	for _ = 1, 6 do
-		local side = Vector3.new(math.random() - 0.5, math.random() - 0.3, math.random() - 0.5) * 6
-		local start = root.Position + side - dir * 2
-		local l = Instance.new("Part")
-		l.Anchored = true
-		l.CanCollide = false
-		l.CanQuery = false
-		l.CanTouch = false
-		l.Material = Enum.Material.Neon
-		l.Color = if math.random() > 0.5
-			then Color3.fromRGB(255, 70, 50)
-			else Color3.fromRGB(255, 200, 80)
-		l.Size = Vector3.new(0.15, 0.15, 7)
-		l.CFrame = CFrame.lookAt(start, start + dir)
-		l.Transparency = 0.2
-		l.Parent = Workspace
-		TweenService
-			:Create(
-				l,
-				TweenInfo.new(0.25),
-				{ Transparency = 1, Size = Vector3.new(0.05, 0.05, 12) }
-			)
-			:Play()
-		Debris:AddItem(l, 0.3)
-	end
-end
-
-local function trailOn(root: BasePart, seconds: number)
-	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-	a0.Position, a1.Position = Vector3.new(0, 2, 0), Vector3.new(0, -2, 0)
-	a0.Parent, a1.Parent = root, root
-	local t = Instance.new("Trail")
-	t.Attachment0, t.Attachment1 = a0, a1
-	t.Lifetime = 0.3
-	t.LightEmission = 1
-	t.Color = ColorSequence.new(Color3.fromRGB(255, 70, 50), Color3.fromRGB(255, 210, 90))
-	t.Transparency = NumberSequence.new(0.1, 1)
-	t.Parent = root
-	task.delay(seconds, function()
-		t.Enabled = false
-		Debris:AddItem(t, 0.4)
-		Debris:AddItem(a0, 0.4)
-		Debris:AddItem(a1, 0.4)
-	end)
-end
-
 local abilityFx: { [string]: (model: Model, stage: string, n: number?) -> () } = {}
 
 abilityFx.speed_blitz = function(model, stage, n)
@@ -511,26 +470,27 @@ abilityFx.speed_blitz = function(model, stage, n)
 		sound(SFX.Dash, root, 0.5, 0.7)
 	elseif stage == "Dash" then
 		stop(model, "BlitzWindup")
-		play(model, "BlitzRun")
+		play(model, "BlitzRun", 1, 0.1)
 		dust(floorPos, 1.6)
-		trailOn(root, 0.5)
-		speedLines(root, root.CFrame.LookVector)
 		sound(SFX.Dash, root, 0.8, 1.2)
 		task.spawn(function()
-			for _ = 1, 5 do
-				ghost(model, Color3.fromRGB(255, 80, 60))
-				task.wait(0.05)
+			for _ = 1, 4 do
+				ghost(model, Color3.fromRGB(205, 225, 255))
+				task.wait(0.06)
 			end
 		end)
-	elseif stage == "Punch" then
+	elseif stage == "Open" then
 		stop(model, "BlitzRun")
-		play(model, if (n or 2) % 2 == 0 then "BlitzPunchA" else "BlitzPunchB")
+		play(model, "BlitzOpen", 1, 0.05)
+		sound(SFX.Swing, root, 0.6, 1.3)
+	elseif stage == "Punch" then
+		-- the opener was the right hand, so the combo continues left, right (clips chain pose to pose)
+		play(model, if (n or 2) % 2 == 0 then "BlitzPunchB" else "BlitzPunchA", 1, 0.02)
 		sound(SFX.Swing, root, 0.5, 1.5)
 	elseif stage == "Kick" then
-		stop(model, "BlitzRun")
-		play(model, "BlitzKick")
+		play(model, "BlitzKick", 1, 0.02)
 		sound(SFX.Swing, root, 0.7, 0.8)
-		ghost(model, Color3.fromRGB(255, 200, 80))
+		ghost(model, Color3.fromRGB(205, 225, 255))
 	elseif stage == "End" then
 		stop(model, "BlitzRun")
 		stop(model, "BlitzWindup")
@@ -549,7 +509,7 @@ local function soundRing(pos: Vector3, look: Vector3, radius: number, color: Col
 	p.Color = color
 	p.Size = Vector3.new(0.3, 2, 2)
 	p.CFrame = CFrame.lookAt(pos, pos + look) * CFrame.Angles(0, math.pi / 2, 0)
-	p.Transparency = 0.25
+	p.Transparency = 0.6
 	p.Parent = Workspace
 	TweenService:Create(p, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Size = Vector3.new(0.15, radius * 2, radius * 2),
@@ -573,9 +533,9 @@ abilityFx.primal_bark = function(model, stage, n)
 	elseif stage == "Bark" then
 		local i = n or 1
 		stop(model, "BarkLean")
-		play(model, if i == 3 then "BarkFinal" else "BarkShout", if i == 2 then 1.15 else 1)
+		play(model, if i == 3 then "BarkFinal" else "BarkShout", 1, 0.03)
 		sound("rbxasset://sounds/bass.wav", root, 0.5 + 0.2 * i, 0.9 + 0.2 * i)
-		local gold, red = Color3.fromRGB(255, 200, 80), Color3.fromRGB(255, 70, 50)
+		local gold, red = Color3.fromRGB(235, 240, 255), Color3.fromRGB(255, 255, 255)
 		if i < 3 then
 			soundRing(head, look, 5 + 2 * i, if i == 1 then gold else red, 0.35)
 		else
@@ -586,7 +546,8 @@ abilityFx.primal_bark = function(model, stage, n)
 			end
 			dust(root.Position - Vector3.new(0, 2.8, 0) + look * 3, 2)
 			if involvesMe(model) then
-				shakeMag = math.max(shakeMag, 0.7)
+				shakeMag = math.max(shakeMag, 1.6)
+				ImpactFrame.FovPunch(6, 0.25)
 			end
 		end
 	elseif stage == "End" then

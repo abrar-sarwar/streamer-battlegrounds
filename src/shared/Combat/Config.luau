@@ -68,7 +68,7 @@ local Config = {
 		Speed = 55,
 	},
 
-	Movement = { WalkSpeed = 16, SprintSpeed = 26, StunWalkSpeed = 0 },
+	Movement = { WalkSpeed = 22, SprintSpeed = 34, StunWalkSpeed = 0 },
 
 	Safety = {
 		MaxActionsPerSecond = 30,

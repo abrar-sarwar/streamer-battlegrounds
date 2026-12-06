@@ -201,8 +201,16 @@ local function destroyArms(model: Model)
 	end
 end
 
-local function chest(m: Model?): Vector3?
+-- Chest point of the victim. A dead/removed victim falls back to the last known position sent by the server so
+-- the stage still plays out on that spot instead of bailing.
+local function chest(m: Model?, fallback: unknown): Vector3?
 	local r = m and m:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if r and r.Parent and (m :: Model):GetAttribute("Alive") ~= false then
+		return r.Position + Vector3.new(0, 0.8, 0)
+	end
+	if typeof(fallback) == "Vector3" then
+		return fallback + Vector3.new(0, 0.8, 0)
+	end
 	return r and r.Position + Vector3.new(0, 0.8, 0)
 end
 
@@ -289,8 +297,8 @@ local function runTrail(model: Model, seconds: number)
 	end)
 end
 
-local function gatlingPunch(model: Model, victim: Model?, i: number)
-	local target = chest(victim)
+local function gatlingPunch(model: Model, victim: Model?, i: number, lastPos: unknown)
+	local target = chest(victim, lastPos)
 	if not target then
 		return
 	end
@@ -430,7 +438,15 @@ local function groundImpact(pos: Vector3)
 end
 
 Fx.OnClientEvent:Connect(
-	function(kind: unknown, model: unknown, id: unknown, stage: unknown, a: unknown, b: unknown)
+	function(
+		kind: unknown,
+		model: unknown,
+		id: unknown,
+		stage: unknown,
+		a: unknown,
+		b: unknown,
+		c: unknown
+	)
 		if
 			kind ~= "Ability"
 			or id ~= ID
@@ -468,7 +484,7 @@ Fx.OnClientEvent:Connect(
 			play(model, "RbGatling")
 		elseif stage == "Punch" then
 			local v = if typeof(a) == "number" then a else 1
-			gatlingPunch(model, if typeof(b) == "Instance" and b:IsA("Model") then b else nil, v)
+			gatlingPunch(model, if typeof(b) == "Instance" and b:IsA("Model") then b else nil, v, c)
 		elseif stage == "Giant" then
 			stopClip(model, "RbGatling")
 			destroyArms(model)
