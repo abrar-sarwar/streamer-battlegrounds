@@ -3325,6 +3325,35 @@ do
 	local BELLY_R = { 10, 50, -30 } -- right hand on the belly, elbow out; the left arm mirrors ry/rz
 	local BELLY_L = { 10, -50, 30 }
 	local FOREHEAD_L = { 110, -65, 40 } -- LEFT hand flat on the forehead with the head tilted DOWN (forearm flex 70); mirror of the FK-solved right arm
+	-- hands locked in place for the whole pre-pop animation: LEFT hand on the head, RIGHT hand on the stomach (FK-solved)
+	local function handsOn(p: { [string]: PoseSpec }, w: number)
+		local tgt = {
+			RightUpperArm = BELLY_R,
+			RightLowerArm = { 70, 0, 0 },
+			LeftUpperArm = FOREHEAD_L,
+			LeftLowerArm = { 70, 0, 0 },
+		}
+		for j, v in tgt do
+			local a = p[j]
+			for c = 1, 3 do
+				a[c] = a[c] + (v[c] - a[c]) * w
+			end
+		end
+	end
+	-- soft rhythmic bounce (3 Hz): knee-bend / hip bob of ~0.4 stud, shoulders rocking, head nodding down
+	local function bobOn(p: { [string]: PoseSpec }, t: number, amp: number)
+		local s = math.sin(t * TAU2 * 3)
+		local d = (1 - s) * 0.5
+		p.LowerTorso[5] -= 0.4 * d * amp
+		for _, side in { "Right", "Left" } do
+			p[side .. "UpperLeg"][1] += 10 * d * amp
+			p[side .. "LowerLeg"][1] -= 20 * d * amp
+			p[side .. "Foot"][1] += 10 * d * amp
+		end
+		p.UpperTorso[3] += 3 * math.sin(t * TAU2 * 1.5) * amp
+		p.UpperTorso[1] -= 3 * d * amp
+		p.Head[1] -= 6 * d * amp
+	end
 	local function bounceOwn(t: number): { [string]: PoseSpec }
 		local D = 0.8
 		local H = 1.0 + 0.55 * math.clamp(t / BOUNCE_LEN, 0, 1.2)
@@ -3345,11 +3374,7 @@ do
 			p[side .. "Foot"][1] += 26 * air
 			p[side .. "UpperLeg"][3] += sg * 12 * air
 		end
-		local lag = 0.5 + 0.5 * math.cos((phi - 0.58) * TAU2)
-		p.RightUpperArm = { -8 * lag, 0, 24 + 118 * lag, 0, 0, 0 }
-		p.LeftUpperArm = { -8 * lag, 0, -24 - 118 * lag, 0, 0, 0 }
-		p.RightLowerArm = { 14 + 22 * (1 - lag), 0, 0, 0, 0, 0 }
-		p.LeftLowerArm = { 14 + 22 * (1 - lag), 0, 0, 0, 0, 0 }
+		handsOn(p, 1)
 		p.UpperTorso = {
 			-14 * (1 - pyn) + 12 * pyn,
 			-2 * math.sin(t * TAU2 / 1.0),
@@ -3494,10 +3519,9 @@ do
 		local ph = TAU2 * (4 * t + 3.2 * CHARGE_LEN / 2.1 * u ^ 2.1) -- accelerating pump phase (2 pumps/0.5 s -> ~2x)
 		local pump = math.sin(ph / 2)
 		local jit = math.sin(ph * 1.1) * math.min(1, amp * 1.2)
-		add(p, "RightUpperArm", 3, 20 * amp * pump)
-		add(p, "LeftUpperArm", 3, -20 * amp * pump)
-		add(p, "RightLowerArm", 1, -14 * amp * pump)
-		add(p, "LeftLowerArm", 1, 14 * amp * pump)
+		handsOn(p, 1)
+		add(p, "RightUpperArm", 1, 4 * amp * pump)
+		add(p, "LeftUpperArm", 1, -4 * amp * pump)
 		add(p, "UpperTorso", 1, 6 * amp * math.sin(ph / 2 + 0.8))
 		add(p, "UpperTorso", 3, 2.2 * jit)
 		add(p, "Head", 1, 5 * amp * math.sin(ph / 2 + 1.6))
@@ -3506,6 +3530,7 @@ do
 		add(p, "LowerTorso", 5, 0.06 * amp * math.sin(ph / 2))
 		add(p, "LowerTorso", 2, 2 * math.sin(t * TAU2 / 1.7)) -- hips sway, torso counters
 		add(p, "UpperTorso", 2, -1.5 * math.sin(t * TAU2 / 1.7))
+		bobOn(p, t, 1)
 		return p
 	end
 	local chargeRaw = join(chargeOwn, bounceRaw, CHARGE_LEN, 0.6)
@@ -3649,6 +3674,8 @@ do
 	local laughSpline = spline(LAUGH_LEN, false, laughKeys)
 	local function laughOwn(t: number): { [string]: PoseSpec }
 		local p = laughSpline(t)
+		handsOn(p, smooth01(t / 0.4))
+		bobOn(p, t, smooth01(t / 0.5))
 		-- laughing tremor: fast (9 Hz) belly pulses and a slower shoulder shake, growing in over the first second
 		local env = 0.5 * smooth01(t / 0.6) + 0.5 * smooth01((t - 0.6) / 0.5)
 		local f9 = math.sin(t * TAU2 * 9)
