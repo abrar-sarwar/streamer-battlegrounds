@@ -316,7 +316,7 @@ handlers.Hit = function(
 			math.min(SHAKE_CAP, if finisher then 1.5 + 0.6 * strength else 0.65 + 0.5 * strength)
 		)
 		if finisher then
-			ImpactFrame.Hit(strength) -- ink-line impact frame + ring + shake on heavy hits
+			ImpactFrame.Hit(strength, attacker or victim) -- red/black impact frame on the fighter + shake on heavy hits
 		end
 		local cam = Workspace.CurrentCamera
 		if cam and dir.Magnitude > 0.01 then

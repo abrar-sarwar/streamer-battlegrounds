@@ -163,16 +163,16 @@ stages.Launch = function(model, root, origin)
 	sound("rbxasset://sounds/bass.wav", root, 0.8, 1.3)
 	hitstop(model, "FinalGoalKick", 0.07)
 	if model == player.Character then
-		ImpactFrame.Flash(0.16)
-		ImpactFrame.Shake(1.6)
-		ImpactFrame.FovPunch(5, 0.2)
+		ImpactFrame.Flash(0.22, nil, model) -- red/black impact frame on the kicker at foot-meets-ball
+		ImpactFrame.Shake(2.4)
+		ImpactFrame.FovPunch(9, 0.25)
 	elseif nearMe(o, 40) then
 		ImpactFrame.Shake(0.9)
 	end
 end
 
 -- n = 2: the ball hit an enemy (bigger frame, shockwave ring and dust); n = 1: spent on the world.
-stages.Impact = function(_model, root, pos, normal, n)
+stages.Impact = function(model, root, pos, normal, n)
 	local p = pos :: Vector3
 	local nn = normal :: Vector3
 	dust(p, 1.4)
@@ -184,9 +184,8 @@ stages.Impact = function(_model, root, pos, normal, n)
 	ring(p - Vector3.new(0, 1.6, 0), Vector3.yAxis, 12, Color3.fromRGB(215, 215, 220))
 	dust(p - Vector3.new(0, 1.8, 0), 2.0)
 	if nearMe(p, 45) then
-		ImpactFrame.Flash(0.3)
-		ImpactFrame.Shake(3)
-		ImpactFrame.FovPunch(10, 0.3)
+		ImpactFrame.Flash(0.36, nil, model) -- bigger red/black frame when the ball connects
+		ImpactFrame.Shake(4)
 	end
 end
 

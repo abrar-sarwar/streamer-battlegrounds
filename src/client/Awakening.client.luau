@@ -82,11 +82,25 @@ type Puff = {
 }
 type RingCloud = {
 	Anchor: Part,
-	Gui: BillboardGui,
-	Scale: UIScale,
+	Em: ParticleEmitter,
 	A: number,
 	R: number,
 	Phase: number,
+}
+type StreamCloud = {
+	Anchor: Part,
+	Em: ParticleEmitter,
+	Side: number,
+	Row: number,
+	Phase: number,
+}
+type HairCloud = {
+	Anchor: Part,
+	Gui: BillboardGui,
+	Scale: UIScale,
+	Off: Vector3,
+	Phase: number,
+	Pos: Vector3?,
 }
 type Fly = { Part: Part, Pos: Vector3, Vel: Vector3, Spin: Vector3, Born: number, Landed: number }
 type HatPart = { Part: Part, Off: CFrame, Size: Vector3 }
@@ -143,6 +157,12 @@ type Run = {
 	LookAt: number?,
 	Clouds: { Puff },
 	Ring: { RingCloud },
+	Hair: { HairCloud },
+	Streams: { StreamCloud },
+	RingDir: Vector3?,
+	LastRing: number,
+	HiddenHair: { BasePart },
+	LastLook: number,
 	RingAt: number?,
 	Mist: { Puff },
 	MistAt: number?,
@@ -804,10 +824,19 @@ local function addCloud(
 	return em
 end
 
--- a classic cartoon cloud drawn with white Frames on a BillboardGui: 3-5 round bumps (biggest in the middle) on a
--- flat rounded base, plus a faintly blue-grey copy offset down-right behind it for depth. Layout is random per cloud.
-local CLOUD_SHADE = Color3.fromRGB(235, 242, 250)
-local function buildCloudGui(anchor: Part, w: number, rnd: Random): (BillboardGui, UIScale)
+-- a cartoon cloud drawn with white Frames on a BillboardGui: 3-4 round bumps (biggest in the middle) on a flat rounded
+-- base, soft lavender-white shading copy offset down-right behind it (optional), 0-2 darker curl strokes (rings with
+-- a UIStroke) inside the bumps, and a very faint warm tint on the upper edge. Layout is random per cloud.
+local CLOUD_SHADE = Color3.fromRGB(230, 226, 245)
+local CLOUD_CURL = Color3.fromRGB(214, 210, 235)
+local CLOUD_RIM = Color3.fromRGB(255, 248, 234)
+local function buildCloudGui(
+	anchor: Part,
+	w: number,
+	rnd: Random,
+	shade: boolean,
+	curls: number
+): (BillboardGui, UIScale)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromScale(w, w * 0.62) -- scale = studs
 	gui.AlwaysOnTop = false
@@ -823,7 +852,7 @@ local function buildCloudGui(anchor: Part, w: number, rnd: Random): (BillboardGu
 	holder.Parent = gui
 	local us = Instance.new("UIScale")
 	us.Parent = holder
-	local n = rnd:NextInteger(3, 5)
+	local n = if shade then rnd:NextInteger(3, 4) else 3
 	local bumps: { { number } } = {}
 	for i = 1, n do
 		local f = (i - 0.5) / n
@@ -833,8 +862,8 @@ local function buildCloudGui(anchor: Part, w: number, rnd: Random): (BillboardGu
 			(0.2 + 0.2 * mid) * rnd:NextNumber(0.85, 1.1),
 		})
 	end
-	local function layer(color: Color3, dx: number, dy: number, z: number)
-		local function blob(cx: number, cy: number, sw: number, sh: number)
+	local function layer(color: Color3, dx: number, dy: number, z: number, top: boolean)
+		local function blob(cx: number, cy: number, sw: number, sh: number): Frame
 			local f = Instance.new("Frame")
 			f.AnchorPoint = Vector2.new(0.5, 0.5)
 			f.Position = UDim2.fromScale(cx + dx, cy + dy)
@@ -846,19 +875,79 @@ local function buildCloudGui(anchor: Part, w: number, rnd: Random): (BillboardGu
 			c.CornerRadius = UDim.new(0.5, 0)
 			c.Parent = f
 			f.Parent = holder
+			return f
 		end
 		blob(0.5, 0.74, 0.9 + rnd:NextNumber(-0.04, 0.04), 0.34) -- flat-ish rounded base
+		local made = 0
 		for _, b in bumps do
 			local hf = b[2] / 0.62 -- billboard is 1 : 0.62, so this keeps the bump circular
-			blob(b[1], 0.8 - hf * 0.5, b[2], hf)
+			local f = blob(b[1], 0.8 - hf * 0.5, b[2], hf)
+			if top then
+				-- faint warm light on the upper edge only
+				local g = Instance.new("UIGradient")
+				g.Rotation = 90
+				g.Color = ColorSequence.new(CLOUD_RIM, WHITE)
+				g.Parent = f
+				if made < curls then
+					made += 1
+					-- curl: a darker ring (stroke only) set inside the bump, off-centre, reads as a swirl
+					local ring = Instance.new("Frame")
+					ring.AnchorPoint = Vector2.new(0.5, 0.5)
+					ring.Position = UDim2.fromScale(0.5 + rnd:NextNumber(-0.1, 0.1), 0.52)
+					ring.Size = UDim2.fromScale(0.62, 0.62)
+					ring.BackgroundTransparency = 1
+					ring.ZIndex = z + 1
+					local rc = Instance.new("UICorner")
+					rc.CornerRadius = UDim.new(0.5, 0)
+					rc.Parent = ring
+					local st = Instance.new("UIStroke")
+					st.Color = CLOUD_CURL
+					st.Thickness = 2
+					st.Parent = ring
+					ring.Parent = f
+				end
+			end
 		end
 	end
-	layer(CLOUD_SHADE, 0.025, 0.04, 1)
-	layer(WHITE, 0, 0, 2)
+	if shade then
+		layer(CLOUD_SHADE, 0.025, 0.04, 1, false)
+	end
+	layer(WHITE, 0, 0, 2, true)
 	return gui, us
 end
 
--- ring of ~11 little cartoon clouds orbiting at waist/chest height (persistent: starts in the bounce phase)
+-- the ring of little clouds is a VERTICAL halo standing behind his back (axis = his facing direction), plus three
+-- S-curve cloud streams flowing round the shoulders; persistent, starts growing in during the bounce phase
+local function ringForward(root: BasePart): Vector3
+	local look = root.CFrame.LookVector
+	local f = Vector3.new(look.X, 0, look.Z)
+	return if f.Magnitude > 0.01 then f.Unit else -Vector3.zAxis
+end
+
+-- soft smoke (pale grey-white sprites, no solid shapes) for the back ring and the shoulder streams
+local function smokeEmitter(anchor: Part, rate: number, size: number): ParticleEmitter
+	local e = softCloud(anchor, 0, size, 2.0, 0.8, Vector3.zero)
+	e.Color = ColorSequence.new(WHITE, Color3.fromRGB(190, 192, 200))
+	e.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, size * 0.55),
+		NumberSequenceKeypoint.new(1, size * 1.1),
+	})
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.12, 0.7),
+		NumberSequenceKeypoint.new(0.6, 0.82),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Lifetime = NumberRange.new(1.4, 2.0)
+	e.LightEmission = 0.1
+	e.LightInfluence = 0.6
+	e.ZOffset = 0
+	e.Shape = Enum.ParticleEmitterShape.Sphere
+	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	e:SetAttribute("FullRate", rate)
+	return e
+end
+
 local function startRing(run: Run, instant: boolean)
 	if #run.Ring > 0 or run.Dead then
 		return
@@ -867,18 +956,31 @@ local function startRing(run: Run, instant: boolean)
 	run.Persist = true
 	run.RingAt = os.clock() - (if instant then 10 else 0)
 	local rnd = Random.new(55)
-	for i = 0, 10 do
-		local anchor = mkPart(run, Vector3.one * 0.2, WHITE, Enum.Material.SmoothPlastic)
+	local function anchorPart(extent: number): Part
+		local anchor = mkPart(run, Vector3.one * extent, WHITE, Enum.Material.SmoothPlastic)
 		anchor.Transparency = 1
-		local w = rnd:NextNumber(1.8, 3.2)
-		local gui, us = buildCloudGui(anchor, w, rnd)
+		return anchor
+	end
+	-- vertical ring of smoke behind his back: 12 emitters evenly spaced on a circle
+	for i = 0, 7 do
+		local anchor = anchorPart(0.8)
 		table.insert(run.Ring, {
 			Anchor = anchor,
-			Gui = gui,
-			Scale = us,
-			A = i / 11 * math.pi * 2,
-			R = rnd:NextNumber(4.0, 5.0),
+			Em = smokeEmitter(anchor, 3.5, rnd:NextNumber(1.0, 1.6)),
+			A = i / 8 * math.pi * 2,
+			R = rnd:NextNumber(4.1, 4.3),
 			Phase = rnd:NextNumber(0, 6),
+		})
+	end
+	-- 3 trailing streams curling off the shoulders: one emitter each, travelling along an S path
+	for _, def in { { 1, 1.6 }, { -1, 1.6 } } do
+		local anchor = anchorPart(0.8)
+		table.insert(run.Streams, {
+			Anchor = anchor,
+			Em = smokeEmitter(anchor, 4, 1.2),
+			Side = def[1],
+			Row = def[2],
+			Phase = rnd:NextNumber(0, 6) + def[2],
 		})
 	end
 	run.Persist = was
@@ -890,15 +992,44 @@ local function updateRing(run: Run, now: number)
 		return
 	end
 	local grow = smooth((now - at) / 1.2)
+	local dt = math.clamp(now - run.LastRing, 0, 0.1)
+	run.LastRing = now
+	local fwd = ringForward(run.Root)
+	local dir = (run.RingDir or fwd):Lerp(fwd, 1 - math.exp(-5 * dt)) -- follows his turning with a lag
+	dir = if dir.Magnitude > 0.05 then dir.Unit else fwd
+	run.RingDir = dir
+	local right = dir:Cross(Vector3.yAxis)
 	local rp = run.Root.Position
+	local center = rp + Vector3.new(0, 1.4, 0) - dir * 1.6
+	local tilt = math.rad(12) -- the ring leans back so, from behind, it frames him as an ellipse
+	local upv = Vector3.yAxis * math.cos(tilt) - dir * math.sin(tilt)
 	for _, c in run.Ring do
-		local a = c.A + now * 0.25
+		local a = c.A + now * 0.2
 		local nz = math.noise(now * 0.4 + c.Phase, c.A)
-		local r = c.R * (1 + 0.05 * math.sin(now * 0.5 + c.Phase)) * (0.4 + 0.6 * grow)
-		local y = 0.4 + 0.45 * math.sin(a * 2 + now * 0.7) + 0.8 * nz + 0.4 * math.sin(a)
-		c.Anchor.CFrame = CFrame.new(rp.X + math.cos(a) * r, rp.Y + y, rp.Z + math.sin(a) * r)
-		c.Scale.Scale = grow * (1 + 0.04 * math.sin(now * 1.7 + c.Phase))
-		c.Gui.Enabled = grow > 0.02
+		local r = c.R * (1 + 0.05 * math.sin(now * 0.5 + c.Phase) + 0.05 * nz) * (0.4 + 0.6 * grow)
+		local pos = center
+			+ right * (math.cos(a) * r)
+			+ upv * (math.sin(a) * r)
+			- dir * (0.35 * math.sin(2 * a + now * 0.7) + 0.3 * nz)
+		c.Anchor.CFrame = CFrame.new(pos)
+		-- drift the smoke round the ring: tangential acceleration in the ring plane
+		local tangent = right * -math.sin(a) + upv * math.cos(a)
+		c.Em.Acceleration = tangent * 2.5 + Vector3.new(0, 0.2, 0)
+		local rate = c.Em:GetAttribute("FullRate") :: number
+		c.Em.Rate = rate * grow
+		c.Em.Enabled = grow > 0.02
+	end
+	for _, c in run.Streams do
+		local u = 0.5 + 0.5 * math.sin(now * 0.6 + c.Phase) -- travels back and forth along the S path
+		local pos = rp
+			+ Vector3.new(0, c.Row, 0)
+			+ right * (c.Side * (0.9 + 1.4 * u + 0.5 * math.sin(u * 4 + now * 0.7 + c.Phase)))
+			- dir * (0.9 + u * 2.6)
+			+ Vector3.yAxis * (0.9 * math.sin(u * 5 + now * 0.9 + c.Phase))
+		c.Anchor.CFrame = CFrame.new(pos)
+		local rate = c.Em:GetAttribute("FullRate") :: number
+		c.Em.Rate = rate * grow
+		c.Em.Enabled = grow > 0.02
 	end
 end
 
@@ -912,12 +1043,16 @@ local function applyLook(run: Run, instant: boolean)
 	local head = bodyPart(model, "Head")
 	local lower = bodyPart(model, "LowerTorso")
 
-	-- hair accessories + jacket/shorts parts -> white (restored on cleanup)
+	-- hair accessories hidden; jacket/shorts parts -> white (restored on cleanup)
 	for _, acc in model:GetChildren() do
 		if acc:IsA("Accessory") and acc.AccessoryType == Enum.AccessoryType.Hair then
 			local handle = acc:FindFirstChild("Handle")
 			if handle and handle:IsA("BasePart") then
-				whiten(run, handle, WHITE)
+				-- the spiky hair mesh is hidden (locally) for the awakened duration; cloud hair replaces it
+				table.insert(run.HiddenHair, handle)
+				addCleanup(run, function()
+					handle.LocalTransparencyModifier = 0
+				end)
 			end
 		end
 	end
@@ -965,7 +1100,7 @@ local function applyLook(run: Run, instant: boolean)
 			Vector3.new(0, -0.1 * k, 0.25 * k),
 			Vector3.new(1.0, 0.9, 1.0) * k,
 			1,
-			14,
+			3,
 			1.3,
 			1.6,
 			0.6,
@@ -980,7 +1115,7 @@ local function applyLook(run: Run, instant: boolean)
 				Vector3.new(fx * k, 0.1 * k, 0.5 * k),
 				Vector3.one * 0.5 * k,
 				1,
-				10,
+				2.5,
 				1.3 + 0.2 * (i % 2),
 				1.5,
 				1.6,
@@ -992,13 +1127,40 @@ local function applyLook(run: Run, instant: boolean)
 			em.ZOffset = -3
 		end
 
-		-- straw hat measured from the Head (real head is ~1.2 studs, not 2): brim 1.7x head width and thin, crown
-		-- 0.8 tall, red band, darker underside; sits on top of the head, tilted a little
+		-- fluffy cloud hair: 11 little cartoon-cloud billboards on the top/back/sides of the head, swept back and up,
+		-- layered into one billowy mass (positions are head-relative, smoothed in updateLook so they trail the head)
+		local hairSpots: { { number } } = {
+			{ 0, 0.45, 0.35, 1.5 },
+			{ -0.55, 0.3, 0.15, 1.3 },
+			{ 0.55, 0.3, 0.15, 1.3 },
+			{ -0.4, 0.15, 0.55, 1.2 },
+			{ 0.4, 0.15, 0.55, 1.2 },
+			{ 0, 0.1, 0.7, 1.4 },
+			{ 0, 0.95, 0.7, 1.1 },
+			{ -0.65, -0.1, 0.0, 0.9 },
+			{ 0.65, -0.1, 0.0, 0.9 },
+		}
+		local hrnd = Random.new(91)
+		for _, h in hairSpots do
+			local anchor = mkPart(run, Vector3.one * 0.2, WHITE, Enum.Material.SmoothPlastic)
+			anchor.Transparency = 1
+			local gui, us = buildCloudGui(anchor, h[4] * hrnd:NextNumber(0.9, 1.1), hrnd, false, 1)
+			table.insert(run.Hair, {
+				Anchor = anchor,
+				Gui = gui,
+				Scale = us,
+				Off = Vector3.new(h[1], h[2], h[3]) * k,
+				Phase = hrnd:NextNumber(0, 6),
+				Pos = nil,
+			})
+		end
+
+		-- straw hat measured from the Head (real head ~1.2 studs): wide thin brim (1.9x head width) with an upturned
+		-- rim, rounded dome crown rising out of the brim centre, red band wrapping its base, darker underside
 		local W = hs.X
-		local base = CFrame.new(0, hs.Y * 0.5 + 0.02, 0)
-			* CFrame.Angles(math.rad(7), 0, math.rad(4))
+		local base = CFrame.new(0, hs.Y * 0.5 + 0.02, 0) * CFrame.Angles(math.rad(6), 0, 0)
 		local flat = CFrame.Angles(0, 0, math.pi / 2)
-		local brimD, crownD = W * 1.7, W * 0.95
+		local brimR = W * 0.95
 		local function hatPart(
 			size: Vector3,
 			color: Color3,
@@ -1010,39 +1172,47 @@ local function applyLook(run: Run, instant: boolean)
 			table.insert(run.Hat, { Part = hp, Off = off, Size = size })
 		end
 		hatPart(
-			Vector3.new(0.12, brimD, brimD),
+			Vector3.new(0.07, brimR * 1.6, brimR * 1.6),
 			STRAW,
 			Enum.Material.Fabric,
 			Enum.PartType.Cylinder,
 			base * flat
 		)
 		hatPart(
-			Vector3.new(0.06, brimD * 0.985, brimD * 0.985),
+			Vector3.new(0.05, brimR * 2 * 0.97, brimR * 2 * 0.97),
 			STRAW_DARK,
 			Enum.Material.Fabric,
 			Enum.PartType.Cylinder,
-			base * CFrame.new(0, -0.07, 0) * flat
+			base * CFrame.new(0, -0.05, 0) * flat
 		)
+		-- upturned rim: 10 short tilted planks closing the outer ring
+		local segR = brimR - 0.12
+		for i = 0, 9 do
+			local a = i / 10 * math.pi * 2
+			hatPart(
+				Vector3.new(0.3, 0.06, 2 * segR * math.sin(math.pi / 10) * 1.15),
+				STRAW,
+				Enum.Material.Fabric,
+				Enum.PartType.Block,
+				base
+					* CFrame.new(math.cos(a) * segR, 0.03, math.sin(a) * segR)
+					* CFrame.Angles(0, -a, math.rad(14))
+			)
+		end
+		local crownD = W * 0.95
 		hatPart(
-			Vector3.new(0.8, crownD, crownD),
-			STRAW,
-			Enum.Material.Fabric,
-			Enum.PartType.Cylinder,
-			base * CFrame.new(0, 0.46, 0) * flat
-		)
-		hatPart(
-			Vector3.new(0.16, crownD + 0.04, crownD + 0.04),
-			HAT_BAND,
-			Enum.Material.SmoothPlastic,
-			Enum.PartType.Cylinder,
-			base * CFrame.new(0, 0.17, 0) * flat
-		)
-		hatPart(
-			Vector3.new(crownD * 0.98, 0.5, crownD * 0.98),
+			Vector3.new(crownD, 1.0, crownD),
 			STRAW,
 			Enum.Material.Fabric,
 			Enum.PartType.Ball,
-			base * CFrame.new(0, 0.78, 0)
+			base * CFrame.new(0, 0.0, 0)
+		)
+		hatPart(
+			Vector3.new(0.16, crownD * 1.04, crownD * 1.04),
+			HAT_BAND,
+			Enum.Material.SmoothPlastic,
+			Enum.PartType.Cylinder,
+			base * CFrame.new(0, 0.1, 0) * flat
 		)
 
 		-- big toothy grin painted on the face front
@@ -1089,7 +1259,7 @@ local function applyLook(run: Run, instant: boolean)
 			Vector3.new(0, 0.4, 0),
 			Vector3.new(0.9, 0.9, 0.9),
 			3,
-			12,
+			2,
 			2.6,
 			1.8,
 			0.7,
@@ -1102,8 +1272,8 @@ local function applyLook(run: Run, instant: boolean)
 			Vector3.new(0, 0, 0),
 			Vector3.new(1.3, 0.4, 1.4),
 			3,
-			14,
-			3,
+			2,
+			2,
 			1.5,
 			0.8,
 			cseed
@@ -1138,9 +1308,9 @@ local function applyLook(run: Run, instant: boolean)
 
 	-- cloud wisps: small low-rate puffs at the torso, shoulders, elbows, hands, knees and feet
 	local wisps: { { string | number } } = {
-		{ "UpperTorso", 10, 3.2, 1.8, 0.6 },
-		{ "RightHand", 6, 1.8, 1.4, 0.5 },
-		{ "LeftHand", 6, 1.8, 1.4, 0.5 },
+		{ "UpperTorso", 2, 3.0, 1.8, 0.6 },
+		{ "RightHand", 2, 1.6, 1.4, 0.5 },
+		{ "LeftHand", 2, 1.6, 1.4, 0.5 },
 	}
 	for _, w in wisps do
 		local part = bodyPart(model, w[1] :: string)
@@ -1172,20 +1342,20 @@ local function startMist(run: Run)
 	local was = run.Persist
 	run.Persist = true
 	local seed = Random.new(33)
-	for i = 0, 5 do
+	for i = 0, 2 do
 		local anchor = mkPart(run, Vector3.new(4.5, 0.5, 4.5), WHITE, Enum.Material.SmoothPlastic)
 		anchor.Transparency = 1
-		local em = softCloud(anchor, 0, 5, 2.6, 0.5, Vector3.new(0, 0.2, 0))
+		local em = softCloud(anchor, 0, 3, 2.2, 0.5, Vector3.new(0, 0.2, 0))
 		em.Shape = Enum.ParticleEmitterShape.Sphere
 		em.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
 		table.insert(run.Mist, {
 			Part = anchor,
 			Bone = "",
 			Off = CFrame.identity,
-			Size = 7,
+			Size = 2,
 			Phase = seed:NextNumber(0, 6),
 			Kind = 4,
-			A = i / 6 * math.pi * 2,
+			A = i / 3 * math.pi * 2,
 			R = seed:NextNumber(4.5, 6),
 			Squash = 0.2,
 			Em = em,
@@ -1203,7 +1373,7 @@ local function startMist(run: Run)
 			NumberSequenceKeypoint.new(1, 7),
 		}),
 		Life = NumberRange.new(3, 4.5),
-		Rate = 5,
+		Rate = 1.5,
 		Speed = NumberRange.new(0.3, 1.2),
 		Spread = 25,
 		Trans = NumberSequence.new({
@@ -1225,7 +1395,7 @@ local function startMist(run: Run)
 			NumberSequenceKeypoint.new(1, 2.6),
 		}),
 		Life = NumberRange.new(3.5, 5),
-		Rate = 1.4,
+		Rate = 0.8,
 		Speed = NumberRange.new(1, 2.2),
 		Spread = 70,
 		Trans = NumberSequence.new({
@@ -1309,6 +1479,29 @@ local function updateLook(run: Run, now: number)
 			p.Part.Transparency = 1 - sc
 		end
 	end
+	-- cloud hair: head-relative, smoothed so it trails the head a little; the real hair mesh stays hidden
+	for _, h in run.HiddenHair do
+		h.LocalTransparencyModifier = 1
+	end
+	if head then
+		local dt = math.clamp(now - run.LastLook, 0, 0.1)
+		local follow = 1 - math.exp(-16 * dt)
+		for _, h in run.Hair do
+			local wob = Vector3.new(
+				math.noise(now * 0.7 + h.Phase, 1.3),
+				math.noise(now * 0.6 + h.Phase, 5.1),
+				math.noise(now * 0.5 + h.Phase, 9.7)
+			) * 0.12
+			local target = (head.CFrame * CFrame.new(h.Off * sc + wob)).Position
+			local cur = h.Pos or target
+			cur = cur:Lerp(target, follow)
+			h.Pos = cur
+			h.Anchor.CFrame = CFrame.new(cur)
+			h.Scale.Scale = sc * (1 + 0.05 * math.sin(now * 1.9 + h.Phase))
+			h.Gui.Enabled = sc > 0.02
+		end
+	end
+	run.LastLook = now
 	local mistAt = run.MistAt
 	if mistAt then
 		local mg = smooth((now - mistAt) / 1.6)
@@ -2000,7 +2193,7 @@ local function updateAura(run: Run, t: number)
 	local sz = (0.7 + 1.5 * level) * (if run.AuraMode == 2 then 1.5 else 1) -- bigger, softer white sprites in the bounce phase
 	local size = NumberSequence.new({ kp(0, sz * 0.6), kp(1, sz * 1.6) })
 	local speed = NumberRange.new(1 + level * 3, 2 + level * 6)
-	local mul = if run.AuraMode == 2 then 0.8 else 1
+	local mul = if run.AuraMode == 2 then 0.35 else 1
 	for _, a in run.AuraEms do
 		a.E.Rate = a.Base * level * mul
 		a.E.Size = size
@@ -2195,7 +2388,7 @@ local function startBounce(run: Run)
 		Color = ColorSequence.new(WHITE),
 		Size = NumberSequence.new({ kp(0, 1.4), kp(1, 3) }),
 		Life = NumberRange.new(0.9, 1.5),
-		Rate = 14,
+		Rate = 5,
 		Speed = NumberRange.new(3, 7),
 		Spread = 180,
 		Trans = NumberSequence.new({ kp(0, 0.55), kp(1, 1) }),
@@ -2501,6 +2694,11 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 		AppleSize = 0.05,
 		Clouds = {},
 		Ring = {},
+		Hair = {},
+		Streams = {},
+		LastRing = 0,
+		HiddenHair = {},
+		LastLook = 0,
 		Mist = {},
 		Flying = {},
 		PoseOut = false,

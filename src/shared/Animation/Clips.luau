@@ -2391,152 +2391,216 @@ DEFS.SprintPose = DEFS.Run
 
 -- [[CLIPS:LOCOMOTION_AND_COMBAT_POLISH]]
 -- THE FINAL GOAL: drop the ball (wind-up), then a full bicycle kick (leap, body horizontal, kick snaps, land).
--- THE FINAL GOAL: the ball rolls in from the side while he sets his feet (Drop, 0.46 s), then an instep strike
--- (Kick). Drop ends exactly on the Kick's first pose. Marker "Impact" = foot meets ball at 0.14 s.
+-- THE FINAL GOAL (Blue Lock style volley): the ball rolls in while he coils (Drop, 0.56 s): weight onto the left
+-- leg, torso wound back, right leg cocked back and up, arms spread wide (left forward, right flung back), eyes on
+-- the ball. Kick (0.95 s) starts on exactly that loaded pose: the leg whips through to the "Impact" marker at
+-- 0.09 s, hangs high and extended with a slight tremble until ~0.5 s, then lowers slowly into FightStance.
 do
-	local BACKSWING = S({
-		pF = 0.42,
-		py = -0.36,
-		hip = { 2, -14, 0 },
-		L = { 1.0, 0, 8 },
-		Rr = { -60, -115, 6, 25 },
-		T = { 10, -14, 0 },
-		H = { 24, 6, 0 },
-		RA = { -38, 0, 46 },
-		RAL = { 20, 0, 0 },
-		LA = { 70, 0, -12 },
-		LAL = { 40, 0, 0 },
+	local LOADED = S({
+		pF = 0.2,
+		py = -0.38,
+		hip = { 10, -34, 0 },
+		L = { 0.9, 0, 8 },
+		Rr = { -45, -112, 8, 28 },
+		T = { 14, -22, 0 },
+		H = { -22, 38, 0 },
+		RA = { -55, 0, 62 },
+		RAL = { 25, 0, 0 },
+		LA = { 75, 0, -58 },
+		LAL = { 20, 0, 0 },
 	})
 	DEFS.FinalGoalDrop = {
-		Length = 0.46,
+		Length = 0.56,
 		Frames = {
 			F(0, S()),
 			F(
-				0.12,
-				S({ -- square up, arms wide for balance, eyes on the ball
-					pF = 0.1,
-					py = -0.32,
-					hip = { 0, 0, 0 },
-					R = { 0.4, 0, 10 },
+				0.14,
+				S({ -- small anticipation crouch, arms start to open
+					pF = 0.15,
+					py = -0.5,
+					hip = { 2, 6, 0 },
+					R = { 0.5, 0, 10 },
 					L = { -0.4, 0, 10 },
-					T = { 4, 0, 0 },
-					H = { 14, -14, 0 },
-					RA = { 30, 0, 34 },
-					RAL = { 70, 0, 0 },
-					LA = { 30, 0, -34 },
-					LAL = { 70, 0, 0 },
+					T = { 4, 8, 0 },
+					H = { -8, -10, 0 },
+					RA = { 40, 0, 35 },
+					RAL = { 60, 0, 0 },
+					LA = { 40, 0, -35 },
+					LAL = { 60, 0, 0 },
 				})
 			),
 			F(
-				0.3,
-				S({ -- plant the left foot beside the ball, right leg starts to draw back
-					pF = 0.3,
+				0.32,
+				S({ -- weight onto the left leg, torso winds back, right leg leaves the ground
+					pF = 0.2,
 					py = -0.4,
-					hip = { 3, -8, 0 },
-					L = { 1.0, 0, 8 },
-					Rr = { -22, -48, 6, 15 },
-					T = { 8, -10, 0 },
-					H = { 22, 4, 0 },
-					RA = { -20, 0, 40 },
-					RAL = { 20, 0, 0 },
-					LA = { 55, 0, -14 },
-					LAL = { 45, 0, 0 },
+					hip = { 6, -18, 0 },
+					L = { 0.9, 0, 8 },
+					Rr = { -12, -70, 8, 18 },
+					T = { 9, -12, 0 },
+					H = { -15, 22, 0 },
+					RA = { -25, 0, 48 },
+					RAL = { 30, 0, 0 },
+					LA = { 50, 0, -46 },
+					LAL = { 30, 0, 0 },
 				})
 			),
-			F(0.46, BACKSWING),
+			F(
+				0.5,
+				S({ -- nearly loaded: slows into the pose
+					pF = 0.2,
+					py = -0.38,
+					hip = { 9, -31, 0 },
+					L = { 0.9, 0, 8 },
+					Rr = { -40, -108, 8, 27 },
+					T = { 13, -20, 0 },
+					H = { -21, 35, 0 },
+					RA = { -50, 0, 60 },
+					RAL = { 25, 0, 0 },
+					LA = { 72, 0, -57 },
+					LAL = { 20, 0, 0 },
+				})
+			),
+			F(0.56, LOADED),
 		},
 	}
 	DEFS.FinalGoalKick = {
-		Length = 0.75,
+		Length = 0.95,
 		Frames = {
-			F(0, BACKSWING),
+			F(0, LOADED),
 			F(
-				0.07,
-				S({ -- the knee leads, shin still cocked
-					pF = 0.48,
+				0.03,
+				S({ -- one last tick of coil
+					pF = 0.18,
 					py = -0.42,
-					hip = { 2, -4, 0 },
-					L = { 1.0, 0, 8 },
-					Rr = { 28, -112, 6, 12 },
-					T = { 4, -4, 0 },
-					H = { 22, 4, 0 },
-					RA = { 20, 0, 40 },
-					RAL = { 20, 0, 0 },
-					LA = { 60, 0, -20 },
-					LAL = { 35, 0, 0 },
+					hip = { 10, -40, 0 },
+					L = { 0.9, 0, 8 },
+					Rr = { -54, -118, 8, 28 },
+					T = { 14, -28, 0 },
+					H = { -22, 44, 0 },
+					RA = { -60, 0, 64 },
+					RAL = { 25, 0, 0 },
+					LA = { 78, 0, -60 },
+					LAL = { 20, 0, 0 },
 				})
 			),
 			F(
-				0.14,
-				S({ -- instep meets the ball: shin snaps straight, torso locked over it
-					pF = 0.55,
-					py = -0.52,
-					hip = { -2, 10, 0 },
+				0.09,
+				S({ -- contact: hip drove through, shin snapped straight, torso unwound, arms swapped
+					pF = 0.5,
+					py = -0.34,
+					hip = { 14, 22, 0 },
 					L = { 1.0, 0, 8 },
-					Rr = { 52, -22, 6, 38 },
-					T = { -2, 12, 0 },
-					H = { 18, -10, 0 },
-					RA = { 40, 0, 30 },
+					Rr = { 58, -14, 8, 40 },
+					T = { 16, 16, 0 },
+					H = { -18, -20, 0 },
+					RA = { 72, 0, 55 },
 					RAL = { 20, 0, 0 },
-					LA = { 15, 0, -45 },
+					LA = { -55, 0, -62 },
 					LAL = { 20, 0, 0 },
 				}),
 				"Impact"
 			),
 			F(
-				0.22,
-				S({ -- follow-through: leg whips up, body rises off the planted foot
+				0.2,
+				S({ -- hop: the leg keeps rising, body leans back off the planted foot
 					pF = 0.6,
-					py = -0.12,
-					hip = { -6, 16, 0 },
-					L = { 1.0, 0, 8 },
-					Rr = { 92, -6, 6, 30 },
-					T = { -14, 14, 0 },
-					H = { 8, -20, 0 },
-					RA = { 52, 0, 38 },
-					RAL = { 20, 0, 0 },
-					LA = { 10, 0, -60 },
-					LAL = { 20, 0, 0 },
+					py = 0.1,
+					hip = { 20, 26, 0 },
+					L = { 0.8, 0.55, 8 },
+					Rr = { 100, -6, 8, 35 },
+					T = { 20, 18, 0 },
+					H = { -12, -24, 0 },
+					RA = { 64, 0, 68 },
+					RAL = { 25, 0, 0 },
+					LA = { -45, 0, -70 },
+					LAL = { 25, 0, 0 },
 				})
 			),
 			F(
-				0.36,
+				0.3,
+				S({ -- hang time
+					pF = 0.62,
+					py = 0.14,
+					hip = { 22, 26, 0 },
+					L = { 0.8, 0.6, 8 },
+					Rr = { 104, -4, 8, 36 },
+					T = { 22, 19, 0 },
+					H = { -12, -24, 0 },
+					RA = { 66, 0, 72 },
+					RAL = { 28, 0, 0 },
+					LA = { -48, 0, -72 },
+					LAL = { 28, 0, 0 },
+				})
+			),
+			F(
+				0.4,
 				S({
-					pF = 0.5,
-					py = -0.2,
-					hip = { -3, 12, 0 },
-					L = { 0.9, 0, 8 },
-					Rr = { 62, -42, 6, 20 },
-					T = { -8, 12, 0 },
-					H = { 6, -22, 0 },
-					RA = { 36, 0, 30 },
-					RAL = { 40, 0, 0 },
-					LA = { 25, 0, -30 },
-					LAL = { 40, 0, 0 },
+					pF = 0.62,
+					py = 0.1,
+					hip = { 21, 26, 0 },
+					L = { 0.8, 0.55, 8 },
+					Rr = { 98, -8, 8, 34 },
+					T = { 21, 18, 0 },
+					H = { -12, -24, 0 },
+					RA = { 62, 0, 68 },
+					RAL = { 24, 0, 0 },
+					LA = { -44, 0, -68 },
+					LAL = { 24, 0, 0 },
 				})
 			),
 			F(
 				0.5,
-				S({ -- step down and absorb
-					pF = 0.38,
-					py = -0.5,
-					hip = { 0, 12, 0 },
-					R = { 1.3, 0, 8 },
-					L = { 0.2, 0, 8 },
-					T = { 4, 12, 0 },
-					H = { 8, -22, 0 },
-					RA = { 40, 0, 20 },
-					RAL = { 90, 0, 0 },
-					LA = { 50, 0, -10 },
-					LAL = { 100, 0, 0 },
+				S({
+					pF = 0.62,
+					py = 0.12,
+					hip = { 22, 26, 0 },
+					L = { 0.8, 0.58, 8 },
+					Rr = { 101, -5, 8, 35 },
+					T = { 22, 19, 0 },
+					H = { -12, -24, 0 },
+					RA = { 64, 0, 70 },
+					RAL = { 26, 0, 0 },
+					LA = { -46, 0, -70 },
+					LAL = { 26, 0, 0 },
 				})
 			),
-			F(0.75, S()),
+			F(
+				0.66,
+				S({ -- slow descent: leg lowers, torso recovers, arms come in
+					pF = 0.45,
+					py = -0.1,
+					hip = { 12, 20, 0 },
+					L = { 0.8, 0.1, 8 },
+					Rr = { 62, -30, 8, 25 },
+					T = { 10, 14, 0 },
+					H = { -8, -22, 0 },
+					RA = { 48, 0, 52 },
+					RAL = { 40, 0, 0 },
+					LA = { -5, 0, -52 },
+					LAL = { 40, 0, 0 },
+				})
+			),
+			F(
+				0.82,
+				S({ -- foot comes down and absorbs
+					pF = 0.3,
+					py = -0.4,
+					hip = { 3, 14, 0 },
+					R = { 1.0, 0.05, 8 },
+					L = { 0.2, 0, 8 },
+					T = { -2, 12, 0 },
+					H = { 2, -22, 0 },
+					RA = { 38, 0, 28 },
+					RAL = { 85, 0, 0 },
+					LA = { 46, 0, -14 },
+					LAL = { 95, 0, 0 },
+				})
+			),
+			F(0.95, S()),
 		},
 	}
 end
-
--- Bicycle kick: body lies back to horizontal in the air, kicking leg snaps overhead. Marker "Impact" at the kick.
 
 -- [[CLIPS:FINAL_GOAL]]
 -- BACKFLIP BREAKER: coiled counter stance (looped hold), then a full backflip with the legs leading into a kick.

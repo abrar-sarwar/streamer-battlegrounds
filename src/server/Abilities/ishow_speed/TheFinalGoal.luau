@@ -10,14 +10,14 @@ local Workspace = game:GetService("Workspace")
 
 local CombatService = require("../../Combat/CombatService")
 
-local WINDUP = 0.46 -- ball rolls in while he sets his feet (FinalGoalDrop clip length)
-local KICK_CONTACT = 0.14 -- stage "Kick" start -> foot meets ball (matches FinalGoalKick "Impact")
+local WINDUP = 0.56 -- ball rolls in while he coils (FinalGoalDrop clip length)
+local KICK_CONTACT = 0.09 -- stage "Kick" start -> foot meets ball (matches FinalGoalKick "Impact")
 local ROLL_TIME = WINDUP + KICK_CONTACT -- the ball reaches his foot exactly at contact
 local ROLL_AHEAD = 10 -- ball starts this far ahead and ...
 local ROLL_SIDE = 11 -- ... this far to his right (about 15 studs away)
 local FOOT_AHEAD = 2.6 -- kicking spot in front of the root
-local RECOVERY = 0.61 -- after contact; the 0.75 s kick clip finishes inside this
-local BALL_SPEED = 85 -- studs/s
+local RECOVERY = 0.86 -- after contact: covers the hang time and slow descent (FinalGoalKick is 0.95 s)
+local BALL_SPEED = 110 -- studs/s
 local MAX_RANGE = 70
 local BALL_RADIUS = 1.1
 local HIT_RADIUS = 2.6 -- ball centre to target root (covers body width + ball)
