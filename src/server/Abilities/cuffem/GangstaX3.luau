@@ -16,7 +16,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 	task.spawn(function()
 		c.Emit("Windup")
 		CombatService.TakeControl(ent)
-		CombatService.Push(ent, CombatService.FlatLook(ent.Root) * 24, cfg.Step, true)
+		CombatService.Push(ent, CombatService.FlatLook(ent.Root) * 16, cfg.Step, true)
 		if not Common.Wait(c, cfg.Windup) then
 			return c.Finish(false)
 		end
@@ -54,7 +54,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		local look = CombatService.FlatLook(ent.Root)
 		CombatService.Push(ent, look * 30, 0.1, true)
 		c.Emit("Final", ent.Root.Position + look * cfg.Reach)
-		for _, v in CombatService.QueryBox(ent, cfg.Reach + 0.4, box, nil, 9) do
+		for _, v in CombatService.QueryBox(ent, cfg.Reach + 0.6, box, nil, 10) do
 			CombatService.ApplyHit(ent, v, {
 				Base = hits[4],
 				Bonus = c.Bonus,

@@ -24,8 +24,18 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		end
 		local look = CombatService.FlatLook(ent.Root)
 		c.Emit("Dash")
-		CombatService.Push(ent, look * cfg.Dash, cfg.DashTime, true)
-		if not Common.Wait(c, cfg.DashTime * 0.7) then
+		-- aim the advance so he stops just short of the nearest enemy ahead instead of running through them
+		local dashSpeed = cfg.Dash
+		for _, v in Common.InRadius(ent, ent.Root.Position, cfg.Dash * cfg.DashTime + 6, 9) do
+			local off = v.Root.Position - ent.Root.Position
+			local flat = Vector3.new(off.X, 0, off.Z)
+			if flat.Magnitude > 0.1 and look:Dot(flat.Unit) > 0.5 then
+				dashSpeed = math.clamp((flat.Magnitude - 2.4) / cfg.DashTime, 0, cfg.Dash)
+				break
+			end
+		end
+		CombatService.Push(ent, look * dashSpeed, cfg.DashTime, true)
+		if not Common.Wait(c, cfg.DashTime + 0.04) then
 			return c.Finish(false)
 		end
 		local size = Vector3.new(cfg.GrabSize[1], cfg.GrabSize[2], cfg.GrabSize[3])
