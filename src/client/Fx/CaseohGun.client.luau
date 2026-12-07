@@ -1,7 +1,7 @@
 --!strict
 -- I GOT A GUN! client presentation (cosmetic only; the server decides aim lock, hitbox and damage).
 -- Events (Remotes.Fx "Ability", model, "i_got_a_gun", stage, ...):
---   Reveal(seconds) Charge(seconds, lockAfter, aim) Lock(aim) Peak(seconds) Barrage(seconds, radius) Volley(points, landTime) Finale(origin, radius) End(cancelled)
+--   Reveal(seconds) Charge(seconds, lockAfter, aim) Lock(aim) Peak(seconds) Barrage(seconds) Burst(origin, aim, seed) Finale(origin, radius) End(cancelled)
 -- The weapon is a handful of client-side parts welded to the right hand for every viewer, removed on End,
 -- death, character change or a safety timeout. Camera: only the caster's FieldOfView narrows (restored on End).
 local Debris = game:GetService("Debris")
@@ -31,7 +31,7 @@ local DARK = Color3.fromRGB(45, 50, 62)
 -- weapon's -Z (barrel) lies along the hand's -Y. Tune GRIP if the authored GunCharge pose holds it differently.
 local GRIP = CFrame.new(0, -0.5, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
 local GRIP_HIDDEN = CFrame.new(0.4, 0.2, 1.8) * GRIP -- weapon starts tucked behind the hip and slides into hand
-local MUZZLE = Vector3.new(0, 0, -3.1) -- in handle space
+local MUZZLE = Vector3.new(0, 0.1, -4.3) -- in handle space (front of the barrel cluster)
 
 -- ───────────── helpers ─────────────
 local function reducedShake(): boolean
@@ -154,6 +154,9 @@ type Run = {
 	Weapon: Model?,
 	Handle: BasePart?,
 	Weld: Weld?,
+	Spin: Weld?,
+	SpinBase: CFrame?,
+	SpinConn: RBXScriptConnection?,
 	Core: Part?,
 	Light: PointLight?,
 	Charge: Sound?,
@@ -189,6 +192,9 @@ local function cleanup(model: Model, fade: boolean?)
 	runs[model] = nil
 	if run.Conn then
 		run.Conn:Disconnect()
+	end
+	if run.SpinConn then
+		run.SpinConn:Disconnect()
 	end
 	if run.Died then
 		run.Died:Disconnect()
@@ -268,26 +274,60 @@ local function buildWeapon(run: Run, hand: BasePart)
 	weld.C0 = GRIP_HIDDEN
 	weld.Parent = handle
 
-	local barrel =
-		newPart(Vector3.new(0.5, 0.5, 2.6), DARK, Enum.Material.Metal, Enum.PartType.Cylinder)
-	-- cylinders lie along X: rotate so the axis follows the weapon's Z
-	weldPart(weapon, handle, barrel, CFrame.new(0, 0.1, -2.0) * CFrame.Angles(0, math.pi / 2, 0))
-	for i = 0, 2 do
-		local r =
-			newPart(Vector3.new(0.18, 1.0, 1.0), CYAN, Enum.Material.Neon, Enum.PartType.Cylinder)
+	-- MINIGUN: a chunky receiver, a ring of 6 barrels that spins while it fires, shroud rings, a drum magazine
+	-- underneath and a rear grip. The barrel cluster hangs off a hidden "Spin" part on a Weld whose C0 is rotated each frame.
+	local spin = newPart(Vector3.new(0.2, 0.2, 0.2), DARK, Enum.Material.Metal)
+	spin.Transparency = 1
+	spin.Name = "Spin"
+	local spinBase = CFrame.new(0, 0.1, -2.6)
+	weldPart(weapon, handle, spin, spinBase)
+	-- weldPart used a WeldConstraint for the cluster root; swap it for a motorised Weld we can turn
+	local fixed = spin:FindFirstChildOfClass("WeldConstraint")
+	if fixed then
+		fixed:Destroy()
+	end
+	local spinWeld = Instance.new("Weld")
+	spinWeld.Part0 = handle
+	spinWeld.Part1 = spin
+	spinWeld.C0 = spinBase
+	spinWeld.Parent = spin
+	for k = 0, 5 do
+		local a = k / 6 * math.pi * 2
+		local barrel =
+			newPart(Vector3.new(3.1, 0.34, 0.34), DARK, Enum.Material.Metal, Enum.PartType.Cylinder)
 		weldPart(
 			weapon,
-			handle,
-			r,
-			CFrame.new(0, 0.1, -1.3 - i * 0.7) * CFrame.Angles(0, math.pi / 2, 0)
+			spin,
+			barrel,
+			CFrame.new(math.cos(a) * 0.42, math.sin(a) * 0.42, 0) * CFrame.Angles(0, math.pi / 2, 0)
 		)
 	end
-	local tank = newPart(Vector3.new(0.9, 0.8, 1.1), DARK, Enum.Material.SmoothPlastic)
-	weldPart(weapon, handle, tank, CFrame.new(0, 0.85, 0.5))
-	local coil = newPart(Vector3.new(0.12, 0.12, 1.8), CYAN, Enum.Material.Neon)
-	weldPart(weapon, handle, coil, CFrame.new(0.4, 0.15, -0.3))
-	local coil2 = coil:Clone()
-	weldPart(weapon, handle, coil2, CFrame.new(-0.4, 0.15, -0.3))
+	for _, z in { -1.3, 0.5, 1.45 } do
+		local ring =
+			newPart(Vector3.new(0.22, 1.5, 1.5), HULL, Enum.Material.Metal, Enum.PartType.Cylinder)
+		weldPart(weapon, spin, ring, CFrame.new(0, 0, z) * CFrame.Angles(0, math.pi / 2, 0))
+	end
+	local hub =
+		newPart(Vector3.new(0.5, 0.5, 3.0), HULL, Enum.Material.Metal, Enum.PartType.Cylinder)
+	weldPart(weapon, spin, hub, CFrame.Angles(0, math.pi / 2, 0))
+	local drum = newPart(
+		Vector3.new(1.3, 1.3, 1.3),
+		DARK,
+		Enum.Material.SmoothPlastic,
+		Enum.PartType.Cylinder
+	)
+	weldPart(weapon, handle, drum, CFrame.new(0, -0.95, 0.2) * CFrame.Angles(0, 0, math.pi / 2))
+	local belt =
+		newPart(Vector3.new(0.18, 0.18, 1.2), Color3.fromRGB(230, 190, 70), Enum.Material.Metal)
+	weldPart(weapon, handle, belt, CFrame.new(0.3, -0.5, -0.5))
+	local grip = newPart(Vector3.new(0.32, 0.9, 0.4), DARK, Enum.Material.SmoothPlastic)
+	weldPart(weapon, handle, grip, CFrame.new(0, -0.8, 0.9))
+	local stripL = newPart(Vector3.new(0.1, 0.12, 1.6), CYAN, Enum.Material.Neon)
+	weldPart(weapon, handle, stripL, CFrame.new(0.52, 0.2, 0.1))
+	local stripR = stripL:Clone()
+	weldPart(weapon, handle, stripR, CFrame.new(-0.52, 0.2, 0.1))
+	run.Spin = spinWeld
+	run.SpinBase = spinBase
 	local core = newPart(Vector3.one * 0.3, WHITE, Enum.Material.Neon, Enum.PartType.Ball)
 	weldPart(weapon, handle, core, CFrame.new(MUZZLE))
 	local light = Instance.new("PointLight")
@@ -440,7 +480,7 @@ local function startCharge(run: Run, seconds: number)
 		local look = mcf.LookVector -- the weapon's -Z is the barrel, which LookVector follows
 		local ease = p * p
 		if run.Core then
-			run.Core.Size = Vector3.one * (0.3 + 3.2 * ease)
+			run.Core.Size = Vector3.one * (0.3 + 1.5 * ease)
 		end
 		if run.Light then
 			run.Light.Brightness = 0.5 + 7 * ease
@@ -508,27 +548,20 @@ local function startCharge(run: Run, seconds: number)
 	end)
 end
 
--- ───────────── barrage (pooled, one RenderStepped loop, no per-frame instance creation) ─────────────
--- Kinds: tracer (a shot flying from the sky dome to its ground point, arrives exactly at the landing time),
--- warn (telegraph ring that closes in), boom (blast sphere), streak (cosmetic sky streaks that fill the screen;
--- they never touch the ground, so they cannot be mistaken for a damaging shot).
-local POOL = 150
+-- ───────────── minigun (pooled parts, one RenderStepped loop, no per-frame instance creation) ─────────────
+-- Every server "Burst" carries the muzzle position, the facing and a seed; each bullet direction is re-derived from
+-- the seed exactly like the server does, so the tracers drawn are the bullets that were tested.
+local POOL = 160
 local pool: { Part } = {}
 local free: { Part } = {}
 local poolFolder: Folder? = nil
-type Fxe = {
-	Kind: string,
-	Part: Part,
-	T0: number,
-	Dur: number,
-	A: Vector3,
-	B: Vector3,
-	Size: number,
-	Color: Color3,
-}
+type Fxe =
+	{ Kind: string, Part: Part, T0: number, Dur: number, A: Vector3, B: Vector3, Hit: boolean }
 local live: { Fxe } = {}
 local loopConn: RBXScriptConnection? = nil
-local barrages: { [Model]: { Untill: number, Center: Vector3, Radius: number, Next: number } } = {}
+local firing: { [Model]: number } = {}
+local bulletParams = RaycastParams.new()
+bulletParams.FilterType = Enum.RaycastFilterType.Exclude
 
 local function ensurePool()
 	if poolFolder and poolFolder.Parent then
@@ -558,20 +591,14 @@ local function ensurePool()
 	end
 end
 
-local function release(e: Fxe)
-	e.Part.Transparency = 1
-	e.Part.CFrame = CFrame.new(0, -500, 0)
-	table.insert(free, e.Part)
-end
-
 local function spawnFx(
 	kind: string,
 	a: Vector3,
 	b: Vector3,
 	dur: number,
-	size: number,
 	color: Color3,
-	shape: Enum.PartType
+	shape: Enum.PartType,
+	hit: boolean
 ): Fxe?
 	ensurePool()
 	local p = table.remove(free)
@@ -580,67 +607,41 @@ local function spawnFx(
 	end
 	p.Shape = shape
 	p.Color = color
-	local e: Fxe = {
-		Kind = kind,
-		Part = p,
-		T0 = os.clock(),
-		Dur = dur,
-		A = a,
-		B = b,
-		Size = size,
-		Color = color,
-	}
+	local e: Fxe = { Kind = kind, Part = p, T0 = os.clock(), Dur = dur, A = a, B = b, Hit = hit }
 	table.insert(live, e)
 	return e
 end
 
-local lastShake = 0
-local boomCount = 0
 local function stepFx(now: number)
 	for i = #live, 1, -1 do
 		local e = live[i]
 		local u = (now - e.T0) / e.Dur
 		local p = e.Part
 		if u >= 1 then
-			if e.Kind == "tracer" then
-				-- arrival: blast sphere + warn removal handled by their own entries; spawn the boom here
-				local bm = spawnFx("boom", e.B, e.B, 0.38, e.Size, e.Color, Enum.PartType.Ball)
-				if bm then
-					bm.Part.Transparency = 0.2
-				end
-				boomCount += 1
-				if boomCount % 3 == 0 and distanceTo(e.B) < 90 then
-					playSound("GunFire", p, 0.25, 1.5 + math.random() * 0.8)
-				end
-				if now - lastShake > 0.14 and distanceTo(e.B) < 28 then
-					lastShake = now
-					shake(e.B, 0.55)
+			if e.Kind == "bullet" and e.Hit then
+				local sp = spawnFx("spark", e.B, e.B, 0.16, WHITE, Enum.PartType.Ball, false)
+				if sp then
+					sp.Part.Transparency = 0.1
 				end
 			end
-			release(e)
+			p.Transparency = 1
+			p.CFrame = CFrame.new(0, -500, 0)
+			table.insert(free, p)
 			table.remove(live, i)
-		elseif e.Kind == "tracer" then
-			local pos = e.A:Lerp(e.B, u * u) -- accelerates into the ground
-			local dir = (e.B - e.A).Unit
-			p.Size = Vector3.new(0.7, 0.7, 11)
-			p.CFrame = CFrame.lookAt(pos, pos + dir)
-			p.Transparency = 0.05
-		elseif e.Kind == "streak" then
+		elseif e.Kind == "bullet" then
 			local pos = e.A:Lerp(e.B, u)
 			local dir = (e.B - e.A).Unit
-			p.Size = Vector3.new(0.35, 0.35, 16)
+			p.Size = Vector3.new(0.75, 0.75, 15)
 			p.CFrame = CFrame.lookAt(pos, pos + dir)
-			p.Transparency = 0.2 + 0.8 * u * u
-		elseif e.Kind == "warn" then
-			local d = e.Size * 2 * (1.7 - 0.7 * u)
-			p.Size = Vector3.new(0.15, d, d)
-			p.CFrame = CFrame.new(e.A + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.pi / 2)
-			p.Transparency = 0.7 - 0.35 * u
-		else -- boom
-			local d = e.Size * 2 * (0.4 + 0.9 * math.sqrt(u))
-			p.Size = Vector3.one * d
-			p.CFrame = CFrame.new(e.A + Vector3.new(0, d * 0.25, 0))
-			p.Transparency = 0.2 + 0.8 * u
+			p.Transparency = 0
+		elseif e.Kind == "flash" then
+			p.Size = Vector3.one * (1.5 - 0.8 * u)
+			p.CFrame = CFrame.new(e.A)
+			p.Transparency = 0.35 + 0.65 * u
+		else -- spark
+			p.Size = Vector3.one * (0.8 + 2.2 * u)
+			p.CFrame = CFrame.new(e.A)
+			p.Transparency = 0.1 + 0.9 * u
 		end
 	end
 end
@@ -652,63 +653,81 @@ local function ensureLoop()
 	loopConn = RunService.RenderStepped:Connect(function()
 		local now = os.clock()
 		stepFx(now)
-		-- sky streaks around the viewer: fills the screen without any gameplay meaning
-		for model, b in barrages do
-			if now > b.Untill or not model.Parent then
-				barrages[model] = nil
-			elseif now >= b.Next then
-				b.Next = now + (if reducedFlash() then 0.12 else 0.045)
-				local cam = Workspace.CurrentCamera
-				if cam and (cam.CFrame.Position - b.Center).Magnitude < b.Radius + 60 then
-					local c = cam.CFrame.Position
-					local ang = math.random() * math.pi * 2
-					local r = 25 + math.random() * 55
-					local start = c
-						+ Vector3.new(math.cos(ang) * r, 18 + math.random() * 50, math.sin(ang) * r)
-					local ang2 = ang + (math.random() - 0.5) * 1.2
-					local stop2 = Vector3.new(
-						c.X + math.cos(ang2) * r * 0.5,
-						c.Y + 4 + math.random() * 22,
-						c.Z + math.sin(ang2) * r * 0.5
-					)
-					local col = if math.random() < 0.5 then CYAN else WHITE
-					spawnFx("streak", start, stop2, 0.28, 1, col, Enum.PartType.Block)
-				end
+		for model, untilT in firing do
+			if now > untilT or not model.Parent then
+				firing[model] = nil
 			end
 		end
-		if next(barrages) == nil and #live == 0 and loopConn then
+		if next(firing) == nil and #live == 0 and loopConn then
 			loopConn:Disconnect()
 			loopConn = nil
 		end
 	end)
 end
 
-local function addVolley(points: { Vector3 }, landTime: number)
-	if distanceTo(points[1] or Vector3.zero) > 200 then
+local burstCount = 0
+local function burst(model: Model, origin: Vector3, base: Vector3, seed: number)
+	if distanceTo(origin) > 220 then
 		return
 	end
 	ensureLoop()
-	local delay = math.max(landTime - Workspace:GetServerTimeNow(), 0.12)
-	for _, pt in points do
-		local radius = cfg.BlastRadius
-		spawnFx("warn", pt, pt, delay, radius, Color3.fromRGB(255, 90, 70), Enum.PartType.Cylinder)
-		-- from a random point of the sky dome around the target
-		local ang = math.random() * math.pi * 2
-		local from = pt
-			+ Vector3.new(
-				math.cos(ang) * (35 + math.random() * 55),
-				55 + math.random() * 55,
-				math.sin(ang) * (35 + math.random() * 55)
-			)
-		local color = if math.random() < 0.5 then CYAN else WHITE
-		spawnFx("tracer", from, pt, delay, radius, color, Enum.PartType.Block)
+	firing[model] = os.clock() + 1
+	local run = runs[model]
+	-- the tracers leave the actual weapon muzzle on this client (the server origin is the fallback)
+	local muzzle = (if run then muzzlePos(run) else nil) or origin
+	local skip: { Instance } = {}
+	for _, pl in Players:GetPlayers() do
+		if pl.Character then
+			table.insert(skip, pl.Character)
+		end
 	end
-end
-
-local function startBarrage(model: Model, center: Vector3, seconds: number, radius: number)
-	ensureLoop()
-	barrages[model] =
-		{ Untill = os.clock() + seconds + 0.5, Center = center, Radius = radius, Next = 0 }
+	bulletParams.FilterDescendantsInstances = skip
+	local rng = Random.new(seed)
+	for n = 1, cfg.BulletsPerTick do
+		local yaw = math.rad((rng:NextNumber() * 2 - 1) * cfg.Spread)
+		local pitch = math.rad((rng:NextNumber() * 2 - 1) * cfg.Spread * 0.6)
+		local dir = (CFrame.lookAt(Vector3.zero, base) * CFrame.Angles(pitch, yaw, 0)).LookVector
+		local hitPos = muzzle + dir * cfg.BulletRange
+		local hit = false
+		local r = Workspace:Raycast(muzzle, dir * cfg.BulletRange, bulletParams)
+		if r then
+			hitPos = r.Position
+			hit = true
+		end
+		local dist = (hitPos - muzzle).Magnitude
+		local col = if n % 2 == 0 then CYAN else WHITE
+		spawnFx(
+			"bullet",
+			muzzle,
+			hitPos,
+			math.max(dist / cfg.BulletSpeed, 0.05),
+			col,
+			Enum.PartType.Block,
+			hit
+		)
+	end
+	local f = spawnFx(
+		"flash",
+		muzzle,
+		muzzle,
+		0.07,
+		Color3.fromRGB(255, 240, 170),
+		Enum.PartType.Ball,
+		false
+	)
+	if f then
+		f.Part.Transparency = 0.35
+	end
+	if run and run.Light then
+		run.Light.Brightness = 3 + math.random() * 4
+	end
+	burstCount += 1
+	if burstCount % 2 == 0 and run and run.Handle then
+		playSound("GunFire", run.Handle, 0.22, 2.4 + math.random() * 0.8) -- rattle
+	end
+	if model == player.Character then
+		shake(muzzle, 0.35)
+	end
 end
 
 local function screenFlash(strong: boolean)
@@ -787,7 +806,7 @@ stages.Peak = function(model, root, seconds)
 	end
 	local core = run.Core
 	if core then
-		core.Size = Vector3.one * 4.2
+		core.Size = Vector3.one * 2.0
 	end
 	local dur = math.max((seconds :: number) or cfg.Release, 0.05)
 	task.delay(math.max(dur - 0.05, 0), function()
@@ -798,21 +817,21 @@ stages.Peak = function(model, root, seconds)
 			screenFlash(not reducedFlash())
 		end
 		if core then
-			core.Size = Vector3.one * 6
+			core.Size = Vector3.one * 2.8
 			TweenService:Create(core, TweenInfo.new(0.2), { Transparency = 1 }):Play()
 		end
 	end)
 end
 
-stages.Barrage = function(model, root, seconds, radius)
+stages.Barrage = function(model, root, seconds)
 	local run = runs[model]
 	local pos = if run then muzzlePos(run) else nil
 	if run then
 		stop(model, "GunCharge")
 		play(model, "GunFire")
-		task.delay(0.3, function()
+		task.delay(0.25, function()
 			if runs[model] == run then
-				play(model, "GunCharge") -- keeps the weapon raised, shaking, for the whole barrage
+				play(model, "GunCharge") -- keeps the weapon raised and shaking for the whole barrage
 			end
 		end)
 		if run.Light then
@@ -826,16 +845,25 @@ stages.Barrage = function(model, root, seconds, radius)
 	if model == player.Character then
 		ImpactFrame.FovPunch(if reducedShake() then 2 else 8, 0.4)
 	end
-	local burst = effectPart(at, Vector3.one * 2, WHITE, Enum.PartType.Ball)
-	TweenService:Create(burst, TweenInfo.new(0.3), { Size = Vector3.one * 9, Transparency = 1 })
+	local flashBall = effectPart(at, Vector3.one * 2, WHITE, Enum.PartType.Ball)
+	TweenService:Create(flashBall, TweenInfo.new(0.3), { Size = Vector3.one * 9, Transparency = 1 })
 		:Play()
-	Debris:AddItem(burst, 0.35)
-	startBarrage(model, root.Position, seconds :: number, radius :: number)
+	Debris:AddItem(flashBall, 0.35)
+	ensureLoop()
+	firing[model] = os.clock() + (seconds :: number) + 1
+	if run and run.Spin and run.SpinBase and not run.SpinConn then
+		local angle = 0
+		local spinWeld, base = run.Spin, run.SpinBase
+		run.SpinConn = RunService.RenderStepped:Connect(function(dt)
+			angle += dt * 38 -- rad/s: a blur of barrels
+			spinWeld.C0 = base * CFrame.Angles(0, 0, angle)
+		end)
+	end
 end
 
-stages.Volley = function(_model, _root, points, landTime)
-	if type(points) == "table" and type(landTime) == "number" then
-		addVolley(points :: { Vector3 }, landTime)
+stages.Burst = function(model, _root, origin, aim, seed)
+	if typeof(origin) == "Vector3" and typeof(aim) == "Vector3" and type(seed) == "number" then
+		burst(model, origin, aim, seed)
 	end
 end
 

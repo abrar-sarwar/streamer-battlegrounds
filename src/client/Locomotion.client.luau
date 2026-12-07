@@ -242,8 +242,9 @@ RunService.RenderStepped:Connect(function(dt)
 	local state = c:GetAttribute("State")
 	local mine = (c:GetAttribute("StreamerId") or "") ~= ""
 
+	local freeAim = state == "Casting" and c:GetAttribute("FreeAim") == true -- minigun: he aims with the camera
 	local turn = lockOn
-		and not NO_TURN[state :: string]
+		and (freeAim or not NO_TURN[state :: string])
 		and player:GetAttribute("DevPanelOpen") ~= true
 		and state ~= nil
 	if turn then

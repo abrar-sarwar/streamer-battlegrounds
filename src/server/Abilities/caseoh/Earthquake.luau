@@ -8,12 +8,14 @@
 local CombatService = require("../../Combat/CombatService")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Combat.Config)
 
-local lastFinisher: { [CombatService.Entity]: number } = setmetatable({}, { __mode = "k" }) :: any
+-- keyed by the character Model: the Hit event is delivered through a BindableEvent, which hands listeners a COPY of
+-- the entity table, so an Entity key would never match.
+local lastFinisher: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
 local FINISHERS = { M1_4 = true, Uppercut = true, Downslam = true }
 CombatService.Hit.Event:Connect(
 	function(attacker: CombatService.Entity?, _t: any, spec: any, result: any)
 		if attacker and FINISHERS[spec.Kind] and result.Hit and not result.Blocked then
-			lastFinisher[attacker] = CombatService.Now()
+			lastFinisher[attacker.Model] = CombatService.Now()
 		end
 	end
 )
@@ -26,8 +28,8 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 	local bonus = CombatService.PassiveBonus(ent) -- single snapshot: no double application
 	local id: string = ability.Id
 	local fx = CombatService.Fx
-	local combo = CombatService.Now() - (lastFinisher[ent] or -1e9) <= cfg.ComboWindow
-	lastFinisher[ent] = nil -- one boosted use per finisher
+	local combo = CombatService.Now() - (lastFinisher[ent.Model] or -1e9) <= cfg.ComboWindow
+	lastFinisher[ent.Model] = nil -- one boosted use per finisher
 
 	local function alive(): boolean
 		return ent.Alive and ent.Seq == seq and ent.State == "Casting"
@@ -61,6 +63,11 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 			fx("Ability", ent.Model, id, "End")
 			return
 		end
+		-- stop dead on the ground: a lingering downward mover would drive him through the floor and fling him up
+		CombatService.Push(ent, Vector3.zero, 0.08, true)
+		ent.Root.AssemblyLinearVelocity = Vector3.zero
+		local radius: number = if combo then cfg.ComboRadius else cfg.Radius
+		local maxHeight: number = if combo then cfg.ComboHeight else cfg.MaxHeight
 		local origin = ent.Root.Position
 		local floorY = CombatService.FloorUnder(ent) or (origin.Y - 3)
 		fx(
@@ -69,7 +76,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 			id,
 			"Stomp",
 			Vector3.new(origin.X, floorY, origin.Z),
-			cfg.Radius,
+			radius,
 			combo
 		)
 		local base: number = ability.Hits[1] * (if combo then cfg.ComboDamageMult else 1)
@@ -77,11 +84,11 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 			if target ~= ent and target.Alive then
 				local off = target.Root.Position - origin
 				local flat = Vector3.new(off.X, 0, off.Z)
-				if flat.Magnitude <= cfg.Radius and math.abs(off.Y) <= cfg.MaxHeight then
+				if flat.Magnitude <= radius and math.abs(off.Y) <= maxHeight then
 					local dir = if flat.Magnitude > 1e-3
 						then flat.Unit
 						else CombatService.FlatLook(ent.Root)
-					local falloff = 1 - 0.4 * flat.Magnitude / cfg.Radius
+					local falloff = 1 - 0.4 * flat.Magnitude / radius
 					CombatService.ApplyHit(ent, target, {
 						Base = base,
 						Bonus = bonus,
@@ -101,7 +108,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		if CombatService.OnBoxImpact then
 			CombatService.OnBoxImpact(
 				CFrame.new(origin),
-				Vector3.new(cfg.Radius * 2, 6, cfg.Radius * 2),
+				Vector3.new(radius * 2, 6, radius * 2),
 				CombatService.FlatLook(ent.Root),
 				1
 			)

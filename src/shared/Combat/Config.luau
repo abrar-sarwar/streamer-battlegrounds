@@ -95,7 +95,7 @@ local Config = {
 			Recovery = { 0.5, 0.5, 0.56, 1.15 },
 			Hitstun = { 0.5, 0.5, 0.55 },
 			FinisherRagdoll = 1.5,
-			FinisherKnockback = 56,
+			FinisherKnockback = 26, -- heavy shove, but keeps them close enough for the Earthquake combo
 			Reach = 5,
 		},
 		Awakening = {
@@ -110,9 +110,11 @@ local Config = {
 			Windup = 0.45, -- crouch -> jump -> slam (impact exactly at this time; fast, readable crouch tell)
 			Crouch = 0.16,
 			JumpSpeed = 48, -- studs/s launch (about 6 studs of height)
-			SlamSpeed = 140,
+			SlamSpeed = 95,
 			ComboWindow = 3.5, -- after landing a 4th M1 hit he can follow with a boosted Earthquake
 			ComboDamageMult = 1.6,
+			ComboRadius = 40, -- the finisher knocks the target away; the follow-up still reaches them
+			ComboHeight = 24,
 			ComboKnockback = 100,
 			ComboRagdoll = 1.8,
 			ComboLift = 32,
@@ -165,18 +167,19 @@ local Config = {
 			Charge = 2.8, -- the buildup is the point of the move
 			AimLock = 0.9, -- aim is frozen for the last N seconds of the charge
 			Release = 0.22,
-			-- Barrage: after the charge he empties the gun for BarrageTime seconds. Shots rain on the arena from every
-			-- direction; each lands ShotDelay after it is telegraphed (dodgeable, never tracking).
+			-- Barrage (minigun): after the charge he sprays BarrageTime seconds of bullets out of the muzzle, along the
+			-- way he is facing (he can keep turning, so he really aims). Each tick fires BulletsPerTick bullets inside a
+			-- Spread-degree cone; the server resolves them as hitscan from the same seed the clients draw them with.
 			BarrageTime = 10.5,
-			VolleyInterval = 0.2,
-			ShotsPerVolley = 3,
-			ShotDelay = 0.55,
-			ArenaRadius = 58,
-			BlastRadius = 6,
+			BulletsPerTick = 4,
+			Spread = 11, -- degrees (half-angle, yaw; pitch uses 60% of it)
+			BulletRange = 140,
+			BulletRadius = 2.4, -- hit radius around a victim's centre
+			BulletSpeed = 380, -- client tracer speed (cosmetic)
 			TargetHits = 30, -- per-victim damage budget is split in this many hits (45 / 30 = 1.5 base each)
 			HitInterval = 0.33, -- a victim cannot take two barrage hits closer together than this
-			FinaleRadius = 48,
-			FinaleKnockback = 78,
+			FinaleRadius = 26,
+			FinaleKnockback = 70,
 			FinaleRagdoll = 1.7,
 			Recovery = 1.0,
 			AimTurnRate = 55, -- degrees per second the aim may slew while unlocked

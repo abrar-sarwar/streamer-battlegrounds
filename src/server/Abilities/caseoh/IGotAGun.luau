@@ -9,8 +9,8 @@
 --   "Charge", seconds (whole charge), lockAfter (seconds into the charge when the aim freezes), aim (Vector3)
 --   "Lock",   aim (Vector3, final direction; the beam goes exactly this way)
 --   "Peak",   seconds (silence + flash window before the beam)
---   "Barrage", seconds, arenaRadius
---   "Volley", points ({Vector3}, ground blast centres), landServerTime
+--   "Barrage", seconds
+--   "Burst", origin (muzzle), aim (flat unit), seed (clients re-derive each bullet direction from it)
 --   "Finale", origin (Vector3), radius
 --   "End",    cancelled (boolean)
 local Workspace = game:GetService("Workspace")
@@ -90,57 +90,73 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		ent.Root.AssemblyLinearVelocity = Vector3.new(0, math.min(v.Y, 0), 0)
 	end
 
-	-- BARRAGE: for BarrageTime seconds volleys of shots are telegraphed at ground points all over the arena and land
-	-- ShotDelay later. Targets are chosen when the volley is fired (never tracked afterwards), so every shot is
-	-- dodgeable. Each victim's budget (hits[1] split in TargetHits chunks) caps total damage; HitInterval prevents
-	-- a single overlapping blast cluster from stacking hits.
-	local groundParams = RaycastParams.new()
-	groundParams.FilterType = Enum.RaycastFilterType.Exclude
-	local function groundAt(x: number, y: number, z: number): Vector3
+	-- BARRAGE (minigun): every tick BulletsPerTick bullets leave the muzzle along his CURRENT facing inside a spread cone.
+	-- Directions come from Random.new(seed) and the same seed is sent to clients, so what they draw is what is tested.
+	-- Per-victim budget (hits[1] split in TargetHits chunks) caps total damage and HitInterval stops a dense stream from
+	-- stacking hits, so standing in the stream costs ~4.5 damage/s and the 45 total needs a full 10 s of being shot.
+	local bulletParams = RaycastParams.new()
+	bulletParams.FilterType = Enum.RaycastFilterType.Exclude
+	local function wallDistance(origin: Vector3, dir: Vector3): number
 		local skip: { Instance } = {}
 		for model in CombatService.All() do
 			table.insert(skip, model)
 		end
-		groundParams.FilterDescendantsInstances = skip
-		local r =
-			Workspace:Raycast(Vector3.new(x, y + 40, z), Vector3.new(0, -120, 0), groundParams)
-		return if r then r.Position else Vector3.new(x, y - 3, z)
+		bulletParams.FilterDescendantsInstances = skip
+		local r = Workspace:Raycast(origin, dir * cfg.BulletRange, bulletParams)
+		return if r then r.Distance else cfg.BulletRange
 	end
 
 	local dealt: { [CombatService.Entity]: { N: number, Last: number } } = {}
 	local perHit: number = hits[1] / cfg.TargetHits
-	local function land(points: { Vector3 })
-		for _, pt in points do
-			for _, e in CombatService.All() do
-				if e ~= ent and e.Alive then
-					local off = e.Root.Position - pt
-					local flat = Vector3.new(off.X, 0, off.Z)
-					if
-						flat.Magnitude <= cfg.BlastRadius + cfg.BodySlack
-						and math.abs(off.Y) <= 9
-					then
-						local rec = dealt[e]
-						if not rec then
-							rec = { N = 0, Last = -1e9 }
-							dealt[e] = rec
-						end
-						local now = CombatService.Now()
-						if rec.N < cfg.TargetHits and now - rec.Last >= cfg.HitInterval then
-							rec.N += 1
-							rec.Last = now
-							local dir = if flat.Magnitude > 1e-3 then flat.Unit else aim
-							CombatService.ApplyHit(ent, e, {
-								Base = perHit,
-								Bonus = bonus,
-								Direction = dir,
-								Kind = id,
-								Strength = 0.5,
-								Velocity = dir * 14,
-								PushTime = 0.12,
-								Brake = true,
-								Uncounterable = true,
-							})
-						end
+
+	local function bulletDir(base: Vector3, rng: Random): Vector3
+		local yaw = math.rad((rng:NextNumber() * 2 - 1) * cfg.Spread)
+		local pitch = math.rad((rng:NextNumber() * 2 - 1) * cfg.Spread * 0.6)
+		return (CFrame.lookAt(Vector3.zero, base) * CFrame.Angles(pitch, yaw, 0)).LookVector
+	end
+
+	local function resolveBurst(origin: Vector3, base: Vector3, seed: number)
+		local rng = Random.new(seed)
+		local victims = {}
+		for _, e in CombatService.All() do
+			if e ~= ent and e.Alive then
+				table.insert(victims, e)
+			end
+		end
+		if #victims == 0 then
+			for _ = 1, cfg.BulletsPerTick do
+				bulletDir(base, rng) -- keep the stream in step with the clients
+			end
+			return
+		end
+		for _ = 1, cfg.BulletsPerTick do
+			local dir = bulletDir(base, rng)
+			local wall = wallDistance(origin, dir)
+			for _, e in victims do
+				local v = e.Root.Position + Vector3.new(0, 0.5, 0) - origin
+				local t = v:Dot(dir)
+				if t > 0 and t <= wall and (v - dir * t).Magnitude <= cfg.BulletRadius then
+					local rec = dealt[e]
+					if not rec then
+						rec = { N = 0, Last = -1e9 }
+						dealt[e] = rec
+					end
+					local now = CombatService.Now()
+					if rec.N < cfg.TargetHits and now - rec.Last >= cfg.HitInterval then
+						rec.N += 1
+						rec.Last = now
+						local flat = Vector3.new(dir.X, 0, dir.Z)
+						CombatService.ApplyHit(ent, e, {
+							Base = perHit,
+							Bonus = bonus,
+							Direction = if flat.Magnitude > 1e-3 then flat.Unit else base,
+							Kind = id,
+							Strength = 0.5,
+							Velocity = dir * 12,
+							PushTime = 0.1,
+							Brake = true,
+							Uncounterable = true,
+						})
 					end
 				end
 			end
@@ -148,10 +164,8 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 	end
 
 	local function barrage(): boolean
-		local origin = ent.Root.Position
-		fx("Ability", ent.Model, id, "Barrage", cfg.BarrageTime, cfg.ArenaRadius)
+		fx("Ability", ent.Model, id, "Barrage", cfg.BarrageTime)
 		local t0 = os.clock()
-		local nextVolley = t0
 		while os.clock() - t0 < cfg.BarrageTime do
 			task.wait(TICK)
 			if not alive() then
@@ -159,38 +173,15 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 			end
 			hold()
 			planted()
-			freeze(0)
-			if os.clock() >= nextVolley then
-				nextVolley += cfg.VolleyInterval
-				local enemies: { CombatService.Entity } = {}
-				for _, e in CombatService.All() do
-					if
-						e ~= ent
-						and e.Alive
-						and (e.Root.Position - origin).Magnitude <= cfg.ArenaRadius
-					then
-						table.insert(enemies, e)
-					end
-				end
-				local pts: { Vector3 } = {}
-				for n = 1, cfg.ShotsPerVolley do
-					local x, z
-					if n == 1 and #enemies > 0 then
-						local at = enemies[math.random(1, #enemies)].Root.Position -- snapshot: lands where he WAS
-						x, z = at.X, at.Z
-					else
-						local ang = math.random() * math.pi * 2
-						local rad = math.sqrt(math.random()) * cfg.ArenaRadius
-						rad = math.max(rad, 8)
-						x, z = origin.X + math.cos(ang) * rad, origin.Z + math.sin(ang) * rad
-					end
-					table.insert(pts, groundAt(x, origin.Y, z))
-				end
-				fx("Ability", ent.Model, id, "Volley", pts, CombatService.Now() + cfg.ShotDelay)
-				task.delay(cfg.ShotDelay, land, pts)
-			end
+			-- he keeps aiming: the player's own camera turns the (client-owned) body while he is planted
+			local base = CombatService.FlatLook(ent.Root)
+			local origin = ent.Root.Position + base * 2.6 + Vector3.new(0, 1.3, 0)
+			local seed = math.random(1, 2 ^ 30)
+			fx("Ability", ent.Model, id, "Burst", origin, base, seed)
+			resolveBurst(origin, base, seed)
 		end
-		-- finale: one last wave knocks everyone near him down and away (no damage: the budget is spent by the barrage)
+		-- finale: a last shockwave knocks nearby enemies away (no damage: the budget belongs to the barrage)
+		local origin = ent.Root.Position
 		fx("Ability", ent.Model, id, "Finale", origin, cfg.FinaleRadius)
 		for _, e in CombatService.All() do
 			if e ~= ent and e.Alive then
@@ -215,6 +206,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 	end
 
 	local function body()
+		ent.Model:SetAttribute("FreeAim", true) -- client keeps turning him with the camera while Casting
 		fx("Ability", ent.Model, id, "Reveal", cfg.Reveal)
 		if not waitFor(cfg.Reveal, steer) then
 			return
@@ -226,6 +218,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		end
 		-- freeze: the server now owns his body so the player can no longer turn it
 		locked = true
+		ent.Model:SetAttribute("FreeAim", false)
 		CombatService.TakeControl(ent)
 		freeze(0)
 		fx("Ability", ent.Model, id, "Lock", aim)
@@ -239,6 +232,10 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		if not alive() then
 			return
 		end
+		-- minigun phase: hand his body back so the player can sweep the stream by turning the camera
+		CombatService.ReleaseControl(ent)
+		locked = false
+		ent.Model:SetAttribute("FreeAim", true)
 		cancelled = false -- the barrage is under way: from here on it only ends by finishing or by the caster being stopped
 		if barrage() then
 			waitFor(cfg.Recovery)
@@ -251,10 +248,12 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		local ok, err = pcall(body)
 		if not ok then
 			warn("[IGotAGun] " .. tostring(err))
+			ent.Model:SetAttribute("GunErr", tostring(err))
 		end
 		if locked then
 			pcall(CombatService.ReleaseControl, ent)
 		end
+		ent.Model:SetAttribute("FreeAim", nil)
 		if ent.Seq == seq and ent.State == "Casting" then
 			CombatService.SetState(ent, "Idle") -- also re-derives WalkSpeed
 		end
