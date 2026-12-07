@@ -450,9 +450,9 @@ local function aimedC0(run: Run, jitter: Vector3): CFrame?
 		return nil
 	end
 	local fwd = flat.Unit
-	-- Heavy-style hip hold: low in front of the belly, barrel level, drum hanging under it (not tied to the hand)
+	-- Heavy-style hold on the lower RIGHT side: at the right hip, low, barrel forward, barrel level, drum hanging under it (not tied to the hand)
 	local right = fwd:Cross(Vector3.yAxis)
-	local rp = root.Position + fwd * 1.4 + Vector3.new(0, -0.5, 0) + right * 0.15
+	local rp = root.Position + fwd * 1.0 + Vector3.new(0, -0.55, 0) + right * 1.15
 	local target = CFrame.lookAt(rp, rp + fwd) * CFrame.new(jitter)
 	return hand.CFrame:Inverse() * target
 end
