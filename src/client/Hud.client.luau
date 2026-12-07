@@ -13,6 +13,7 @@ local CooldownRemote = Remotes:WaitForChild("Cooldown") :: RemoteEvent
 local streamers = {
 	ishow_speed = require(Shared.Streamers.ishow_speed),
 	caseoh = require(Shared.Streamers.caseoh),
+	joe = require(Shared.Streamers.joe),
 }
 local speed = streamers.ishow_speed -- the streamer currently shown (switched from the character attribute below)
 

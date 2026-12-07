@@ -267,6 +267,174 @@ local Config = {
 		ReducedFlashing = false,
 	},
 
+	-- Joe ("The Keeper of the Keys"): restricted supernatural-control character. Provisional numbers.
+	Joe = {
+		-- Weaker fists than the dedicated brawlers; same timing as the universal chain.
+		M1 = { Damage = { 3, 3, 3, 4 } },
+		-- Passive (provisional, can be switched off without affecting anything else).
+		Paranoia = {
+			Enabled = true,
+			Radius = 22,
+			RattleAt = 5, -- seconds near him during active combat
+			ShadowsAt = 10,
+			BonusAt = 15,
+			Bonus = 0.10, -- damage bonus against that one opponent
+			CombatMemory = 6, -- "active combat" = either side dealt/took damage this recently
+			Grace = 1.5, -- brief disengagement keeps progress
+			Decay = 3, -- after the grace, progress drains this many times faster than it builds
+			Tick = 0.25,
+		},
+		Awakening = { TransformTime = 8.5, PopTime = 7.9, Phases = { 2.0, 3.0, 5.0, 7.0, 8.5 } },
+
+		Chat = {
+			Windup = 0.4, -- point + chat bubble
+			Gap = 0.26, -- jab -> hook -> body -> forward strike
+			Pause = 0.35, -- pull the fist back
+			Step = 14, -- studs/s forward on each punch
+			Reach = 4.5,
+			Size = { 6.5, 6, 7 },
+			Hitstun = 0.4,
+			Knockback = 52,
+			Ragdoll = 1.2,
+			Recovery = 0.6,
+		},
+		Hello = {
+			Range = 40,
+			Confusion = 0.55,
+			Sink = 0.35,
+			Telegraph = 0.45, -- visible reappearance before the strike lands
+			Behind = 4, -- studs from the target
+			StrikeRange = 7,
+			Knockback = 55,
+			Ragdoll = 1.1,
+			Recovery = 0.55,
+			FailHop = 12, -- no target: short controlled step forward
+		},
+		Smile = {
+			ActivationDelay = 0.12,
+			Window = 1.2,
+			Delay = 0.65, -- turn -> grip -> gather
+			Recovery = 0.9,
+			TriggerRange = 14,
+			ChainImmunity = 5,
+			Knockback = 85,
+			Lift = 20,
+			Ragdoll = 1.8,
+		},
+		Keys = {
+			Summon = 0.55,
+			Orient = 0.3,
+			Interval = 0.12,
+			Speed = 150,
+			Range = 90,
+			Radius = 3,
+			MaxPitch = 35,
+			Hitstun = 0.25,
+			FinalScale = 2,
+			Knockback = 55,
+			Ragdoll = 1.1,
+			Recovery = 0.45,
+		},
+		Arsenal = { -- I HAVE THE KEYS!
+			Portals = 0.8,
+			Suspend = 0.7,
+			Command = 0.5, -- keys turn, brief pause
+			Volleys = 10, -- authoritative projectiles (cosmetic keys are extra and never damage)
+			Interval = 0.14,
+			Speed = 190,
+			Range = 130,
+			Radius = 4.5,
+			Spread = 9, -- degrees
+			MaxPitch = 30,
+			MaxTurn = 35, -- degrees per second the aim may follow his facing
+			FinalHold = 0.6,
+			FinalSpeed = 170,
+			FinalRadius = 6,
+			BlastRadius = 16,
+			Knockback = 80,
+			Ragdoll = 1.7,
+			CosmeticKeys = 20,
+			Recovery = 0.7,
+		},
+		Reality = {
+			Range = 45,
+			Distort = 0.5,
+			Apparitions = 1.1,
+			Clones = 4,
+			Telegraph = 0.5,
+			Front = 4,
+			StrikeRange = 8,
+			Knockback = 70,
+			Lift = 18,
+			Ragdoll = 1.5,
+			Recovery = 0.7,
+		},
+		Door = {
+			Distance = 16, -- door rises this far ahead
+			Summon = 0.8,
+			Unlock = 0.8,
+			Pull = 2.2,
+			PullRadius = 28,
+			PullSpeedStart = 4, -- studs/s; walking (22) or dashing beats it
+			PullSpeedEnd = 17,
+			CaptureRadius = 7, -- touching this = captured
+			GripRadius = 11, -- still this close when the door shuts = captured
+			MaxCaptured = 4,
+			Locked = 1.8,
+			Eject = 75,
+			Lift = 28,
+			Ragdoll = 1.7,
+			Recovery = 0.6,
+		},
+		Confession = {
+			Windup = 0.45,
+			GrabReach = 6,
+			Size = { 6.5, 7, 7 },
+			MissRecovery = 1.2,
+			Cinematic = 11, -- seconds the pair is held while the client plays the spacecraft scene
+			CaseOhVariant = true, -- CaseOh sees his own past self (client presentation only)
+			Knockback = 70,
+			Ragdoll = 1.8,
+			Recovery = 0.6,
+		},
+	},
+
+	-- Secret simultaneous-awakening event (CaseOh + Joe). Hidden: never described in character UI.
+	Incident = {
+		Enabled = true,
+		Window = 3, -- seconds the first presser waits for the counterpart
+		Distance = 40,
+		OncePerServer = true,
+		-- cinematic timeline (seconds)
+		Recognition = 3,
+		Flashback = 6,
+		Confrontation = 3.5,
+		Countdown = 3,
+		Duration = 5,
+		SuddenDeath = 2,
+		MaxSuddenDeaths = 2, -- then: most accepted presses overall, then a server coin flip
+		Resolving = 1,
+		Victory = { caseoh = 6, joe = 8 },
+		Tolerance = 0.15, -- late-delivery allowance after the deadline (server receive time only)
+		MaxPressesPerSecond = 14, -- same cap for both; limits remote spam, cannot detect all macros
+		StageSpacing = 18,
+		AtmosphereTail = 3,
+		-- awakened slot that starts on cooldown for the winner (mandatory design rule, do not rebalance)
+		WinnerCooldownSlot = { caseoh = 1, joe = 4 },
+	},
+
+	-- Restricted characters. Server-enforced. Add approved account UserIds here.
+	Access = {
+		joe = {
+			Public = false, -- flip to release him to everyone
+			Creator = true, -- the experience owner (user-owned experiences)
+			StudioDefault = true, -- Studio test sessions start granted (dev panel can revoke)
+			UserIds = {} :: { number },
+			-- timed promotions: { StartsAt = unixSeconds, EndsAt = unixSeconds }
+			Events = {} :: { { StartsAt: number, EndsAt: number } },
+		},
+	},
+
 	Dummy = {
 		AttackRange = 7,
 		AttackInterval = 1.4,

@@ -12,6 +12,7 @@ local Config = require(Shared.Combat.Config)
 local Damage = require(Shared.Combat.Damage)
 local States = require(Shared.Combat.States)
 local Types = require(Shared.Streamers.Types)
+local Roster = require(Shared.Combat.Roster)
 
 local Remotes = require("./Remotes")
 
@@ -53,11 +54,16 @@ export type Entity = {
 	Dev: { NoCooldowns: boolean, PassiveEnabled: boolean },
 	Brain: any?, -- dummy AI state (Dummies.luau)
 	Published: { [string]: any },
+	Protected: boolean, -- exclusive cinematic: no outside hits, pushes, state changes or hitbox contact
 }
 
 local CombatService = {}
 CombatService.Remotes = Remotes
 CombatService.DiagHits = 0
+-- Generic hooks (set by services; combat core stays character-agnostic):
+CombatService.CanSelect = nil :: ((player: Player, id: string) -> boolean)? -- restricted characters
+CombatService.TargetBonus = nil :: ((attacker: any, target: any) -> number)? -- per-opponent damage bonus
+CombatService.InterceptAwaken = nil :: ((ent: any) -> boolean)? -- true = the awakening press was taken over
 CombatService.FlatLook = function(root: BasePart): Vector3
 	local l = root.CFrame.LookVector
 	local f = Vector3.new(l.X, 0, l.Z)
@@ -149,7 +155,7 @@ end
 -- Server-created LinearVelocity replicates to the owning client's physics, so it works on players too.
 -- brake: stop dead when the push ends (dashes, light hits) instead of sliding on the floor.
 function CombatService.Push(ent: Entity, velocity: Vector3, duration: number, brake: boolean?)
-	if not ent.Alive then
+	if not ent.Alive or ent.Protected then
 		return
 	end
 	clearMover(ent)
@@ -358,6 +364,9 @@ local function tickPin(ent: Entity)
 end
 
 local function setState(ent: Entity, state: string, duration: number?)
+	if ent.Protected and state ~= "Dead" then
+		return -- the protecting system clears Protected before it changes state
+	end
 	local prev = ent.State
 	if prev == "Ragdolled" and state ~= "Ragdolled" then
 		releasePin(ent, state == "Dead")
@@ -487,6 +496,7 @@ local function kill(ent: Entity)
 		return
 	end
 	ent.Alive = false
+	ent.Protected = false
 	ent.Health = 0
 	ent.Humanoid.Health = 0
 	setState(ent, "Dead")
@@ -509,7 +519,7 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 	local result: HitResult =
 		{ Hit = false, Blocked = false, Applied = 0, Killed = false, GuardBroken = false }
 	local t = now()
-	if not target.Alive or target.State == "Dead" then
+	if not target.Alive or target.State == "Dead" or target.Protected then
 		return result
 	end
 	local counter = counters[target]
@@ -540,6 +550,10 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 	local bonus = spec.Bonus
 	if bonus == nil then
 		bonus = if attacker then passiveBonus(attacker) else 0
+	end
+	local extra = CombatService.TargetBonus
+	if extra and attacker and attacker ~= target then
+		bonus = (bonus :: number) + extra(attacker, target)
 	end
 
 	local r = Damage.Resolve({
@@ -680,7 +694,14 @@ function CombatService.QueryBox(
 	end
 	for _, part in Workspace:GetPartBoundsInBox(cf, size, overlap) do
 		local e = entityFromPart(part)
-		if e and e ~= ent and not found[e] and e.Alive and not (exclude and exclude[e]) then
+		if
+			e
+			and e ~= ent
+			and not found[e]
+			and e.Alive
+			and not e.Protected
+			and not (exclude and exclude[e])
+		then
 			if (e.Root.Position - ent.Root.Position).Magnitude <= range and lineClear(ent, e) then
 				found[e] = true
 				table.insert(list, e)
@@ -848,7 +869,7 @@ local function contactEnemy(ent: Entity, dir: Vector3): Entity?
 	local best: Entity? = nil
 	local bestDist = Config.Dash.StopDistance
 	for _, e in entities do
-		if e ~= ent and e.Alive then
+		if e ~= ent and e.Alive and not e.Protected then
 			local gap = e.Root.Position - ent.Root.Position
 			local flatGap = Vector3.new(gap.X, 0, gap.Z)
 			local d = flatGap.Magnitude
@@ -1095,6 +1116,9 @@ function CombatService.Awaken(ent: Entity, force: boolean?): boolean
 	if ent.Ult < Config.HypeMax - 1e-6 and not force then
 		return false
 	end
+	if not force and CombatService.InterceptAwaken and CombatService.InterceptAwaken(ent) then
+		return true
+	end
 	ent.Ult = Config.HypeMax
 	-- No duration: setState caps timed states at Safety.MaxStunTime (4s), which would end the 10s
 	-- transformation early. The delayed callback below owns the exit (and Seq cancels it on interrupts).
@@ -1146,6 +1170,40 @@ function CombatService.Awaken(ent: Entity, force: boolean?): boolean
 		setState(ent, "Idle")
 	end)
 	return true
+end
+
+-- Enter awakened play right now (no transformation): used when a shared cinematic already played it.
+-- onCooldown: awakened slot that starts on its full cooldown; the other awakened slots start ready.
+function CombatService.BeginAwakened(ent: Entity, onCooldown: number?)
+	local streamer = ent.Streamer
+	if not streamer or not ent.Alive then
+		return
+	end
+	for _, a in streamer.Awakened do
+		ent.Cooldowns[a.Id] = nil
+		if ent.Player then
+			Remotes.Cooldown:FireClient(ent.Player, a.Id, 0, 0)
+		end
+	end
+	ent.Ult = Config.HypeMax
+	ent.Awakened = true
+	ent.AwakenEndsAt = now() + Config.Ultimate.AwakenDuration
+	local penalty = onCooldown and streamer.Awakened[onCooldown]
+	if penalty then
+		-- written directly (not StartCooldown) so the dev "no cooldowns" toggle cannot skip the event rule
+		local ready = now() + penalty.Cooldown
+		ent.Cooldowns[penalty.Id] = ready
+		if ent.Player then
+			Remotes.Cooldown:FireClient(ent.Player, penalty.Id, ready, penalty.Cooldown)
+		end
+	end
+	publish(ent)
+end
+
+-- Authoritative defeat through the normal death path (secret event outcome).
+function CombatService.Defeat(ent: Entity)
+	ent.Ult = 0
+	kill(ent)
 end
 
 -- ───────────────────────────── lifecycle ─────────────────────────────
@@ -1215,6 +1273,7 @@ function CombatService.Register(
 		Dev = { NoCooldowns = false, PassiveEnabled = true },
 		Brain = nil,
 		Published = {},
+		Protected = false,
 	}
 	hum.MaxHealth = max
 	hum.Health = max
@@ -1271,7 +1330,7 @@ end
 -- of the previous character is dropped (modifiers are derived from the new streamer's passive only).
 function CombatService.SetStreamer(ent: Entity, id: string): boolean
 	local streamer = getStreamer(id)
-	if not streamer or not ent.Alive then
+	if not streamer or not ent.Alive or ent.Protected then
 		return false
 	end
 	if ent.Awakened or ent.State == "Awakening" then
@@ -1370,7 +1429,9 @@ Remotes.Action.OnServerEvent:Connect(
 		elseif action == "Character" then
 			-- Character select: allowed only for the known playable ids, and only while idle and not awakened.
 			if
-				(arg == "ishow_speed" or arg == "caseoh")
+				type(arg) == "string"
+				and table.find(Roster, arg) ~= nil
+				and (CombatService.CanSelect == nil or CombatService.CanSelect(player, arg))
 				and ent.State == "Idle"
 				and not ent.Awakened
 				and ent.Streamer ~= nil

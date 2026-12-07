@@ -8,6 +8,9 @@ local Stats = game:GetService("Stats")
 local CombatService = require("../Combat/CombatService")
 local Dummies = require("../Combat/Dummies")
 local Lab = require("./CombatLab")
+local AccessService = require("../Combat/AccessService")
+local ClashDev = require("./ClashDev")
+local Roster = require(game:GetService("ReplicatedStorage").Shared.Combat.Roster)
 
 local DevTools = {}
 
@@ -56,7 +59,7 @@ local handlers: { [string]: (player: Player, ent: CombatService.Entity, arg: unk
 	end,
 	-- Character switch (whitelisted ids only; Studio-only like every dev command).
 	SetStreamer = function(_, ent, arg)
-		if arg == "ishow_speed" or arg == "caseoh" then
+		if type(arg) == "string" and table.find(Roster, arg) then
 			CombatService.SetStreamer(ent, arg)
 		end
 	end,
@@ -123,6 +126,25 @@ local handlers: { [string]: (player: Player, ent: CombatService.Entity, arg: unk
 			CombatService.Awaken(ent, true)
 		end
 	end,
+	JoeGrant = function(player)
+		AccessService.SetOverride(player, "joe", true)
+	end,
+	JoeRevoke = function(player)
+		AccessService.SetOverride(player, "joe", false)
+	end,
+	JoeTimedGrant = function(player)
+		AccessService.SetOverride(player, "joe", nil)
+		AccessService.GrantFor(player, "joe", 60)
+	end,
+	ClashCounterpart = ClashDev.SpawnCounterpart,
+	ClashStart = ClashDev.Start,
+	ClashWinCaseOh = ClashDev.WinCaseOh,
+	ClashWinJoe = ClashDev.WinJoe,
+	ClashTie = ClashDev.Tie,
+	ClashSpam = ClashDev.Spam,
+	ClashDisconnect = ClashDev.Disconnect,
+	ClashFailCinematic = ClashDev.FailCinematic,
+	ClashReset = ClashDev.Reset,
 	ToggleDiag = function()
 		state.Diag = not state.Diag
 	end,

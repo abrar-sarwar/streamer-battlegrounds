@@ -21,4 +21,14 @@ CombatService.RegisterAbility("the_cow", require("./caseoh/TheCow"))
 CombatService.RegisterAbility("avalanche", require("./caseoh/Avalanche"))
 CombatService.RegisterAbility("midnight_snack", require("./caseoh/MidnightSnack"))
 
+-- Joe
+CombatService.RegisterAbility("type_in_chat", require("./joe/TypeInChat"))
+CombatService.RegisterAbility("hello", require("./joe/Hello"))
+CombatService.RegisterAbility("the_smile", require("./joe/TheSmile"))
+CombatService.RegisterAbility("the_keys", require("./joe/TheKeys"))
+CombatService.RegisterAbility("i_have_the_keys", require("./joe/IHaveTheKeys"))
+CombatService.RegisterAbility("false_reality", require("./joe/FalseReality"))
+CombatService.RegisterAbility("forbidden_door", require("./joe/ForbiddenDoor"))
+CombatService.RegisterAbility("the_confession", require("./joe/Confession"))
+
 return {}
