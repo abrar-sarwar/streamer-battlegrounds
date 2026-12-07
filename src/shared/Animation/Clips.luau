@@ -5236,6 +5236,24 @@ for name, def in CaseohClips({
 	DEFS["caseoh_" .. name] = def
 end
 
+local KaiClips = require("./KaiClips")
+for name, def in KaiClips({
+	F = F,
+	I = I,
+	mk = mk,
+	S = S,
+	gait = gait,
+	STAND = STAND,
+	legSolve = legSolve,
+	LIN = LIN,
+	TAU = TAU,
+	CUBIC = CUBIC,
+	OUT = OUT,
+	A4 = A4,
+}) do
+	DEFS["kai_cenat_" .. name] = def
+end
+
 Clips.Defs = DEFS
 
 -- Resolves a generic clip name to the streamer's own version when one exists ("caseoh_M1_1"), else the shared one.

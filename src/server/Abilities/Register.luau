@@ -26,5 +26,9 @@ CombatService.RegisterAbility("just_gimme_my_money", require("./kai_cenat/JustGi
 CombatService.RegisterAbility("wheres_your_proof", require("./kai_cenat/WheresYourProof"))
 CombatService.RegisterAbility("thats_lapis", require("./kai_cenat/ThatsLapis"))
 CombatService.RegisterAbility("broken_chair", require("./kai_cenat/BrokenChair"))
+CombatService.RegisterAbility("firework_frenzy", require("./kai_cenat/FireworkFrenzy"))
+CombatService.RegisterAbility("hundred_hour_marathon", require("./kai_cenat/HundredHourMarathon"))
+CombatService.RegisterAbility("dance_domain", require("./kai_cenat/DanceDomain"))
+CombatService.RegisterAbility("chat_clip_that", require("./kai_cenat/ChatClipThat"))
 
 return {}
