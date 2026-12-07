@@ -1,0 +1,218 @@
+--!strict
+-- THE FINAL GOAL client presentation: roll-in set-up clip, the instep kick, impact frames and hit effects.
+-- The ball itself is a server Part (replicated); nothing here decides damage. Every effect self-cleans.
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Clips = require(Shared.Animation.Clips)
+local ImpactFrame = require(script.Parent.Lib.ImpactFrame)
+local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
+local Fx = Remotes:WaitForChild("Fx") :: RemoteEvent
+
+local ID = "the_final_goal"
+local player = Players.LocalPlayer
+
+-- ───────────── animation playback (same pattern as Presentation) ─────────────
+local cache: { [Model]: { [string]: AnimationTrack } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function getTrack(model: Model, name: string): AnimationTrack?
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if not hum then
+		return nil
+	end
+	local perModel = cache[model]
+	if not perModel then
+		perModel = {}
+		cache[model] = perModel
+	end
+	local track = perModel[name]
+	if track then
+		return track
+	end
+	local animId = Clips.GetId(name)
+	if not animId then
+		return nil
+	end
+	local animator = hum:FindFirstChildOfClass("Animator")
+	if not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = hum
+	end
+	local anim = Instance.new("Animation")
+	anim.AnimationId = animId
+	track = animator:LoadAnimation(anim)
+	local def = Clips.Defs[name]
+	track.Priority = def.Priority or Enum.AnimationPriority.Action
+	track.Looped = def.Looped == true
+	perModel[name] = track
+	return track
+end
+
+local function play(model: Model, name: string)
+	local t = getTrack(model, name)
+	if t then
+		t:Play(0.04, 1, 1)
+	end
+end
+
+-- Visual hit-stop on the caster's clip (server timing is untouched).
+local function hitstop(model: Model, name: string, seconds: number)
+	local perModel = cache[model]
+	local t = perModel and perModel[name]
+	if t and t.IsPlaying then
+		t:AdjustSpeed(0.05)
+		task.delay(seconds, function()
+			if t.IsPlaying then
+				t:AdjustSpeed(1)
+			end
+		end)
+	end
+end
+
+local function stop(model: Model, name: string)
+	local perModel = cache[model]
+	local t = perModel and perModel[name]
+	if t then
+		t:Stop(0.1)
+	end
+end
+
+-- ───────────── effects ─────────────
+local function sound(soundId: string, parent: Instance, volume: number, pitch: number)
+	local s = Instance.new("Sound") -- placeholder built-in sounds until licensed audio is chosen
+	s.SoundId = soundId
+	s.Volume = volume
+	s.PlaybackSpeed = pitch
+	s.RollOffMaxDistance = 120
+	s.Parent = parent
+	s:Play()
+	Debris:AddItem(s, 2)
+end
+
+local function neonPart(pos: Vector3, size: Vector3, color: Color3, shape: Enum.PartType): Part
+	local p = Instance.new("Part")
+	p.Shape = shape
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Size = size
+	p.Position = pos
+	p.Parent = Workspace
+	return p
+end
+
+-- Expanding ring lying on the surface with the given normal.
+local function ring(pos: Vector3, normal: Vector3, radius: number, color: Color3)
+	local p = neonPart(pos, Vector3.new(0.2, 2, 2), color, Enum.PartType.Cylinder)
+	-- a Cylinder's axis is its X axis: point X along the normal
+	local base = CFrame.lookAt(pos, pos + normal) * CFrame.Angles(0, math.pi / 2, 0)
+	p.CFrame = base
+	p.Transparency = 0.2
+	TweenService:Create(
+		p,
+		TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ Size = Vector3.new(0.15, radius * 2, radius * 2), Transparency = 1 }
+	):Play()
+	Debris:AddItem(p, 0.4)
+end
+
+local function dust(pos: Vector3, scale: number)
+	local p = neonPart(pos, Vector3.one * 1.5, Color3.fromRGB(200, 200, 205), Enum.PartType.Ball)
+	p.Material = Enum.Material.SmoothPlastic
+	p.Transparency = 0.5
+	TweenService
+		:Create(p, TweenInfo.new(0.35), { Size = Vector3.one * (4 * scale), Transparency = 1 })
+		:Play()
+	Debris:AddItem(p, 0.4)
+end
+
+local function nearMe(pos: Vector3, range: number): boolean
+	local c = player.Character
+	local r = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return r ~= nil and (r.Position - pos).Magnitude <= range
+end
+
+-- ───────────── stages ─────────────
+local WHITE = Color3.fromRGB(245, 245, 245)
+local stages: { [string]: (model: Model, root: BasePart, a: any, b: any, n: any) -> () } = {}
+
+stages.Windup = function(model, root)
+	play(model, "FinalGoalDrop")
+	dust(root.Position - Vector3.new(0, 2.8, 0), 0.6)
+	sound("rbxasset://sounds/clickfast.wav", root, 0.4, 0.7)
+end
+
+stages.Kick = function(model, root)
+	stop(model, "FinalGoalDrop")
+	play(model, "FinalGoalKick")
+	sound("rbxasset://sounds/swordslash.wav", root, 0.5, 0.7)
+end
+
+-- Foot meets ball: short impact frame + hit-stop on the caster.
+stages.Launch = function(model, root, origin)
+	local o = origin :: Vector3
+	dust(o - Vector3.new(0, 1.2, 0), 1.0)
+	sound("rbxasset://sounds/bass.wav", root, 0.8, 1.3)
+	hitstop(model, "FinalGoalKick", 0.07)
+	if model == player.Character then
+		ImpactFrame.Flash(0.22, nil, model) -- red/black impact frame on the kicker at foot-meets-ball
+		ImpactFrame.Shake(2.4)
+		ImpactFrame.FovPunch(9, 0.25)
+	elseif nearMe(o, 40) then
+		ImpactFrame.Shake(0.9)
+	end
+end
+
+-- n = 2: the ball hit an enemy (bigger frame, shockwave ring and dust); n = 1: spent on the world.
+stages.Impact = function(model, root, pos, normal, n)
+	local p = pos :: Vector3
+	local nn = normal :: Vector3
+	dust(p, 1.4)
+	sound("rbxasset://sounds/kerplunk.wav", root, 0.8, 0.8)
+	if n ~= 2 then
+		return
+	end
+	ring(p + nn * 0.1, nn, 10, WHITE)
+	ring(p - Vector3.new(0, 1.6, 0), Vector3.yAxis, 12, Color3.fromRGB(215, 215, 220))
+	dust(p - Vector3.new(0, 1.8, 0), 2.0)
+	if nearMe(p, 45) then
+		ImpactFrame.Flash(0.36, nil, model) -- bigger red/black frame when the ball connects
+		ImpactFrame.Shake(4)
+	end
+end
+
+stages.End = function(model)
+	stop(model, "FinalGoalDrop")
+	stop(model, "FinalGoalKick")
+end
+
+Fx.OnClientEvent:Connect(
+	function(kind: unknown, model: unknown, id: unknown, stage: unknown, n: unknown, a: any, b: any)
+		if
+			kind ~= "Ability"
+			or id ~= ID
+			or typeof(model) ~= "Instance"
+			or type(stage) ~= "string"
+		then
+			return
+		end
+		if not model:IsA("Model") then
+			return
+		end
+		local root = model:FindFirstChild("HumanoidRootPart")
+		local handler = stages[stage]
+		if handler and root and root:IsA("BasePart") then
+			handler(model, root, a, b, n)
+		elseif stage == "End" then
+			stages.End(model, model :: any, nil, nil, nil)
+		end
+	end
+)

@@ -1,0 +1,17 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: CompeyDev/setup-rokit@v0.2.1
+      - run: stylua --check src tests
+      - run: selene generate-roblox-std && selene src
+      - run: rojo build -o build.rbxl
+      - run: lune run tests/config.test.luau
