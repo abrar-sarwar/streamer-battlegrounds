@@ -36,5 +36,9 @@ CombatService.RegisterAbility("gangsta_x3", require("./cuffem/GangstaX3"))
 CombatService.RegisterAbility("soundboard", require("./cuffem/Soundboard"))
 CombatService.RegisterAbility("deal_with_consequences", require("./cuffem/DealWithConsequences"))
 CombatService.RegisterAbility("gangsta_talking", require("./cuffem/GangstaTalking"))
+CombatService.RegisterAbility("river_monster", require("./cuffem/RiverMonster"))
+CombatService.RegisterAbility("toxic_fart", require("./cuffem/ToxicFart"))
+CombatService.RegisterAbility("papa_handsome", require("./cuffem/PapaHandsome"))
+CombatService.RegisterAbility("gangsta_or_monsta", require("./cuffem/GangstaOrMonsta"))
 
 return {}

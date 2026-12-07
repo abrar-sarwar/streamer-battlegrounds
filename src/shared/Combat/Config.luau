@@ -603,6 +603,7 @@ local Config = {
 			Reveal = 0.6,
 			ConeLength = 22,
 			ConeHalfAngleDeg = 40,
+			StrikeLength = 14, -- the double-handed shockwave is shorter than the fear cone
 			FearTime = 1.2, -- hard cap, never permanent
 			StrikeDelay = 0.4,
 			StrikeKnockback = 62,
