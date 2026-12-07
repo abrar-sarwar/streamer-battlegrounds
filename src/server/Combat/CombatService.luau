@@ -1427,7 +1427,16 @@ Remotes.Action.OnServerEvent:Connect(
 RunService.Heartbeat:Connect(function(dt: number)
 	local t = now()
 	for _, ent in entities do
-		if ent.Alive then
+		if ent.Alive and not ent.Root:IsDescendantOf(Workspace) and ent.Player then
+			-- the body fell into the void (parts destroyed) while the Humanoid lived: respawn instead of soft-locking
+			kill(ent)
+			task.spawn(function()
+				task.wait(1)
+				if ent.Player and ent.Player.Parent and ent.Player.Character == ent.Model then
+					ent.Player:LoadCharacter()
+				end
+			end)
+		elseif ent.Alive then
 			-- reconcile Roblox's own regen / stray writes: our Health value is the truth
 			local hh = ent.Humanoid.Health
 			if hh > ent.Health + 0.01 then
