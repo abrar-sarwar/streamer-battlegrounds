@@ -26,6 +26,8 @@ return table.freeze({
 	RadioStatic = ph("rbxasset://sounds/impact_water.mp3", 0.4, 2.2),
 	Breathing = ph("rbxasset://sounds/impact_water.mp3", 0.3, 0.35),
 	AwakenBoom = ph("rbxasset://sounds/bass.wav", 1.3, 0.35),
+	AwakenRumble = ph("rbxasset://sounds/bass.wav", 0.35, 0.26),
+	AwakenGlitch = ph("rbxasset://sounds/clickfast.wav", 0.6, 1.8),
 	-- awakened moves
 	GunCharge = ph("rbxasset://sounds/electronicpingshort.wav", 0.6, 0.6),
 	GunFire = ph("rbxasset://sounds/bass.wav", 1.3, 0.5),
@@ -34,6 +36,14 @@ return table.freeze({
 	AvalancheRumble = ph("rbxasset://sounds/bass.wav", 0.9, 0.3),
 	Debris = ph("rbxasset://sounds/kerplunk.wav", 0.7, 0.45),
 	Gulp = ph("rbxasset://sounds/impact_water.mp3", 1.0, 0.8),
+	-- Avalanche / Midnight Snack presentation
+	AvalancheCrack = ph("rbxasset://sounds/kerplunk.wav", 0.6, 0.35),
+	AvalancheLaunch = ph("rbxasset://sounds/bass.wav", 1.0, 0.45),
+	AvalancheImpact = ph("rbxasset://sounds/bass.wav", 1.4, 0.3),
+	SnackWhoosh = ph("rbxasset://sounds/swordlunge.wav", 0.8, 0.5),
+	SnackMiss = ph("rbxasset://sounds/clickfast.wav", 0.7, 0.4),
+	Burp = ph("rbxasset://sounds/impact_water.mp3", 1.0, 0.4),
+	Spit = ph("rbxasset://sounds/impact_water.mp3", 0.9, 1.5),
 	-- optional voice lines (hooks only)
 	VoiceBanned = NONE,
 	VoiceGun = NONE,

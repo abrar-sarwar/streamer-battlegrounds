@@ -2130,16 +2130,13 @@ return function(h: { [string]: any }): { [string]: any }
 			frames,
 			K(
 				1.26,
-				X(
-					AWAKE,
-					{
-						py = -0.44,
-						T = { -6, 6, 0 },
-						Hp = 6,
-						RA = { 44, 0, 24 },
-						LA = { 48, 0, -22 },
-					}
-				),
+				X(AWAKE, {
+					py = -0.44,
+					T = { -6, 6, 0 },
+					Hp = 6,
+					RA = { 44, 0, 24 },
+					LA = { 48, 0, -22 },
+				}),
 				"Recovery"
 			)
 		)

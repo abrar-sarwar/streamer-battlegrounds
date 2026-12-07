@@ -162,6 +162,11 @@ local Config = {
 			Ragdoll = 1.8,
 			Knockback = 95,
 			Recovery = 1.0,
+			AimTurnRate = 55, -- degrees per second the aim may slew while unlocked
+			Silence = 0.15, -- sound ducking right before the beam
+			BodySlack = 1.5, -- extra radius added to the beam hitbox for a victim's body
+			Recoil = 32, -- caster push speed backwards on firing
+			CameraFov = 12, -- degrees the caster's FOV narrows over the charge (local only)
 		},
 		Cow = {
 			Point = 0.45,
@@ -174,6 +179,14 @@ local Config = {
 			Ragdoll = 1.6,
 			Launch = 80,
 			MaxCarried = 4,
+			SpawnAhead = 6, -- cow starts this far in front of the caster
+			CenterHeight = 3, -- server collision box centre above the ground
+			Length = 9, -- collision box length along the run
+			Height = 7, -- collision box height
+			BodySlack = 1.5, -- extra radius added for a victim's body
+			CatchDamage = 8, -- damage on catch; the rest of the move's damage lands on the launch
+			Lift = 26, -- upward launch velocity at the final impact
+			Tick = 1 / 30, -- server simulation step
 		},
 		Avalanche = {
 			Crouch = 0.8,
@@ -191,6 +204,13 @@ local Config = {
 			WaveRagdoll = 1.4,
 			WaveKnockback = 58,
 			MaxRocks = 70,
+			WaveHeight = 9, -- victims higher than this above the ground are over the wave (jump it)
+			Rings = 5, -- cosmetic debris rings
+			Tail = 1.2, -- cosmetic tail after the wave ends before everything is retired
+			Recovery = 0.7, -- caster recovery after the landing
+			Knockback = 62, -- impact knockback
+			ImpactRagdoll = 1.0,
+			CameraFov = 16, -- caster-only FOV widening at the apex
 		},
 		Snack = {
 			Windup = 0.5,
@@ -204,6 +224,11 @@ local Config = {
 			SpitRagdoll = 1.8,
 			Heal = 8,
 			Damage = 60,
+			GrabSize = { 6.5, 7, 6.5 }, -- width, height (depth is GrabReach + 1)
+			SwallowAt = 0.6, -- seconds into the eat phase when the victim is gulped
+			FinishTime = 0.9, -- burp gesture after a kill
+			SpitRecovery = 0.7, -- caster recovery after spitting the victim out
+			SafetyRestore = 7, -- client safety timer: visibility and camera are always restored by then
 		},
 		-- Presentation toggles (client reads these; also exposed as player attributes by the dev panel).
 		ReducedShake = false,
