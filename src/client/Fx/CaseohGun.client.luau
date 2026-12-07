@@ -402,6 +402,26 @@ local function startRun(model: Model): Run?
 	return run
 end
 
+-- The animation alone cannot be trusted to aim the weapon (it pointed ~60 degrees off). While the gun is raised its
+-- weld is recomputed every frame so the barrel lies exactly along the caster's facing, held at the right hand.
+local function aimedC0(run: Run, jitter: Vector3): CFrame?
+	local weld = run.Weld
+	local hand = if weld then weld.Part0 else nil
+	local root = run.Model:FindFirstChild("HumanoidRootPart")
+	if not weld or not hand or not root or not root:IsA("BasePart") then
+		return nil
+	end
+	local lv = root.CFrame.LookVector
+	local flat = Vector3.new(lv.X, 0, lv.Z)
+	if flat.Magnitude < 1e-3 then
+		return nil
+	end
+	local fwd = flat.Unit
+	local target = CFrame.lookAt(hand.Position, hand.Position + fwd)
+		* CFrame.new(jitter + Vector3.new(0, 0.8, -0.9))
+	return hand.CFrame:Inverse() * target
+end
+
 -- ───────────── charge visuals ─────────────
 local function muzzleCF(run: Run): CFrame?
 	local h = run.Handle
@@ -495,7 +515,8 @@ local function startCharge(run: Run, seconds: number)
 		-- subtle arm recoil/tremble that grows with the charge
 		if run.Weld then
 			local a = 0.02 + 0.1 * ease
-			run.Weld.C0 = GRIP * CFrame.new((math.random() - 0.5) * a, (math.random() - 0.5) * a, 0)
+			local jitter = Vector3.new((math.random() - 0.5) * a, (math.random() - 0.5) * a, 0)
+			run.Weld.C0 = aimedC0(run, jitter) or (GRIP * CFrame.new(jitter))
 		end
 		if isMe then
 			local cam = Workspace.CurrentCamera
@@ -823,6 +844,19 @@ stages.Peak = function(model, root, seconds)
 		run.Conn:Disconnect()
 		run.Conn = nil
 	end
+	-- keep the barrel glued to his facing for the rest of the move (recoil jitter while the barrage is firing)
+	run.Conn = RunService.RenderStepped:Connect(function()
+		local amt = if firing[model] then 0.07 else 0
+		local jitter = Vector3.new(
+			(math.random() - 0.5) * amt,
+			(math.random() - 0.5) * amt,
+			(math.random() - 0.5) * amt
+		)
+		local c0 = aimedC0(run, jitter)
+		if c0 and run.Weld then
+			run.Weld.C0 = c0
+		end
+	end)
 	local core = run.Core
 	if core then
 		core.Size = Vector3.one * 2.0

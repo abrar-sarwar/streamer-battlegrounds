@@ -180,7 +180,8 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 			planted()
 			-- he keeps aiming: the player's own camera turns the (client-owned) body while he is planted
 			local base = CombatService.FlatLook(ent.Root)
-			local origin = ent.Root.Position + base * 2.6 + Vector3.new(0, 1.3, 0)
+			-- the muzzle is about 7 studs out in front of him (client weapon geometry), so shots start there
+			local origin = ent.Root.Position + base * 6.5 + Vector3.new(0, 0.8, 0)
 			local seed = math.random(1, 2 ^ 30)
 			fx("Ability", ent.Model, id, "Burst", origin, base, seed, big)
 			resolveBurst(origin, base, seed)
