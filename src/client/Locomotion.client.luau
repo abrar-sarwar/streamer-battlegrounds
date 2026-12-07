@@ -94,6 +94,7 @@ type Ctl = {
 	moving: boolean,
 	weights: { [string]: number },
 	rates: { [string]: number },
+	resolved: { [string]: string }, -- base clip name -> the clip actually used (form variants)
 }
 local frameDt = 1 / 60
 local BLEND_RATE = 9 -- weight chase speed (1/s): ~0.25s to settle, so changing speed/direction never pops
@@ -102,7 +103,7 @@ local controllers: { [Humanoid]: Ctl } = setmetatable({}, { __mode = "k" }) :: a
 local function getCtl(hum: Humanoid): Ctl
 	local c = controllers[hum]
 	if not c then
-		c = { tracks = {}, moving = false, weights = {}, rates = {} }
+		c = { tracks = {}, moving = false, weights = {}, rates = {}, resolved = {} }
 		controllers[hum] = c
 	end
 	return c :: Ctl
@@ -110,7 +111,24 @@ end
 
 local function getTrack(hum: Humanoid, name: string): AnimationTrack?
 	local ctl = getCtl(hum)
+	local base = name
 	name = Clips.ForStreamer(hum.Parent and hum.Parent:GetAttribute("StreamerId"), name)
+	-- form variants (Cuffem's monster form): "<clip>_Monster" is used while CuffemForm == "Monster"
+	if
+		hum.Parent
+		and hum.Parent:GetAttribute("CuffemForm") == "Monster"
+		and Clips.Defs[name .. "_Monster"]
+	then
+		name ..= "_Monster"
+	end
+	local prev = ctl.resolved[base]
+	if prev and prev ~= name then
+		local pt = ctl.tracks[prev]
+		if pt and pt.IsPlaying then
+			pt:Stop(0.2)
+		end
+	end
+	ctl.resolved[base] = name
 	local t = ctl.tracks[name]
 	if t then
 		return t

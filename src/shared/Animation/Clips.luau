@@ -5254,6 +5254,24 @@ for name, def in KaiClips({
 	DEFS["kai_cenat_" .. name] = def
 end
 
+local CuffemClips = require("./CuffemClips")
+for name, def in CuffemClips({
+	F = F,
+	I = I,
+	mk = mk,
+	S = S,
+	gait = gait,
+	STAND = STAND,
+	legSolve = legSolve,
+	LIN = LIN,
+	TAU = TAU,
+	CUBIC = CUBIC,
+	OUT = OUT,
+	A4 = A4,
+}) do
+	DEFS["cuffem_" .. name] = def
+end
+
 Clips.Defs = DEFS
 
 -- Resolves a generic clip name to the streamer's own version when one exists ("caseoh_M1_1"), else the shared one.

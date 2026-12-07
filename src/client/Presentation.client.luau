@@ -23,6 +23,9 @@ local cache: { [Model]: { [string]: AnimationTrack } } = setmetatable({}, { __mo
 
 local function getTrack(model: Model, name: string): AnimationTrack?
 	name = Clips.ForStreamer(model:GetAttribute("StreamerId"), name)
+	if model:GetAttribute("CuffemForm") == "Monster" and Clips.Defs[name .. "_Monster"] then
+		name ..= "_Monster" -- Cuffem's awakened form has its own M1 chain
+	end
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	if not hum then
 		return nil
