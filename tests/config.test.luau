@@ -179,4 +179,24 @@ near(Config.CaseOh.Perfect.NormalDamage, 12, "perfect impact normal damage")
 near(Config.CaseOh.Perfect.PerfectDamage, 24, "perfect impact perfect damage")
 near(Config.CaseOh.Perfect.WindowMs, 150, "perfect window")
 
+-- Gun barrage: per-victim budget is exactly the ability damage, and the stream cannot out-run it
+local g = Config.CaseOh.Gun
+local gunAbility
+for _, a in caseoh.Awakened do
+	if a.Id == "i_got_a_gun" then
+		gunAbility = a
+	end
+end
+check(gunAbility ~= nil, "gun ability exists")
+near(
+	gunAbility.Hits[1] / g.TargetHits * g.TargetHits,
+	gunAbility.Damage,
+	"gun budget sums to ability damage"
+)
+check(g.BarrageTime >= 10, "barrage lasts at least 10 s")
+check(
+	g.TargetHits * g.HitInterval <= g.BarrageTime + 0.5,
+	"hit interval lets the whole budget land within the barrage"
+)
+
 print(`config/combat tests passed ({passed} checks)`)
