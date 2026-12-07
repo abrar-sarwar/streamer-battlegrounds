@@ -418,18 +418,21 @@ local function groundBelow(root: BasePart): Vector3
 end
 
 -- ───────────── per-ability stage handlers ─────────────
-type Stage = (model: Model, root: BasePart, a: any, b: any) -> ()
+type Stage = (model: Model, root: BasePart, a: any, b: any, c: any) -> ()
 local abilities: { [string]: { [string]: Stage } } = {}
 
 -- EARTHQUAKE ----------------------------------------------------------------------------------------
 local quake: { [string]: Stage } = {}
 abilities.earthquake = quake
 
-quake.Windup = function(model, root)
+quake.Windup = function(model, root, combo)
 	play(model, "EarthquakeStomp")
+	if combo == true then
+		energyBurst(root.Position, 6, Color3.fromRGB(255, 190, 80), 12) -- combo-boosted: the slam is charged
+	end
 	-- dust gathers inward under his feet for the 0.9 s foot raise
 	task.spawn(function()
-		for i = 1, 5 do
+		for i = 1, 2 do
 			if not root.Parent then
 				return
 			end
@@ -441,12 +444,12 @@ quake.Windup = function(model, root)
 					+ Vector3.new(0, 0.5, 0)
 				puff(from, 1.6 + k * 0.4, DUST, 0.4, 0.8)
 			end
-			task.wait(0.18)
+			task.wait(0.1)
 		end
 	end)
 end
 
-quake.Stomp = function(_model, root, pos, radius)
+quake.Stomp = function(_model, root, pos, radius, combo)
 	local p = if typeof(pos) == "Vector3" then pos else groundBelow(root)
 	local r = if type(radius) == "number"
 		then math.clamp(radius, 4, 40)
@@ -458,7 +461,12 @@ quake.Stomp = function(_model, root, pos, radius)
 	dustRing(p, r * 0.7, 8, 5)
 	soundAt(Audio.Slam, p, 1, 1)
 	soundAt(Audio.Debris, p, 0.7, 1)
-	shakeAt(p, 5)
+	shakeAt(p, if combo == true then 8 else 5)
+	if combo == true then
+		groundRing(p, r * 1.15, Color3.fromRGB(255, 170, 60), 0.5, 0.6)
+		rocks(p, 9, r, 9)
+		cracks(p, 9, r * 1.1)
+	end
 end
 
 quake.End = function(model)
@@ -503,8 +511,19 @@ banned.Slam = function(_model, root, n, pos)
 	groundRing(p, if second then 9 else 7, Color3.fromRGB(232, 214, 186), 0.35, 0.4)
 	cracks(p, if second then 7 else 5, if second then 7 else 5)
 	rocks(p, if second then 7 else 5, 5, 4)
-	soundAt(Audio.Slam, p, if second then 1 else 0.85, if second then 0.95 else 1.1)
-	shakeAt(p, if second then 4 else 3)
+	-- layered "that hurt" impact: deep slam + meaty punch + a high crack, and a short freeze on both bodies
+	soundAt(Audio.Slam, p, if second then 1 else 0.85, if second then 0.9 else 1.05)
+	soundAt(Audio.PunchHeavy, p, 1, if second then 0.7 else 0.85)
+	soundAt(Audio.Punch, p, 0.9, 1.5)
+	energyBurst(
+		p + Vector3.new(0, 1.5, 0),
+		if second then 5 else 4,
+		Color3.fromRGB(255, 150, 70),
+		10
+	)
+	shakeAt(p, if second then 6 else 4.5)
+	local v = grabbed[_model]
+	slowAnim(if v then { _model, v } else { _model }, 0.08, if second then 0.14 else 0.1)
 end
 
 banned.Lift = function(model)
@@ -519,9 +538,21 @@ banned.Throw = function(model, root)
 	local involved = mine ~= nil and (mine == model or mine == victim)
 	local pos = root.Position
 	if involved or distToMe(pos) < 40 then
-		shakeAt(if involved then (myRoot() :: BasePart).Position else pos, 2.6)
+		shakeAt(if involved then (myRoot() :: BasePart).Position else pos, 7)
 	end
-	soundAt(Audio.PunchHeavy, pos, 1, 0.8)
+	-- the final punch: bass boom + crack, big shake and a full impact frame on the victim
+	soundAt(Audio.PerfectImpact, pos, 1, 1.2)
+	soundAt(Audio.PunchHeavy, pos, 1.2, 0.6)
+	soundAt(Audio.Punch, pos, 1, 1.8)
+	local focus = victim or model
+	energyBurst(pos + Vector3.new(0, 1.5, 0), 7, Color3.fromRGB(255, 255, 255), 16)
+	slowAnim({ model, focus }, 0.05, 0.16)
+	if involved and canFlash(pos, 80) then
+		ImpactFrame.Hit(2, focus)
+		ImpactFrame.FovPunch(10, 0.3)
+	elseif canFlash(pos, 40) then
+		ImpactFrame.Flash(0.2, nil, focus)
+	end
 end
 
 banned.End = function(model)
@@ -761,7 +792,7 @@ local function isCaseoh(m: unknown): boolean
 	return typeof(m) == "Instance" and m:IsA("Model") and m:GetAttribute("StreamerId") == STREAMER
 end
 
-local function onAbility(model: unknown, id: unknown, stage: unknown, a: any, b: any)
+local function onAbility(model: unknown, id: unknown, stage: unknown, a: any, b: any, c: any)
 	if not isCaseoh(model) or type(id) ~= "string" or type(stage) ~= "string" then
 		return
 	end
@@ -773,9 +804,9 @@ local function onAbility(model: unknown, id: unknown, stage: unknown, a: any, b:
 	end
 	local root = m:FindFirstChild("HumanoidRootPart")
 	if root and root:IsA("BasePart") then
-		handler(m, root, a, b)
+		handler(m, root, a, b, c)
 	elseif stage == "End" then
-		handler(m, m :: any, nil, nil)
+		handler(m, m :: any, nil, nil, nil)
 	end
 end
 

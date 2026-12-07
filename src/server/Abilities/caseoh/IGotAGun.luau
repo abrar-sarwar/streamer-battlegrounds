@@ -1,17 +1,18 @@
 --!strict
--- I GOT A GUN! (Awakened slot 1): a long, punishable charge, then one massive beam.
+-- I GOT A GUN! (Awakened slot 1): a punishable charge, then a 10 s BARRAGE of shots raining from everywhere.
 -- Timeline: Reveal (weapon appears) -> Charge (aim may slew slowly, then is FROZEN for the last Gun.AimLock s)
--- -> Peak (Gun.Release s of silence + flash) -> Fire (beam hitbox, hit each target once) -> Recovery -> Idle.
--- Interrupting the caster (stun, ragdoll, grab, death) cancels the whole move before the beam: no damage.
+-- -> Peak (silence + flash) -> Barrage (Volley events, blasts, Finale knock-away) -> Recovery -> Idle.
+-- Interrupting the caster (stun, ragdoll, grab, death) cancels the move; shots already in flight still land.
 --
 -- Fx events (CombatService.Fx("Ability", model, "i_got_a_gun", stage, ...extra)):
 --   "Reveal", seconds
 --   "Charge", seconds (whole charge), lockAfter (seconds into the charge when the aim freezes), aim (Vector3)
 --   "Lock",   aim (Vector3, final direction; the beam goes exactly this way)
 --   "Peak",   seconds (silence + flash window before the beam)
---   "Fire",   origin (Vector3), aim (Vector3), length (studs, wall-truncated), width (studs), hitCount
+--   "Barrage", seconds, arenaRadius
+--   "Volley", points ({Vector3}, ground blast centres), landServerTime
+--   "Finale", origin (Vector3), radius
 --   "End",    cancelled (boolean)
--- Hitbox = cylinder of diameter BeamWidth (+ BodySlack on the victim) and length `length`, same numbers sent to clients.
 local Workspace = game:GetService("Workspace")
 
 local CombatService = require("../../Combat/CombatService")
@@ -89,68 +90,128 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		ent.Root.AssemblyLinearVelocity = Vector3.new(0, math.min(v.Y, 0), 0)
 	end
 
-	local function fire()
-		local origin = ent.Root.Position + aim * 2
-		-- the beam stops at solid world geometry (visual and hitbox share this length)
+	-- BARRAGE: for BarrageTime seconds volleys of shots are telegraphed at ground points all over the arena and land
+	-- ShotDelay later. Targets are chosen when the volley is fired (never tracked afterwards), so every shot is
+	-- dodgeable. Each victim's budget (hits[1] split in TargetHits chunks) caps total damage; HitInterval prevents
+	-- a single overlapping blast cluster from stacking hits.
+	local groundParams = RaycastParams.new()
+	groundParams.FilterType = Enum.RaycastFilterType.Exclude
+	local function groundAt(x: number, y: number, z: number): Vector3
 		local skip: { Instance } = {}
 		for model in CombatService.All() do
 			table.insert(skip, model)
 		end
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-		params.FilterDescendantsInstances = skip
-		params.RespectCanCollide = true
-		local length: number = cfg.BeamLength
-		local wall = Workspace:Raycast(origin, aim * cfg.BeamLength, params)
-		if wall and math.abs(wall.Normal.Y) < 0.7 then
-			length = math.max(wall.Distance, 6)
-		end
-		local width: number = cfg.BeamWidth
-		local cf = CFrame.lookAt(origin, origin + aim)
-		if CombatService.ShowHitboxes then
-			fx("Hitbox", cf * CFrame.new(0, 0, -length / 2), Vector3.new(width, width, length))
-		end
+		groundParams.FilterDescendantsInstances = skip
+		local r =
+			Workspace:Raycast(Vector3.new(x, y + 40, z), Vector3.new(0, -120, 0), groundParams)
+		return if r then r.Position else Vector3.new(x, y - 3, z)
+	end
 
-		local radius = width / 2 + cfg.BodySlack
-		local victims: { CombatService.Entity } = {}
-		local seen: { [CombatService.Entity]: boolean } = {}
-		for _, e in CombatService.All() do
-			if e ~= ent and e.Alive and not seen[e] then
-				local p = cf:PointToObjectSpace(e.Root.Position)
-				if
-					p.Z <= 1
-					and p.Z >= -length - 1
-					and math.sqrt(p.X * p.X + p.Y * p.Y) <= radius
-				then
-					seen[e] = true
-					table.insert(victims, e)
+	local dealt: { [CombatService.Entity]: { N: number, Last: number } } = {}
+	local perHit: number = hits[1] / cfg.TargetHits
+	local function land(points: { Vector3 })
+		for _, pt in points do
+			for _, e in CombatService.All() do
+				if e ~= ent and e.Alive then
+					local off = e.Root.Position - pt
+					local flat = Vector3.new(off.X, 0, off.Z)
+					if
+						flat.Magnitude <= cfg.BlastRadius + cfg.BodySlack
+						and math.abs(off.Y) <= 9
+					then
+						local rec = dealt[e]
+						if not rec then
+							rec = { N = 0, Last = -1e9 }
+							dealt[e] = rec
+						end
+						local now = CombatService.Now()
+						if rec.N < cfg.TargetHits and now - rec.Last >= cfg.HitInterval then
+							rec.N += 1
+							rec.Last = now
+							local dir = if flat.Magnitude > 1e-3 then flat.Unit else aim
+							CombatService.ApplyHit(ent, e, {
+								Base = perHit,
+								Bonus = bonus,
+								Direction = dir,
+								Kind = id,
+								Strength = 0.5,
+								Velocity = dir * 14,
+								PushTime = 0.12,
+								Brake = true,
+								Uncounterable = true,
+							})
+						end
+					end
 				end
 			end
 		end
+	end
 
-		fx("Ability", ent.Model, id, "Fire", origin, aim, length, width, #victims)
-		CombatService.Push(ent, -aim * cfg.Recoil, 0.18, true)
-		for _, v in victims do
-			CombatService.ApplyHit(ent, v, {
-				Base = hits[1],
-				Bonus = bonus,
-				Direction = aim,
-				Kind = id,
-				Strength = 2,
-				Ragdoll = cfg.Ragdoll,
-				Velocity = aim * cfg.Knockback + Vector3.new(0, 22, 0),
-				PushTime = 0.5,
-				Uncounterable = true,
-			})
+	local function barrage(): boolean
+		local origin = ent.Root.Position
+		fx("Ability", ent.Model, id, "Barrage", cfg.BarrageTime, cfg.ArenaRadius)
+		local t0 = os.clock()
+		local nextVolley = t0
+		while os.clock() - t0 < cfg.BarrageTime do
+			task.wait(TICK)
+			if not alive() then
+				return false
+			end
+			hold()
+			planted()
+			freeze(0)
+			if os.clock() >= nextVolley then
+				nextVolley += cfg.VolleyInterval
+				local enemies: { CombatService.Entity } = {}
+				for _, e in CombatService.All() do
+					if
+						e ~= ent
+						and e.Alive
+						and (e.Root.Position - origin).Magnitude <= cfg.ArenaRadius
+					then
+						table.insert(enemies, e)
+					end
+				end
+				local pts: { Vector3 } = {}
+				for n = 1, cfg.ShotsPerVolley do
+					local x, z
+					if n == 1 and #enemies > 0 then
+						local at = enemies[math.random(1, #enemies)].Root.Position -- snapshot: lands where he WAS
+						x, z = at.X, at.Z
+					else
+						local ang = math.random() * math.pi * 2
+						local rad = math.sqrt(math.random()) * cfg.ArenaRadius
+						rad = math.max(rad, 8)
+						x, z = origin.X + math.cos(ang) * rad, origin.Z + math.sin(ang) * rad
+					end
+					table.insert(pts, groundAt(x, origin.Y, z))
+				end
+				fx("Ability", ent.Model, id, "Volley", pts, CombatService.Now() + cfg.ShotDelay)
+				task.delay(cfg.ShotDelay, land, pts)
+			end
 		end
-		if CombatService.OnBoxImpact then
-			CombatService.OnBoxImpact(
-				cf * CFrame.new(0, 0, -length / 2),
-				Vector3.new(width, width, length),
-				aim,
-				2
-			)
+		-- finale: one last wave knocks everyone near him down and away (no damage: the budget is spent by the barrage)
+		fx("Ability", ent.Model, id, "Finale", origin, cfg.FinaleRadius)
+		for _, e in CombatService.All() do
+			if e ~= ent and e.Alive then
+				local off = e.Root.Position - origin
+				local flat = Vector3.new(off.X, 0, off.Z)
+				if flat.Magnitude <= cfg.FinaleRadius then
+					local dir = if flat.Magnitude > 1e-3 then flat.Unit else aim
+					CombatService.ApplyHit(ent, e, {
+						Base = 0,
+						Direction = dir,
+						Kind = id .. "_finale",
+						Strength = 2,
+						Ragdoll = cfg.FinaleRagdoll,
+						Velocity = dir * cfg.FinaleKnockback + Vector3.new(0, 18, 0),
+						PushTime = 0.4,
+						Uncounterable = true,
+					})
+				end
+			end
 		end
+		return true
 	end
 
 	local function body()
@@ -178,9 +239,12 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		if not alive() then
 			return
 		end
-		fire()
-		cancelled = false
-		waitFor(cfg.Recovery)
+		cancelled = false -- the barrage is under way: from here on it only ends by finishing or by the caster being stopped
+		if barrage() then
+			waitFor(cfg.Recovery)
+		else
+			cancelled = true
+		end
 	end
 
 	task.spawn(function()

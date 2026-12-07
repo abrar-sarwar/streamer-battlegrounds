@@ -1,34 +1,78 @@
 --!strict
--- EARTHQUAKE (key 1): close-range ground stomp. Long visible wind-up (foot rises for Windup seconds) so opponents
--- can dash out; at the exact stomp frame every grounded enemy inside Radius is hit ONCE (one pass over a set),
--- ragdolled and knocked outward. Blockers block it like any ground attack (the hit direction is radial, so only a
--- blocker facing the stomp blocks). Interrupting the caster (stun/ragdoll/death) cancels it before the stomp.
+-- EARTHQUAKE (key 1): he crouches, leaps and slams the ground, a mini earthquake around the landing spot. Fast: the
+-- whole windup is Config.CaseOh.Earthquake.Windup (0.45 s) with a visible crouch tell. At impact every grounded enemy
+-- inside Radius is hit ONCE (a set pass), ragdolled and knocked outward.
+-- COMBO: landing the 4th M1 hit (finisher, uppercut or downslam) opens a ComboWindow; an Earthquake started inside it
+-- deals ComboDamageMult x damage and knocks enemies much farther. Blockers block it like any ground attack.
+-- Interrupting the caster (stun/ragdoll/death) cancels it; he is hittable throughout.
 local CombatService = require("../../Combat/CombatService")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Combat.Config)
+
+local lastFinisher: { [CombatService.Entity]: number } = setmetatable({}, { __mode = "k" }) :: any
+local FINISHERS = { M1_4 = true, Uppercut = true, Downslam = true }
+CombatService.Hit.Event:Connect(
+	function(attacker: CombatService.Entity?, _t: any, spec: any, result: any)
+		if attacker and FINISHERS[spec.Kind] and result.Hit and not result.Blocked then
+			lastFinisher[attacker] = CombatService.Now()
+		end
+	end
+)
 
 return function(ent: CombatService.Entity, ability: any, _ctx: any)
 	local cfg = Config.CaseOh.Earthquake
 	local seq = ent.Seq
-	CombatService.SetState(ent, "Casting", cfg.Windup + cfg.Recovery + 0.5)
+	CombatService.SetState(ent, "Casting", cfg.Windup + cfg.Recovery + 0.6)
 	CombatService.StartCooldown(ent, ability)
 	local bonus = CombatService.PassiveBonus(ent) -- single snapshot: no double application
 	local id: string = ability.Id
 	local fx = CombatService.Fx
+	local combo = CombatService.Now() - (lastFinisher[ent] or -1e9) <= cfg.ComboWindow
+	lastFinisher[ent] = nil -- one boosted use per finisher
 
 	local function alive(): boolean
 		return ent.Alive and ent.Seq == seq and ent.State == "Casting"
 	end
 
 	task.spawn(function()
-		fx("Ability", ent.Model, id, "Windup")
-		task.wait(cfg.Windup)
+		fx("Ability", ent.Model, id, "Windup", combo)
+		CombatService.TakeControl(ent)
+		task.wait(cfg.Crouch)
+		if not alive() then
+			fx("Ability", ent.Model, id, "End")
+			return
+		end
+		CombatService.Push(ent, Vector3.new(0, cfg.JumpSpeed, 0), 0.12) -- leap
+		task.wait(0.14)
+		if not alive() then
+			fx("Ability", ent.Model, id, "End")
+			return
+		end
+		CombatService.Push(ent, Vector3.new(0, -cfg.SlamSpeed, 0), 0.2) -- slam down
+		local t0 = os.clock()
+		local want = cfg.Windup - cfg.Crouch - 0.14
+		while alive() and os.clock() - t0 < want do
+			local floorY = CombatService.FloorUnder(ent)
+			if floorY and ent.Root.Position.Y - floorY < 3.6 and os.clock() - t0 > 0.04 then
+				break
+			end
+			task.wait()
+		end
 		if not alive() then
 			fx("Ability", ent.Model, id, "End")
 			return
 		end
 		local origin = ent.Root.Position
 		local floorY = CombatService.FloorUnder(ent) or (origin.Y - 3)
-		fx("Ability", ent.Model, id, "Stomp", Vector3.new(origin.X, floorY, origin.Z), cfg.Radius)
+		fx(
+			"Ability",
+			ent.Model,
+			id,
+			"Stomp",
+			Vector3.new(origin.X, floorY, origin.Z),
+			cfg.Radius,
+			combo
+		)
+		local base: number = ability.Hits[1] * (if combo then cfg.ComboDamageMult else 1)
 		for _, target in CombatService.All() do
 			if target ~= ent and target.Alive then
 				local off = target.Root.Position - origin
@@ -39,13 +83,16 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 						else CombatService.FlatLook(ent.Root)
 					local falloff = 1 - 0.4 * flat.Magnitude / cfg.Radius
 					CombatService.ApplyHit(ent, target, {
-						Base = ability.Hits[1],
+						Base = base,
 						Bonus = bonus,
 						Direction = dir,
 						Kind = id,
-						Strength = 1.3,
-						Ragdoll = cfg.Ragdoll,
-						Velocity = dir * cfg.Knockback * falloff + Vector3.new(0, cfg.Lift, 0),
+						Strength = if combo then 2 else 1.3,
+						Ragdoll = if combo then cfg.ComboRagdoll else cfg.Ragdoll,
+						Velocity = dir
+								* (if combo then cfg.ComboKnockback else cfg.Knockback)
+								* falloff
+							+ Vector3.new(0, if combo then cfg.ComboLift else cfg.Lift, 0),
 						PushTime = 0.3,
 					})
 				end

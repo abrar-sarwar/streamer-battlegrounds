@@ -135,7 +135,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 				Bonus = bonus,
 				Direction = CombatService.FlatLook(ent.Root),
 				Kind = id .. "_" .. n,
-				Strength = 1.4,
+				Strength = 1.8,
 				Uncounterable = true, -- the grab is already in progress
 			})
 		end
@@ -192,7 +192,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 				Bonus = bonus,
 				Direction = look,
 				Kind = id .. "_throw",
-				Strength = 1.6,
+				Strength = 2.2,
 				Uncounterable = true,
 				Ragdoll = cfg.ThrowRagdoll,
 				Velocity = look * cfg.ThrowSpeed + Vector3.new(0, 14, 0),

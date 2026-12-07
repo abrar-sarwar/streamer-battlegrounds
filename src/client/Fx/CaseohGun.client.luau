@@ -1,7 +1,7 @@
 --!strict
 -- I GOT A GUN! client presentation (cosmetic only; the server decides aim lock, hitbox and damage).
 -- Events (Remotes.Fx "Ability", model, "i_got_a_gun", stage, ...):
---   Reveal(seconds) Charge(seconds, lockAfter, aim) Lock(aim) Peak(seconds) Fire(origin, aim, length, width, hitCount) End(cancelled)
+--   Reveal(seconds) Charge(seconds, lockAfter, aim) Lock(aim) Peak(seconds) Barrage(seconds, radius) Volley(points, landTime) Finale(origin, radius) End(cancelled)
 -- The weapon is a handful of client-side parts welded to the right hand for every viewer, removed on End,
 -- death, character change or a safety timeout. Camera: only the caster's FieldOfView narrows (restored on End).
 local Debris = game:GetService("Debris")
@@ -348,11 +348,14 @@ local function startRun(model: Model): Run?
 		end
 	end)
 	-- safety net if the End event is lost
-	task.delay(cfg.Reveal + cfg.Charge + cfg.Release + cfg.Recovery + 3, function()
-		if runs[model] == run then
-			cleanup(model, true)
+	task.delay(
+		cfg.Reveal + cfg.Charge + cfg.Release + cfg.BarrageTime + cfg.Recovery + 3,
+		function()
+			if runs[model] == run then
+				cleanup(model, true)
+			end
 		end
-	end)
+	)
 	buildWeapon(run, hand)
 	return run
 end
@@ -505,109 +508,207 @@ local function startCharge(run: Run, seconds: number)
 	end)
 end
 
--- ───────────── beam ─────────────
-local function beamVisual(origin: Vector3, aim: Vector3, length: number, width: number)
-	local mid = origin + aim * (length / 2)
-	local base = CFrame.lookAt(mid, mid + aim) * CFrame.Angles(0, math.pi / 2, 0) -- cylinder X axis along the beam
-	-- outer shell = exactly the hitbox width; collapses and fades
-	local outer = effectPart(mid, Vector3.new(length, width, width), CYAN, Enum.PartType.Cylinder)
-	outer.CFrame = base
-	outer.Transparency = 0.45
-	local core = effectPart(
-		mid,
-		Vector3.new(length, width * 0.5, width * 0.5),
-		WHITE,
-		Enum.PartType.Cylinder
-	)
-	core.CFrame = base
-	core.Transparency = 0.05
-	TweenService:Create(
-		outer,
-		TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-		{ Size = Vector3.new(length, 0.5, 0.5), Transparency = 1 }
-	):Play()
-	TweenService:Create(
-		core,
-		TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-		{ Size = Vector3.new(length, 0.2, 0.2), Transparency = 1 }
-	):Play()
-	Debris:AddItem(outer, 0.8)
-	Debris:AddItem(core, 0.5)
-	-- faint residual trail that lingers a little longer
-	local trail = effectPart(mid, Vector3.new(length, 0.35, 0.35), CYAN, Enum.PartType.Cylinder)
-	trail.CFrame = base
-	trail.Transparency = 0.7
-	TweenService:Create(trail, TweenInfo.new(1.4), { Transparency = 1 }):Play()
-	Debris:AddItem(trail, 1.5)
-end
+-- ───────────── barrage (pooled, one RenderStepped loop, no per-frame instance creation) ─────────────
+-- Kinds: tracer (a shot flying from the sky dome to its ground point, arrives exactly at the landing time),
+-- warn (telegraph ring that closes in), boom (blast sphere), streak (cosmetic sky streaks that fill the screen;
+-- they never touch the ground, so they cannot be mistaken for a damaging shot).
+local POOL = 150
+local pool: { Part } = {}
+local free: { Part } = {}
+local poolFolder: Folder? = nil
+type Fxe = {
+	Kind: string,
+	Part: Part,
+	T0: number,
+	Dur: number,
+	A: Vector3,
+	B: Vector3,
+	Size: number,
+	Color: Color3,
+}
+local live: { Fxe } = {}
+local loopConn: RBXScriptConnection? = nil
+local barrages: { [Model]: { Untill: number, Center: Vector3, Radius: number, Next: number } } = {}
 
--- Cracked strip along the beam path and a bounded spray of small debris. Local, purely cosmetic.
-local function destruction(origin: Vector3, aim: Vector3, length: number, width: number)
-	if distanceTo(origin + aim * (length / 2)) > length / 2 + 120 then
+local function ensurePool()
+	if poolFolder and poolFolder.Parent then
 		return
 	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	local skip: { Instance } = {}
-	for _, pl in Players:GetPlayers() do
-		if pl.Character then
-			table.insert(skip, pl.Character)
+	local f = Instance.new("Folder")
+	f.Name = "CaseohBarrageFx"
+	f.Parent = Workspace
+	poolFolder = f
+	table.clear(pool)
+	table.clear(free)
+	table.clear(live)
+	for _ = 1, POOL do
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Material = Enum.Material.Neon
+		p.Transparency = 1
+		p.Size = Vector3.one * 0.2
+		p.CFrame = CFrame.new(0, -500, 0)
+		p.Parent = f
+		table.insert(pool, p)
+		table.insert(free, p)
+	end
+end
+
+local function release(e: Fxe)
+	e.Part.Transparency = 1
+	e.Part.CFrame = CFrame.new(0, -500, 0)
+	table.insert(free, e.Part)
+end
+
+local function spawnFx(
+	kind: string,
+	a: Vector3,
+	b: Vector3,
+	dur: number,
+	size: number,
+	color: Color3,
+	shape: Enum.PartType
+): Fxe?
+	ensurePool()
+	local p = table.remove(free)
+	if not p then
+		return nil -- pool exhausted: drop the cosmetic, never allocate more
+	end
+	p.Shape = shape
+	p.Color = color
+	local e: Fxe = {
+		Kind = kind,
+		Part = p,
+		T0 = os.clock(),
+		Dur = dur,
+		A = a,
+		B = b,
+		Size = size,
+		Color = color,
+	}
+	table.insert(live, e)
+	return e
+end
+
+local lastShake = 0
+local boomCount = 0
+local function stepFx(now: number)
+	for i = #live, 1, -1 do
+		local e = live[i]
+		local u = (now - e.T0) / e.Dur
+		local p = e.Part
+		if u >= 1 then
+			if e.Kind == "tracer" then
+				-- arrival: blast sphere + warn removal handled by their own entries; spawn the boom here
+				local bm = spawnFx("boom", e.B, e.B, 0.38, e.Size, e.Color, Enum.PartType.Ball)
+				if bm then
+					bm.Part.Transparency = 0.2
+				end
+				boomCount += 1
+				if boomCount % 3 == 0 and distanceTo(e.B) < 90 then
+					playSound("GunFire", p, 0.25, 1.5 + math.random() * 0.8)
+				end
+				if now - lastShake > 0.14 and distanceTo(e.B) < 28 then
+					lastShake = now
+					shake(e.B, 0.55)
+				end
+			end
+			release(e)
+			table.remove(live, i)
+		elseif e.Kind == "tracer" then
+			local pos = e.A:Lerp(e.B, u * u) -- accelerates into the ground
+			local dir = (e.B - e.A).Unit
+			p.Size = Vector3.new(0.7, 0.7, 11)
+			p.CFrame = CFrame.lookAt(pos, pos + dir)
+			p.Transparency = 0.05
+		elseif e.Kind == "streak" then
+			local pos = e.A:Lerp(e.B, u)
+			local dir = (e.B - e.A).Unit
+			p.Size = Vector3.new(0.35, 0.35, 16)
+			p.CFrame = CFrame.lookAt(pos, pos + dir)
+			p.Transparency = 0.2 + 0.8 * u * u
+		elseif e.Kind == "warn" then
+			local d = e.Size * 2 * (1.7 - 0.7 * u)
+			p.Size = Vector3.new(0.15, d, d)
+			p.CFrame = CFrame.new(e.A + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+			p.Transparency = 0.7 - 0.35 * u
+		else -- boom
+			local d = e.Size * 2 * (0.4 + 0.9 * math.sqrt(u))
+			p.Size = Vector3.one * d
+			p.CFrame = CFrame.new(e.A + Vector3.new(0, d * 0.25, 0))
+			p.Transparency = 0.2 + 0.8 * u
 		end
 	end
-	params.FilterDescendantsInstances = skip
-	local right = Vector3.new(-aim.Z, 0, aim.X)
-	local pieces = 0
-	local segments = math.min(10, math.floor(length / 14))
-	for i = 1, segments do
-		local at = origin + aim * (i * length / (segments + 1))
-		local hit = Workspace:Raycast(at + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
-		if hit and hit.Normal.Y > 0.7 then
-			local pos = hit.Position
-			local seg = effectPart(
-				pos,
-				Vector3.new(width * 0.8, 0.12, length / (segments + 1)),
-				Color3.fromRGB(25, 22, 24),
-				nil
-			)
-			seg.Material = Enum.Material.Slate
-			seg.CFrame =
-				CFrame.lookAt(pos + Vector3.new(0, 0.07, 0), pos + aim + Vector3.new(0, 0.07, 0))
-			seg.Transparency = 0.1
-			TweenService
-				:Create(seg, TweenInfo.new(1.5, Enum.EasingStyle.Linear), { Transparency = 1 })
-				:Play()
-			Debris:AddItem(seg, 4.5)
-			-- two thin crack lines
-			for k = -1, 1, 2 do
-				local line =
-					effectPart(pos, Vector3.new(0.18, 0.1, 5), Color3.fromRGB(15, 12, 14), nil)
-				line.Material = Enum.Material.Slate
-				local lp = pos + right * (k * width * 0.4) + Vector3.new(0, 0.09, 0)
-				line.CFrame = CFrame.lookAt(lp, lp + (aim + right * k * 0.4))
-				TweenService:Create(line, TweenInfo.new(2.0), { Transparency = 1 }):Play()
-				Debris:AddItem(line, 2.2)
-			end
-			if pieces < 22 then
-				for _ = 1, 2 do
-					pieces += 1
-					local d = Instance.new("Part")
-					d.Size = Vector3.one * (0.4 + math.random() * 0.7)
-					d.Color = Color3.fromRGB(110, 105, 100)
-					d.Material = Enum.Material.Slate
-					d.CanQuery = false
-					d.CanTouch = false
-					d.Position = pos + Vector3.new((math.random() - 0.5) * width, 0.6, 0)
-					d.AssemblyLinearVelocity = Vector3.new(
-						(math.random() - 0.5) * 26,
-						16 + math.random() * 20,
-						(math.random() - 0.5) * 26
-					) + aim * 18
-					d.Parent = Workspace
-					Debris:AddItem(d, 2.5)
+end
+
+local function ensureLoop()
+	if loopConn then
+		return
+	end
+	loopConn = RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		stepFx(now)
+		-- sky streaks around the viewer: fills the screen without any gameplay meaning
+		for model, b in barrages do
+			if now > b.Untill or not model.Parent then
+				barrages[model] = nil
+			elseif now >= b.Next then
+				b.Next = now + (if reducedFlash() then 0.12 else 0.045)
+				local cam = Workspace.CurrentCamera
+				if cam and (cam.CFrame.Position - b.Center).Magnitude < b.Radius + 60 then
+					local c = cam.CFrame.Position
+					local ang = math.random() * math.pi * 2
+					local r = 25 + math.random() * 55
+					local start = c
+						+ Vector3.new(math.cos(ang) * r, 18 + math.random() * 50, math.sin(ang) * r)
+					local ang2 = ang + (math.random() - 0.5) * 1.2
+					local stop2 = Vector3.new(
+						c.X + math.cos(ang2) * r * 0.5,
+						c.Y + 4 + math.random() * 22,
+						c.Z + math.sin(ang2) * r * 0.5
+					)
+					local col = if math.random() < 0.5 then CYAN else WHITE
+					spawnFx("streak", start, stop2, 0.28, 1, col, Enum.PartType.Block)
 				end
 			end
 		end
+		if next(barrages) == nil and #live == 0 and loopConn then
+			loopConn:Disconnect()
+			loopConn = nil
+		end
+	end)
+end
+
+local function addVolley(points: { Vector3 }, landTime: number)
+	if distanceTo(points[1] or Vector3.zero) > 200 then
+		return
 	end
+	ensureLoop()
+	local delay = math.max(landTime - Workspace:GetServerTimeNow(), 0.12)
+	for _, pt in points do
+		local radius = cfg.BlastRadius
+		spawnFx("warn", pt, pt, delay, radius, Color3.fromRGB(255, 90, 70), Enum.PartType.Cylinder)
+		-- from a random point of the sky dome around the target
+		local ang = math.random() * math.pi * 2
+		local from = pt
+			+ Vector3.new(
+				math.cos(ang) * (35 + math.random() * 55),
+				55 + math.random() * 55,
+				math.sin(ang) * (35 + math.random() * 55)
+			)
+		local color = if math.random() < 0.5 then CYAN else WHITE
+		spawnFx("tracer", from, pt, delay, radius, color, Enum.PartType.Block)
+	end
+end
+
+local function startBarrage(model: Model, center: Vector3, seconds: number, radius: number)
+	ensureLoop()
+	barrages[model] =
+		{ Untill = os.clock() + seconds + 0.5, Center = center, Radius = radius, Next = 0 }
 end
 
 local function screenFlash(strong: boolean)
@@ -703,41 +804,68 @@ stages.Peak = function(model, root, seconds)
 	end)
 end
 
-stages.Fire = function(model, root, origin, aim, length, width)
+stages.Barrage = function(model, root, seconds, radius)
 	local run = runs[model]
-	local o, a, l, w = origin :: Vector3, aim :: Vector3, length :: number, width :: number
-	beamVisual(o, a, l, w)
-	destruction(o, a, l, w)
 	local pos = if run then muzzlePos(run) else nil
 	if run then
 		stop(model, "GunCharge")
 		play(model, "GunFire")
 		task.delay(0.3, function()
 			if runs[model] == run then
-				play(model, "GunLower")
+				play(model, "GunCharge") -- keeps the weapon raised, shaking, for the whole barrage
 			end
 		end)
 		if run.Light then
-			run.Light.Brightness = 12
-			TweenService:Create(run.Light, TweenInfo.new(0.6), { Brightness = 0 }):Play()
+			run.Light.Brightness = 10
 		end
 		restoreFov(run)
-		if run.Handle then
-			playSound("GunFire", run.Handle, 1, 1)
-		end
-	else
-		playSound("GunFire", root, 1, 1)
 	end
-	local at = pos or o
-	shake(at, 5)
+	local at = pos or root.Position
+	playSound("GunFire", root, 1, 1)
+	shake(at, 4)
 	if model == player.Character then
 		ImpactFrame.FovPunch(if reducedShake() then 2 else 8, 0.4)
 	end
-	-- muzzle burst
 	local burst = effectPart(at, Vector3.one * 2, WHITE, Enum.PartType.Ball)
 	TweenService:Create(burst, TweenInfo.new(0.3), { Size = Vector3.one * 9, Transparency = 1 })
 		:Play()
 	Debris:AddItem(burst, 0.35)
+	startBarrage(model, root.Position, seconds :: number, radius :: number)
+end
+
+stages.Volley = function(_model, _root, points, landTime)
+	if type(points) == "table" and type(landTime) == "number" then
+		addVolley(points :: { Vector3 }, landTime)
+	end
+end
+
+stages.Finale = function(_model, _root, origin, radius)
+	local o = origin :: Vector3
+	local r = radius :: number
+	if distanceTo(o) < r + 80 then
+		screenFlash(not reducedFlash())
+		shake(o, 5)
+		for k = 1, 3 do
+			local ring = effectPart(
+				o + Vector3.new(0, 0.5, 0),
+				Vector3.new(0.4, 4, 4),
+				CYAN,
+				Enum.PartType.Cylinder
+			)
+			ring.CFrame = CFrame.new(o + Vector3.new(0, 0.5, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+			ring.Transparency = 0.3
+			TweenService:Create(
+				ring,
+				TweenInfo.new(0.5 + 0.12 * k, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{
+					Size = Vector3.new(0.4, r * 2 * (0.5 + 0.25 * k), r * 2 * (0.5 + 0.25 * k)),
+					Transparency = 1,
+				}
+			):Play()
+			Debris:AddItem(ring, 1.2)
+		end
+		playSound("GunFire", workspace.Terrain, 1.2, 0.5)
+	end
 end
 
 stages.End = function(model)

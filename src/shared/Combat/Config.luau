@@ -107,13 +107,21 @@ local Config = {
 		},
 		-- Normal moveset ---------------------------------------------------------------------------------
 		Earthquake = {
-			Windup = 0.9, -- foot raise to stomp: long enough to dash away
+			Windup = 0.45, -- crouch -> jump -> slam (impact exactly at this time; fast, readable crouch tell)
+			Crouch = 0.16,
+			JumpSpeed = 48, -- studs/s launch (about 6 studs of height)
+			SlamSpeed = 140,
+			ComboWindow = 3.5, -- after landing a 4th M1 hit he can follow with a boosted Earthquake
+			ComboDamageMult = 1.6,
+			ComboKnockback = 100,
+			ComboRagdoll = 1.8,
+			ComboLift = 32,
 			Radius = 15,
 			MaxHeight = 7, -- airborne targets above this are not hit by a ground shockwave
 			Ragdoll = 0.9,
 			Knockback = 40,
 			Lift = 16,
-			Recovery = 0.65,
+			Recovery = 0.5,
 		},
 		Banned = {
 			Windup = 0.28,
@@ -154,18 +162,26 @@ local Config = {
 		-- Awakened moveset -------------------------------------------------------------------------------
 		Gun = {
 			Reveal = 0.9,
-			Charge = 3.4, -- the buildup is the point of the move
+			Charge = 2.8, -- the buildup is the point of the move
 			AimLock = 0.9, -- aim is frozen for the last N seconds of the charge
 			Release = 0.22,
-			BeamLength = 150,
-			BeamWidth = 7,
-			Ragdoll = 1.8,
-			Knockback = 95,
+			-- Barrage: after the charge he empties the gun for BarrageTime seconds. Shots rain on the arena from every
+			-- direction; each lands ShotDelay after it is telegraphed (dodgeable, never tracking).
+			BarrageTime = 10.5,
+			VolleyInterval = 0.2,
+			ShotsPerVolley = 3,
+			ShotDelay = 0.55,
+			ArenaRadius = 58,
+			BlastRadius = 6,
+			TargetHits = 30, -- per-victim damage budget is split in this many hits (45 / 30 = 1.5 base each)
+			HitInterval = 0.33, -- a victim cannot take two barrage hits closer together than this
+			FinaleRadius = 48,
+			FinaleKnockback = 78,
+			FinaleRagdoll = 1.7,
 			Recovery = 1.0,
 			AimTurnRate = 55, -- degrees per second the aim may slew while unlocked
 			Silence = 0.15, -- sound ducking right before the beam
-			BodySlack = 1.5, -- extra radius added to the beam hitbox for a victim's body
-			Recoil = 32, -- caster push speed backwards on firing
+			BodySlack = 1.5, -- extra radius added to a blast for a victim's body
 			CameraFov = 12, -- degrees the caster's FOV narrows over the charge (local only)
 		},
 		Cow = {

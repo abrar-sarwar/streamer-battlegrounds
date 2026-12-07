@@ -1367,6 +1367,17 @@ Remotes.Action.OnServerEvent:Connect(
 					CombatService.TryAbility(ent, arg)
 				end
 			end
+		elseif action == "Character" then
+			-- Character select: allowed only for the known playable ids, and only while idle and not awakened.
+			if
+				(arg == "ishow_speed" or arg == "caseoh")
+				and ent.State == "Idle"
+				and not ent.Awakened
+				and ent.Streamer ~= nil
+				and ent.Streamer.Id ~= arg
+			then
+				CombatService.SetStreamer(ent, arg)
+			end
 		elseif action == "Awaken" then
 			CombatService.Awaken(ent, false)
 		end
