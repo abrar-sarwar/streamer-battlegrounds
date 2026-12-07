@@ -67,7 +67,7 @@ animations.** To ship: export each clip (Animation Editor import or the Blender 
 record ids in `src/shared/Cosmetics/AssetIds.luau`, add markers named in `KaiClips.luau` (`Windup, Hit/Impact, Jump,
 Land, Grab, Slam, CounterStart, CounterEnd, ProjectileRelease, DanceStart, BeatDrop, ClipCapture, ClipRelease,
 Recovery, End`). Damage never depends on client markers (server timers own it).
-Voice lines and the awakening music are empty hooks in `KaiAudio.lua`: do not use the real recording of the song or
+Voice lines and the awakening music are empty hooks in `KaiAudio.luau`: do not use the real recording of the song or
 Kai's voice without a licence; drop approved ids in and nothing else changes.
 
 ## Testing Kai
