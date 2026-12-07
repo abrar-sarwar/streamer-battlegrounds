@@ -457,6 +457,183 @@ local Config = {
 		StageLimit = 40, -- max concurrent stage props (speakers, lights) a client builds per awakened Kai
 	},
 
+	-- Cuffem ("The Monsta"; in-game parody name lives in Streamer.DisplayName). Every tunable for his kit lives here
+	-- (provisional numbers, balance later). All values are preliminary until playtested.
+	Cuffem = {
+		-- RUNNING MY MOUTH (passive, configurable, disableable with Enabled = false). Not health based, not a meter.
+		Passive = {
+			Enabled = true,
+			StandRange = 14, -- an eligible enemy must be this close
+			IdleTime = 2.2, -- seconds near an enemy without Cuffem attacking before he starts talking
+			TauntTime = 1.1, -- he cannot act and keeps his guard down (a real hit cancels it)
+			Cooldown = 20, -- internal cooldown between provocations
+			DamageBonus = 0.15, -- ProvocationDamageBonus: the next offensive ability only
+			CounterKnockbackBonus = 0.25, -- his next successful counter knocks back this much further
+			BonusDuration = 10, -- unused bonus expires
+			MaxTargetsPerProvoke = 1,
+		},
+		M1 = {
+			Damage = { 3, 3, 4, 5 },
+			Windup = { 0.09, 0.1, 0.13, 0.2 },
+			Recovery = { 0.33, 0.35, 0.42, 0.95 },
+			Hitstun = { 0.4, 0.42, 0.5 },
+			FinisherRagdoll = 1.2,
+			FinisherKnockback = 42,
+			Reach = 4.6,
+		},
+		AwakenedM1 = { -- claw, wide swing, double-handed strike, headbutt/slam (heavier, still not CaseOh slow)
+			Damage = { 4, 4, 5, 6 },
+			Windup = { 0.12, 0.14, 0.16, 0.24 },
+			Recovery = { 0.4, 0.42, 0.48, 1.0 },
+			Hitstun = { 0.45, 0.45, 0.52 },
+			FinisherRagdoll = 1.4,
+			FinisherKnockback = 46,
+			Reach = 5.2,
+		},
+		Awakening = {
+			TransformTime = 8.0,
+			PopTime = 6.9, -- the monster release
+			Phases = { 1.5, 3.0, 5.0, 6.5, 8.0 },
+			BlastRadius = 30,
+			Scale = { Arms = 1.35, Torso = 1.12 }, -- visual only
+			GreenTint = { 0.36, 0.62, 0.28 },
+		},
+		-- Normal moveset -------------------------------------------------------------------------------
+		Gangsta = { -- GANGSTA GANGSTA GANGSTA!  3 + 3 + 4 + 10 = 20
+			Step = 0.12,
+			Windup = 0.16,
+			PunchGaps = { 0.34, 0.34, 0.4 }, -- Gangsta 1 -> 2 -> 3 -> (anticipation) final
+			FinalAnticipation = 0.45,
+			Reach = 4.8,
+			Box = { 6, 6, 6 },
+			Hitstun = { 0.5, 0.5, 0.55 },
+			Nudge = 8, -- keeps the victim in range without welding them
+			FinalKnockback = 52,
+			FinalLift = 16,
+			FinalRagdoll = 1.3,
+			Recovery = 0.55,
+			MissRecovery = 0.45,
+		},
+		Soundboard = { -- SOUNDBOARD  4 + 4 + 4 + 10 = 22; total per target capped
+			Reveal = 0.55,
+			Radius = 18, -- the maximum; pulses grow toward it
+			PulseRadii = { 9, 12, 15 },
+			PulseGap = 0.32,
+			Pulses = 3,
+			FinalWind = 0.5,
+			FinalKnockback = 60,
+			FinalLift = 22,
+			FinalRagdoll = 1.2,
+			PulseHitstun = 0.35,
+			DamageCapPerTarget = 22,
+			Recovery = 0.7,
+			MaxSimultaneousAudio = 2, -- client: nearest boards only
+		},
+		Consequences = { -- DEAL WITH THE CONSEQUENCES  7 + 5 + 6 + 10 = 28 (retaliation only; the incoming hit is negated)
+			Window = 1.5,
+			TriggerRange = 12,
+			Pause = 0.45, -- the dramatic "...and deal with the consequences"
+			FailRecovery = 0.8,
+			ChainImmunity = 4,
+			GapHook = 0.3,
+			GapBody = 0.2,
+			GapBody2 = 0.2,
+			GapUpper = 0.32,
+			UpperKnockback = 54,
+			UpperLift = 34,
+			UpperRagdoll = 1.4,
+			Recovery = 0.6,
+		},
+		Talking = { -- GANGSTA, I'M TALKING!  grab 6 + headbutt 8 + kick 10 = 24
+			Windup = 0.35,
+			Dash = 34, -- advancing speed
+			DashTime = 0.2,
+			GrabReach = 6,
+			GrabSize = { 5, 6, 6 },
+			PullTime = 0.25,
+			LineTime = 0.7, -- the second "I'M TALKING!" while holding the shoulders
+			HeadbuttDelay = 0.15,
+			KickDelay = 0.3,
+			KickKnockback = 58,
+			KickLift = 14,
+			KickRagdoll = 1.2,
+			MissRecovery = 0.85,
+			Recovery = 0.6,
+		},
+		-- Awakened moveset -----------------------------------------------------------------------------
+		River = { -- RIVER MONSTER  8 (emerge uppercut 20 + follow-up slam 15 = 35)
+			PuddleTime = 0.5,
+			DiveTime = 0.3,
+			SwimMax = 2.6, -- steerable seconds
+			SwimSpeed = 34,
+			MaxTravel = 70, -- hard cap on distance from the dive point
+			DetectRange = 6, -- auto-emerge under a valid enemy this close
+			MinSwim = 0.5,
+			EmergeBox = { 8, 8, 8 },
+			EmergeKnockLift = 44,
+			EmergeWind = 0.35,
+			FollowUpDelay = 0.55,
+			SlamSpeed = 100,
+			SlamRagdoll = 1.3,
+			MissRecovery = 0.9,
+			Recovery = 0.6,
+			VisibleShell = true, -- ripple + shell always visible: never fully invisible
+			Vulnerable = true, -- he can still be hit while swimming (no invulnerability)
+		},
+		Toxic = { -- TOXIC FART  initial 15 + poison 4/s capped at 20 more (total 35)
+			Rumble = 0.55,
+			Buildup = 1.0,
+			Radius = 25, -- maximum cloud radius (expands from StartRadius)
+			StartRadius = 12,
+			InitialRadius = 16,
+			InitialKnockback = 36,
+			InitialHitstun = 0.5,
+			Duration = 5,
+			TickInterval = 0.5,
+			PoisonPerSecond = 4,
+			MaxPoisonPerTarget = 20, -- plus the initial 15 = 35 max
+			Recovery = 0.7,
+			MaxActiveClouds = 3, -- server-wide soft cap; oldest expires early
+			PoisonMinHealth = 1, -- poison can never kill below this (non-lethal tick floor)
+			OverlapRule = "Highest", -- overlapping clouds do not stack: one poison record per victim
+		},
+		Papa = { -- SMILE IF YOU THINK PAPA HANDSOME  fear pulse 0 + double strike 30
+			Approach = 0.7,
+			GlassesRemove = 0.9,
+			Reveal = 0.6,
+			ConeLength = 22,
+			ConeHalfAngleDeg = 40,
+			FearTime = 1.2, -- hard cap, never permanent
+			StrikeDelay = 0.4,
+			StrikeKnockback = 62,
+			StrikeLift = 16,
+			StrikeRagdoll = 1.2,
+			Recovery = 0.9,
+		},
+		Monsta = { -- GANGSTA OR MONSTA?!  catch 6 + gangsta combo 12 + rampage 17 + final 30 = 65
+			CatchReach = 12,
+			CatchBox = { 7, 7, 9 },
+			LungeSpeed = 70,
+			LungeTime = 0.22,
+			MissRecovery = 1.0,
+			RevertTime = 0.9,
+			GangstaGap = 0.32,
+			TransformTime = 1.4,
+			RampageGap = 0.24,
+			FinalWind = 0.9,
+			FinalKnockback = 90,
+			FinalLift = 30,
+			FinalRagdoll = 1.6,
+			Recovery = 1.2,
+			Watchdog = 14,
+		},
+		Fear = { MaxPerTarget = 1.2, ImmunityAfter = 4 }, -- reusable status: short, never stackable, then immune
+		Poison = { MaxTotalPerTarget = 20 }, -- reusable status cap
+		-- Accessibility mirrors Kai's (config default or player attribute)
+		Accessibility = { ReducedShake = false, ReducedFlashing = false, ReducedMotion = false },
+		StageLimit = 40,
+	},
+
 	Dummy = {
 		AttackRange = 7,
 		AttackInterval = 1.4,

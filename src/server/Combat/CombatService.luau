@@ -230,7 +230,8 @@ CombatService.PassiveResistance = passiveResistance
 
 -- Per-streamer M1 override with fallback to the universal Config.M1 value.
 local function m1(ent: Entity, key: string): any
-	local o = ent.Streamer and ent.Streamer.M1
+	local st = ent.Streamer
+	local o = st and (if ent.Awakened and st.AwakenedM1 then st.AwakenedM1 else st.M1)
 	local v = o and (o :: any)[key]
 	if v ~= nil then
 		return v
@@ -1381,7 +1382,7 @@ Remotes.Action.OnServerEvent:Connect(
 		elseif action == "Character" then
 			-- Character select: allowed only for the known playable ids, and only while idle and not awakened.
 			if
-				(arg == "ishow_speed" or arg == "caseoh" or arg == "kai_cenat")
+				(arg == "ishow_speed" or arg == "caseoh" or arg == "kai_cenat" or arg == "cuffem")
 				and ent.State == "Idle"
 				and not ent.Awakened
 				and ent.Streamer ~= nil

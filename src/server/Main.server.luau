@@ -10,7 +10,7 @@ local Validate = require(ReplicatedStorage:WaitForChild("Shared").Streamers.Vali
 -- Every playable streamer module is validated at startup. A player's character is the StreamerId attribute on
 -- the Player (set by character select / the Studio dev panel); it survives respawns and defaults to Speed.
 local DEFAULT_STREAMER = "ishow_speed"
-for _, id in { "ishow_speed", "caseoh", "kai_cenat" } do
+for _, id in { "ishow_speed", "caseoh", "kai_cenat", "cuffem" } do
 	local streamer = CombatService.GetStreamer(id)
 	assert(streamer, "missing streamer module " .. id)
 	local problem = Validate(streamer)
@@ -18,6 +18,7 @@ for _, id in { "ishow_speed", "caseoh", "kai_cenat" } do
 end
 
 require("./Combat/KaiService") -- Kai passive (Hype) listeners
+require("./Combat/CuffemService") -- Cuffem passive, fear, poison, form
 require("./Abilities/Register")
 
 local function onCharacter(player: Player, character: Model)

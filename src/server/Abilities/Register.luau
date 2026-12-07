@@ -31,4 +31,10 @@ CombatService.RegisterAbility("hundred_hour_marathon", require("./kai_cenat/Hund
 CombatService.RegisterAbility("dance_domain", require("./kai_cenat/DanceDomain"))
 CombatService.RegisterAbility("chat_clip_that", require("./kai_cenat/ChatClipThat"))
 
+-- Cuffem
+CombatService.RegisterAbility("gangsta_x3", require("./cuffem/GangstaX3"))
+CombatService.RegisterAbility("soundboard", require("./cuffem/Soundboard"))
+CombatService.RegisterAbility("deal_with_consequences", require("./cuffem/DealWithConsequences"))
+CombatService.RegisterAbility("gangsta_talking", require("./cuffem/GangstaTalking"))
+
 return {}

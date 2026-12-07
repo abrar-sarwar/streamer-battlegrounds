@@ -38,6 +38,7 @@ export type Streamer = {
 	MaxHealth: number,
 	UltimateName: string,
 	M1: M1Override?,
+	AwakenedM1: M1Override?, -- optional: used instead of M1 while awakened
 	Awakening: AwakeningTiming?,
 	Passive: Passive,
 	Abilities: { Ability }, -- exactly Config.AbilitySlots entries

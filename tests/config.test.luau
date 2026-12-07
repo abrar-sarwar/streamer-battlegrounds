@@ -320,4 +320,62 @@ check(
 	"awakening is 6-8 s"
 )
 
+-- ───────────── Cuffem ─────────────
+local Rules = require("../src/shared/Combat/CuffemRules")
+local cuffem = require("../src/shared/Streamers/cuffem")
+local CF = Config.Cuffem
+check(Validate(cuffem) == nil, "cuffem validates: " .. tostring(Validate(cuffem)))
+check(
+	cuffem.Id == "cuffem" and #cuffem.Abilities == 4 and #cuffem.Awakened == 4,
+	"cuffem has 4+4 abilities"
+)
+local expect = {
+	{ cuffem.Abilities[1], 20, 13 },
+	{ cuffem.Abilities[2], 22, 18 },
+	{ cuffem.Abilities[3], 28, 23 },
+	{ cuffem.Abilities[4], 24, 20 },
+	{ cuffem.Awakened[1], 35, 22 },
+	{ cuffem.Awakened[2], 35, 25 },
+	{ cuffem.Awakened[3], 30, 28 },
+	{ cuffem.Awakened[4], 65, 45 },
+}
+for _, e in expect do
+	check(e[1].Damage == e[2] and e[1].Cooldown == e[3], "cuffem ability budget " .. e[1].Id)
+end
+check(
+	cuffem.Abilities[1].Hits[1] == 3 and cuffem.Abilities[1].Hits[4] == 10,
+	"gangsta distribution 3/3/4/10"
+)
+check(cuffem.Passive.GetBonus(0.01, true) == 0, "cuffem never stronger at low health")
+check(CF.Passive.DamageBonus == 0.15, "ProvocationDamageBonus default 0.15")
+check(
+	Rules.GrantBonus(Rules.GrantBonus(0)) == CF.Passive.DamageBonus,
+	"provocation bonus does not stack"
+)
+check(not Rules.CanProvoke(false, 100, 0, 0, 0, false), "passive disabled by config flag")
+check(not Rules.CanProvoke(true, 100, 99, 0, 0, false), "no provoke right after attacking")
+check(Rules.CanProvoke(true, 100, 0, 0, 0, false), "provoke after idling near an enemy")
+check(not Rules.CanProvoke(true, 100, 0, 0, 120, false), "internal cooldown blocks")
+check(not Rules.CanProvoke(true, 100, 0, nil, 0, false), "needs a valid nearby enemy")
+check(not Rules.CanProvoke(true, 100, 0, 0, 0, true), "not while grabbing/casting")
+local total, applied = 0, 0
+for _ = 1, 100 do
+	local d, t = Rules.PoisonTick(total, 0.5, 100)
+	total, applied = t, applied + d
+end
+check(applied <= CF.Toxic.MaxPoisonPerTarget + 1e-6, "poison capped per target")
+check(CF.Toxic.MaxPoisonPerTarget + 15 == 35, "toxic fart max total 35")
+local d0 = Rules.PoisonTick(0, 1, 3)
+check(d0 <= 2 + 1e-6, "poison never lethal (floor)")
+check(Rules.FearDuration(99, 0, 0) == CF.Fear.MaxPerTarget, "fear clamped")
+check(Rules.FearDuration(1, 1, 5) == 0, "fear immunity after fear")
+check(
+	Rules.CloudRadius(0) == CF.Toxic.StartRadius and Rules.CloudRadius(9) == CF.Toxic.Radius,
+	"cloud radius bounds"
+)
+check(CF.Soundboard.Radius == 18 and CF.Toxic.Radius == 25, "radius defaults per brief")
+check(
+	CF.Consequences.FailRecovery == 0.8 and CF.Consequences.Window == 1.5,
+	"counter timings per brief"
+)
 print(`config/combat tests passed ({passed} checks)`)

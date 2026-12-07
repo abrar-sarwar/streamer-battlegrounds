@@ -57,7 +57,7 @@ local handlers: { [string]: (player: Player, ent: CombatService.Entity, arg: unk
 	end,
 	-- Character switch (whitelisted ids only; Studio-only like every dev command).
 	SetStreamer = function(_, ent, arg)
-		if arg == "ishow_speed" or arg == "caseoh" or arg == "kai_cenat" then
+		if arg == "ishow_speed" or arg == "caseoh" or arg == "kai_cenat" or arg == "cuffem" then
 			CombatService.SetStreamer(ent, arg)
 		end
 	end,
