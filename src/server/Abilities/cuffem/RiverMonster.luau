@@ -50,6 +50,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		local victim: CombatService.Entity? = nil
 		local t0 = os.clock()
 		local last = t0
+		local lastEmit = 0
 		c.Emit("Swim")
 		while c.Alive() and not victim do
 			RunService.Heartbeat:Wait()
@@ -83,7 +84,10 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 					ent.Root.AssemblyLinearVelocity = Vector3.zero
 				end
 			end
-			c.Emit("SwimPos", ent.Root.Position)
+			if nowT - lastEmit >= 0.1 then -- position indicator at 10 Hz (not every frame)
+				lastEmit = nowT
+				c.Emit("SwimPos", ent.Root.Position)
+			end
 			if age >= cfg.MinSwim then
 				for _, v in Common.InRadius(ent, ent.Root.Position, cfg.DetectRange, 8) do
 					if Common.Grabbable(v) then
