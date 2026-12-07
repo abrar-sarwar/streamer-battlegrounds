@@ -170,14 +170,27 @@ local Config = {
 			-- Barrage (minigun): after the charge he sprays BarrageTime seconds of bullets out of the muzzle, along the
 			-- way he is facing (he can keep turning, so he really aims). Each tick fires BulletsPerTick bullets inside a
 			-- Spread-degree cone; the server resolves them as hitscan from the same seed the clients draw them with.
-			BarrageTime = 10.5,
+			-- Two phases: Phase1Time of normal ammo, a ReloadTime pause where he stops and says RELOAD, then Phase2Time of
+			-- BIG ammo (bigger cone, bigger hit radius, much bigger tracers). Ability Hits = { phase 1 budget, phase 2 budget }.
+			Phase1Time = 5.5,
+			ReloadTime = 1.4,
+			Phase2Time = 5,
+			BarrageTime = 10.5, -- total firing time (Phase1Time + Phase2Time)
 			BulletsPerTick = 5,
 			Spread = 17, -- degrees (half-angle, yaw; pitch uses 60% of it)
 			BulletRange = 170,
 			BulletRadius = 4.6, -- hit radius around a victim's centre
 			BulletSpeed = 380, -- client tracer speed (cosmetic)
-			TargetHits = 30, -- per-victim damage budget is split in this many hits (65 / 30 base each)
+			TargetHits = 16, -- phase 1: per-victim budget is split in this many hits
 			HitInterval = 0.33, -- a victim cannot take two barrage hits closer together than this
+			Big = {
+				BulletsPerTick = 4,
+				Spread = 24,
+				BulletRange = 190,
+				BulletRadius = 8.5,
+				TargetHits = 15, -- phase 2: 65 / 15 = 4.3 base per hit (phase 1 is 2.2 per hit)
+				Scale = 2.8, -- tracer size multiplier (cosmetic)
+			},
 			FinaleRadius = 40,
 			FinaleKnockback = 70,
 			FinaleRagdoll = 1.7,

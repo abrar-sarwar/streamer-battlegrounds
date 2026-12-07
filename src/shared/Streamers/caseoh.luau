@@ -81,7 +81,13 @@ local streamer: Types.Streamer = {
 		},
 	},
 	Awakened = {
-		{ Id = "i_got_a_gun", Name = "I GOT A GUN!", Damage = 65, Hits = { 65 }, Cooldown = 25 },
+		{
+			Id = "i_got_a_gun",
+			Name = "I GOT A GUN!",
+			Damage = 100,
+			Hits = { 35, 65 },
+			Cooldown = 25,
+		},
 		{ Id = "the_cow", Name = "THE COW!", Damage = 30, Hits = { 30 }, Cooldown = 20 },
 		{
 			Id = "avalanche",

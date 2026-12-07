@@ -173,7 +173,9 @@ near(res({ Resistance = 5 }).Applied, 2, "resistance clamped to 90%")
 near(res({}).Applied, 20, "no resistance field = unchanged (Speed)")
 -- awakened budgets never one-shot a full-health target even at the highest Heavyweight bonus
 for _, a in caseoh.Awakened do
-	check(a.Damage * 1.35 < 100, `{a.Name} cannot one-shot from full health`)
+	-- the gun is a 12 s dodgeable channel split in two budgets; each phase alone must stay under a one-shot
+	local burst = if a.Id == "i_got_a_gun" then math.max(table.unpack(a.Hits)) else a.Damage
+	check(burst * 1.35 < 100, `{a.Name} cannot one-shot from full health`)
 end
 near(Config.CaseOh.Perfect.NormalDamage, 12, "perfect impact normal damage")
 near(Config.CaseOh.Perfect.PerfectDamage, 24, "perfect impact perfect damage")
@@ -189,14 +191,23 @@ for _, a in caseoh.Awakened do
 end
 check(gunAbility ~= nil, "gun ability exists")
 near(
-	gunAbility.Hits[1] / g.TargetHits * g.TargetHits,
+	gunAbility.Hits[1] + gunAbility.Hits[2],
 	gunAbility.Damage,
-	"gun budget sums to ability damage"
+	"gun phase budgets sum to ability damage"
 )
-check(g.BarrageTime >= 10, "barrage lasts at least 10 s")
 check(
-	g.TargetHits * g.HitInterval <= g.BarrageTime + 0.5,
-	"hit interval lets the whole budget land within the barrage"
+	gunAbility.Hits[2] / g.Big.TargetHits > gunAbility.Hits[1] / g.TargetHits * 1.5,
+	"big ammo hits much harder per bullet"
+)
+near(g.Phase1Time + g.Phase2Time, g.BarrageTime, "phases add up to the barrage time")
+check(
+	g.Phase2Time >= 5 and g.BarrageTime >= 10,
+	"barrage lasts at least 10 s with 5+ s of big ammo"
+)
+check(g.TargetHits * g.HitInterval <= g.Phase1Time + 0.5, "phase 1 budget can land within its time")
+check(
+	g.Big.TargetHits * g.HitInterval <= g.Phase2Time + 0.5,
+	"phase 2 budget can land within its time"
 )
 
 print(`config/combat tests passed ({passed} checks)`)
