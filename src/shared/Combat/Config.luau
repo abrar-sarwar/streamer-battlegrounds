@@ -54,18 +54,18 @@ local Config = {
 		FrontDot = 0.0, -- attacker must be in front of the blocker's facing (dot > this)
 	},
 
-	-- Q dash is a lunge: explosive start that decays (fast, then slow, slow, slow). Distance travelled is
-	-- Speed / Decay * (1 - e^(-Decay * Duration)): forward ~36 studs, side/back ~20.
+	-- Q dash. Each direction travels a fixed distance over a fixed time (DashMath curve), whatever the frame rate.
+	-- Forward closes distance and can start a combo, Side repositions, Back disengages (longer recovery).
+	-- Cooldowns are per group, so a forward dash never uses up the defensive sidestep.
 	Dash = {
-		Cooldown = 2.5,
-		Recovery = 0.08,
-		Forward = { Speed = 260, Decay = 3.4, Duration = 1.1 }, -- ~75 studs: bursts out at 260 studs/s, bleeds off to a crawl
-		Side = { Speed = 100, Decay = 4.5, Duration = 0.5 },
-		SteerRate = 260, -- deg/s the forward lunge can bend toward the player's move input (flat only)
-		SteerDeadAngle = 15, -- input within this angle of the heading counts as straight
+		Forward = { Distance = 32, Duration = 0.45, Recovery = 0.12, Cooldown = 3 },
+		Side = { Distance = 16, Duration = 0.28, Recovery = 0.06, Cooldown = 1.8 },
+		Back = { Distance = 20, Duration = 0.34, Recovery = 0.14, Cooldown = 2.2 },
+		SteerRate = 140, -- deg/s the forward dash can bend toward the camera / move input
 		StopDistance = 4.5, -- and stops here so the follow-up M1 connects
-		ContactStun = 1.0, -- a lunge that reaches an enemy stuns them this long (blocked lunges just stop)
-		ContactDamage = 0, -- the lunge is a gap-closer: stun only
+		CooldownLeeway = 0.1, -- network jitter allowance on the server's cooldown check
+		ContactStun = 0.5, -- a forward dash that reaches an unblocking enemy staggers them (one M1 follow-up)
+		ContactDamage = 0, -- the dash is a gap-closer: stun only
 	},
 
 	Recover = { -- evasive recovery out of ragdoll

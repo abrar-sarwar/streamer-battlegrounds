@@ -1,23 +1,11 @@
 --!strict
 -- Input: sends intent only. ContextActionService gives keyboard, mouse, touch buttons and gamepad from one binding.
 local ContextActionService = game:GetService("ContextActionService")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
 local Action = Remotes:WaitForChild("Action") :: RemoteEvent
-local player = Players.LocalPlayer
-
-local function humanoid(): Humanoid?
-	local c = player.Character
-	return c and c:FindFirstChildOfClass("Humanoid")
-end
-
-local function root(): BasePart?
-	local c = player.Character
-	return c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
-end
 
 local function lookPitch(): number
 	local cam = workspace.CurrentCamera
@@ -57,29 +45,6 @@ local function onBlock(_, state: Enum.UserInputState)
 	return Enum.ContextActionResult.Sink
 end
 
--- Direction relative to where the character faces. No movement input = backstep.
-local function dashDirection(): string
-	local hum, r = humanoid(), root()
-	if not hum or not r then
-		return "B"
-	end
-	local l = r.CFrame:VectorToObjectSpace(hum.MoveDirection)
-	if l.Magnitude < 0.1 then
-		return "B"
-	end
-	if math.abs(l.Z) >= math.abs(l.X) then
-		return if l.Z < 0 then "F" else "B"
-	end
-	return if l.X > 0 then "R" else "L"
-end
-
-local function onDash(_, state: Enum.UserInputState)
-	if state == Enum.UserInputState.Begin then
-		Action:FireServer("Dash", dashDirection())
-	end
-	return Enum.ContextActionResult.Sink
-end
-
 local function ability(slot: number)
 	return function(_, state: Enum.UserInputState)
 		if state == Enum.UserInputState.Begin then
@@ -104,7 +69,6 @@ ContextActionService:BindAction(
 	Enum.KeyCode.ButtonR2
 )
 ContextActionService:BindAction("CombatBlock", onBlock, true, Enum.KeyCode.F, Enum.KeyCode.ButtonL2)
-ContextActionService:BindAction("CombatDash", onDash, true, Enum.KeyCode.Q, Enum.KeyCode.ButtonB)
 ContextActionService:BindAction(
 	"CombatA1",
 	ability(1),
@@ -145,7 +109,6 @@ ContextActionService:BindAction(
 local touch: { [string]: { Pos: UDim2, Label: string } } = {
 	CombatM1 = { Pos = UDim2.new(1, -110, 1, -110), Label = "M1" },
 	CombatBlock = { Pos = UDim2.new(1, -200, 1, -80), Label = "BLK" },
-	CombatDash = { Pos = UDim2.new(1, -110, 1, -200), Label = "DASH" },
 	CombatA1 = { Pos = UDim2.new(1, -290, 1, -110), Label = "1" },
 	CombatA2 = { Pos = UDim2.new(1, -290, 1, -190), Label = "2" },
 	CombatA3 = { Pos = UDim2.new(1, -210, 1, -270), Label = "3" },

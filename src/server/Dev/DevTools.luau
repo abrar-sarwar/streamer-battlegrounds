@@ -90,7 +90,8 @@ local handlers: { [string]: (player: Player, ent: CombatService.Entity, arg: unk
 	end,
 	ResetCooldowns = function(_, ent)
 		CombatService.ResetCooldowns(ent)
-		ent.DashReadyAt, ent.RecoverReadyAt = 0, 0
+		table.clear(ent.DashReady)
+		ent.RecoverReadyAt = 0
 	end,
 	ToggleNoCooldowns = function(_, ent)
 		state.NoCooldowns = not state.NoCooldowns

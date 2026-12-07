@@ -272,6 +272,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local turn = lockOn
 		and (freeAim or not NO_TURN[state :: string])
 		and player:GetAttribute("DevPanelOpen") ~= true
+		and c:GetAttribute("LocalDash") ~= true
 		and state ~= nil
 	if turn then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter

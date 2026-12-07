@@ -14,6 +14,11 @@ local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
 local ImpactFrame =
 	require(script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("ImpactFrame"))
 local Fx = Remotes:WaitForChild("Fx") :: RemoteEvent
+local Config = require(Shared.Combat.Config)
+local DashMath = require(Shared.Combat.DashMath)
+local Lib = script.Parent:WaitForChild("Fx"):WaitForChild("Lib")
+local DashFx = require(Lib:WaitForChild("DashFx"))
+local DashController = require(Lib:WaitForChild("DashController"))
 
 local player = Players.LocalPlayer
 local devState = { Markers = false }
@@ -466,18 +471,40 @@ handlers.GuardBreak = function(model: Model, pos: Vector3)
 	end
 end
 
-handlers.Dash = function(model: Model, dirKey: string, dir: Vector3?)
+local function dashPresentation(model: Model, dirKey: string, dir: Vector3, duration: number)
 	stopAllActions(model)
-	play(model, "Dash" .. dirKey)
+	local name = "Dash" .. dirKey
+	local def = Clips.Defs[Clips.ForStreamer(model:GetAttribute("StreamerId"), name)]
+	play(model, name, if def then def.Length / (duration + 0.08) else 1, 0.05)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root and dir and dirKey == "F" and involvesMe(model) then
-		root.CFrame = CFrame.lookAt(root.Position, root.Position + Vector3.new(dir.X, 0, dir.Z)) -- face the lunge
-	end
 	if root then
-		dust(root.Position - Vector3.new(0, 2.6, 0), 0.9)
-		sound(SFX.Dash, root, 0.4, 1.4)
+		DashFx.Play(root, dir, duration, function()
+			local st = model:GetAttribute("State")
+			return st == "Idle" or st == "Dashing" or st == "Blocking"
+		end)
 	end
 end
+
+handlers.Dash = function(model: Model, dirKey: string, dir: Vector3?)
+	if model == player.Character or not dir then
+		return -- the owner already presented its own predicted dash
+	end
+	local name = DashMath.Profile(dirKey)
+	if name then
+		dashPresentation(model, dirKey, dir, (Config.Dash :: any)[name].Duration)
+	end
+end
+
+handlers.DashRejected = function()
+	DashController.Cancel()
+end
+
+DashController.Bind(function(model: Model, dirKey: string, dir: Vector3, duration: number)
+	dashPresentation(model, dirKey, dir, duration)
+	if dirKey == "F" then
+		ImpactFrame.FovPunch(5 * ((player:GetAttribute("ShakeScale") :: number?) or 1), duration)
+	end
+end)
 
 handlers.Recover = function(model: Model)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?

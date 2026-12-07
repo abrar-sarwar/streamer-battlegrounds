@@ -13,6 +13,7 @@ local Damage = require(Shared.Combat.Damage)
 local States = require(Shared.Combat.States)
 local Types = require(Shared.Streamers.Types)
 local Roster = require(Shared.Combat.Roster)
+local DashMath = require(Shared.Combat.DashMath)
 
 local Remotes = require("./Remotes")
 
@@ -40,7 +41,7 @@ export type Entity = {
 	LookPitch: number, -- degrees the player's camera looks up (+) / down (-), last value sent with an M1
 	Sprinting: boolean,
 	BlockReadyAt: number,
-	DashReadyAt: number,
+	DashReady: { [string]: number }, -- per dash group (Forward / Side / Back)
 	RecoverReadyAt: number,
 	InvulnUntil: number,
 	Cooldowns: { [string]: number }, -- keyed by ability id, so awakening swaps can't bypass cooldowns
@@ -451,6 +452,7 @@ local function publish(ent: Entity)
 	local sm = passiveSpeedMult(ent)
 	if p.SpeedMult ~= sm then
 		p.SpeedMult = sm
+		m:SetAttribute("SpeedMult", sm) -- the owner predicts its dash distance with it
 		applySpeed(ent) -- health crossed a passive threshold: re-derive WalkSpeed from the stable base
 	end
 	local tierFn = ent.Streamer and ent.Streamer.Passive.GetTier
@@ -877,7 +879,7 @@ local dashDirs: { [string]: Vector3 } = {
 -- First enemy the dasher is touching (flat distance <= StopDistance, roughly in front).
 local function contactEnemy(ent: Entity, dir: Vector3): Entity?
 	local best: Entity? = nil
-	local bestDist = Config.Dash.StopDistance
+	local bestDist = Config.Dash.StopDistance + 1 -- replication allowance
 	for _, e in entities do
 		if e ~= ent and e.Alive and not e.Protected then
 			local gap = e.Root.Position - ent.Root.Position
@@ -891,155 +893,91 @@ local function contactEnemy(ent: Entity, dir: Vector3): Entity?
 	return best
 end
 
--- Live move input of the dasher as a flat unit vector (magnitude never matters), or nil when it is within
--- SteerDeadAngle of the current heading (or absent): straight-ahead input is not steering.
-local function steerInput(ent: Entity, heading: Vector3): Vector3?
-	local md = ent.Humanoid.MoveDirection
-	local flat = Vector3.new(md.X, 0, md.Z)
-	if flat.Magnitude < 0.1 then
-		return nil
-	end
-	flat = flat.Unit
-	if flat:Dot(heading) >= math.cos(math.rad(Config.Dash.SteerDeadAngle)) then
-		return nil
-	end
-	return flat
-end
-
--- Rotate flat unit vector `from` toward `to` by at most maxRad.
-local function turnToward(from: Vector3, to: Vector3, maxRad: number): Vector3
-	local cross = from.X * to.Z - from.Z * to.X
-	local ang = math.atan2(cross, from:Dot(to)) -- signed, + = counter-clockwise from above
-	local step = math.clamp(ang, -maxRad, maxRad)
-	local c, sn = math.cos(step), math.sin(step)
-	return Vector3.new(from.X * c - from.Z * sn, 0, from.X * sn + from.Z * c).Unit
-end
-
+-- Players move their own character (the client predicts the same DashMath curve); the server owns permission,
+-- state, cooldown and contact. Entities without a client (dummies, bots) are moved here.
 function CombatService.Dash(ent: Entity, dirKey: string): boolean
 	local t = now()
 	local local_ = dashDirs[dirKey]
-	if not local_ or not States.Can(ent.State, "Dash") or t < ent.DashReadyAt then
+	local name = DashMath.Profile(dirKey)
+	if
+		not local_
+		or not name
+		or not States.Can(ent.State, "Dash")
+		or t < (ent.DashReady[name] or 0)
+	then
+		if ent.Player then
+			Remotes.Fx:FireClient(ent.Player, "DashRejected")
+		end
 		return false
 	end
-	local profile = if dirKey == "F" then Config.Dash.Forward else Config.Dash.Side
+	local profile = (Config.Dash :: any)[name]
 	local speedMult = passiveSpeedMult(ent)
-	if speedMult ~= 1 then
-		profile = table.clone(profile) -- distance scales with the penalty; the shared config is never mutated
-		profile.Speed *= speedMult
-	end
-	ent.DashReadyAt = t + Config.Dash.Cooldown
-	setState(ent, "Dashing", profile.Duration + Config.Dash.Recovery + 0.1)
+	ent.DashReady[name] = t + profile.Cooldown - Config.Dash.CooldownLeeway
+	setState(ent, "Dashing", profile.Duration + profile.Recovery)
 	local seq = ent.Seq
-	if dirKey == "F" then
-		CombatService.TakeControl(ent) -- server simulates the lunge so contact checks use real positions
-	end
 	local dir = ent.Root.CFrame:VectorToWorldSpace(local_)
 	dir = Vector3.new(dir.X, 0, dir.Z).Unit
-	-- No auto-lock: the lunge goes exactly where he faces and only bends with the player's own move input.
-
 	clearMover(ent)
-	local att = Instance.new("Attachment")
-	att.Name = "CombatPushAttachment"
-	att.Parent = ent.Root
-	local lv = Instance.new("LinearVelocity")
-	lv.Name = "CombatPush"
-	lv.Attachment0 = att
-	lv.RelativeTo = Enum.ActuatorRelativeTo.World
-	lv.MaxForce = 1e7
-	lv.VectorVelocity = dir * profile.Speed
-	lv.Parent = ent.Root
-	ent.Mover = lv
-	fx("Dash", ent.Model, dirKey, dir)
-	local dashHum = ent.Humanoid
-	if dirKey == "F" then -- lunge speed must not be able to knock the character over
-		dashHum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
-		dashHum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
-	end
 
-	local wallParams = RaycastParams.new()
-	wallParams.FilterType = Enum.RaycastFilterType.Exclude
-	task.spawn(function()
-		local t0 = os.clock()
-		local lastT = t0
-		local hitVictim: Entity? = nil
-		while ent.Alive and ent.Mover == lv and ent.Seq == seq do
-			local el = os.clock() - t0
-			if el >= profile.Duration then
-				break
-			end
-			if dirKey == "F" then
-				hitVictim = contactEnemy(ent, dir)
-				if hitVictim then
-					break -- reached someone: stop on them
-				end
-				-- walls: stop short instead of slamming into them at lunge speed (that tumbles the character)
-				local speedNow = profile.Speed * math.exp(-profile.Decay * el)
-				wallParams.FilterDescendantsInstances = { ent.Model }
-				if
-					workspace:Raycast(ent.Root.Position, dir * (speedNow * 0.06 + 4), wallParams)
-				then
-					break
-				end
-			end
-			if dirKey == "F" then
-				local dt = math.min(os.clock() - lastT, 0.05)
-				lastT = os.clock()
-				local want = steerInput(ent, dir)
-				local newDir = dir
-				if want then
-					-- player steering: bend the path toward the input at a capped rate (flat only)
-					newDir = turnToward(dir, want, math.rad(Config.Dash.SteerRate) * dt)
-				end
-				if newDir ~= dir then
-					dir = newDir
-					local pos = ent.Root.Position
-					ent.Root.CFrame = CFrame.lookAt(pos, pos + dir) -- face the heading
-				end
-			end
-			lv.VectorVelocity = dir * (profile.Speed * math.exp(-profile.Decay * el))
-			task.wait()
+	local lv: LinearVelocity? = nil
+	if not ent.Player then
+		local att = Instance.new("Attachment")
+		att.Name = "CombatPushAttachment"
+		att.Parent = ent.Root
+		local m = Instance.new("LinearVelocity")
+		m.Attachment0 = att
+		m.RelativeTo = Enum.ActuatorRelativeTo.World
+		m.ForceLimitMode = Enum.ForceLimitMode.PerAxis
+		m.MaxAxesForce = Vector3.new(1e6, 0, 1e6)
+		m.VectorVelocity = Vector3.zero
+		m.Parent = ent.Root
+		ent.Mover = m
+		lv = m
+	end
+	fx("Dash", ent.Model, dirKey, dir)
+
+	local elapsed = 0
+	local conn: RBXScriptConnection
+	local function stopMover()
+		if lv and ent.Mover == lv then
+			clearMover(ent)
 		end
+	end
+	conn = RunService.Heartbeat:Connect(function(dt: number)
+		if not ent.Alive or ent.Seq ~= seq or ent.State ~= "Dashing" then
+			conn:Disconnect()
+			stopMover()
+			return
+		end
+		if lv then
+			lv.VectorVelocity = dir
+				* DashMath.Speed(profile.Distance * speedMult, profile.Duration, elapsed, dt)
+		end
+		elapsed += dt
 		if dirKey == "F" then
-			dashHum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
-			dashHum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
-			if ent.Alive and ent.Seq == seq and ent.State == "Dashing" then
-				-- upright again (yaw kept), no leftover spin
-				local root = ent.Root
-				local look = flatLook(root)
-				root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
-				root.AssemblyAngularVelocity = Vector3.zero
-				local st = dashHum:GetState()
-				if
-					st == Enum.HumanoidStateType.FallingDown
-					or st == Enum.HumanoidStateType.Ragdoll
-				then
-					dashHum:ChangeState(Enum.HumanoidStateType.GettingUp)
-				end
+			local velocity = ent.Root.AssemblyLinearVelocity
+			local flat = Vector3.new(velocity.X, 0, velocity.Z)
+			local heading = if flat.Magnitude > 10 then flat.Unit else flatLook(ent.Root)
+			local victim = contactEnemy(ent, heading)
+			if victim then
+				conn:Disconnect()
+				stopMover()
+				CombatService.ApplyHit(ent, victim, {
+					Base = Config.Dash.ContactDamage,
+					Direction = heading,
+					Hitstun = Config.Dash.ContactStun,
+					Velocity = heading * 14,
+					PushTime = 0.12,
+					Brake = true,
+					Kind = "dash_lunge",
+					Strength = 0.8,
+				})
+				return
 			end
 		end
-		if ent.Mover == lv then
-			lv.VectorVelocity = Vector3.zero -- hold still briefly so owner-simulated characters brake too
-			task.delay(0.07, function()
-				if ent.Mover == lv then
-					clearMover(ent)
-				end
-			end)
-		end
-		if hitVictim and ent.Alive and ent.Seq == seq then
-			CombatService.ApplyHit(ent, hitVictim, {
-				Base = Config.Dash.ContactDamage,
-				Direction = dir,
-				Hitstun = Config.Dash.ContactStun,
-				Velocity = dir * 14,
-				PushTime = 0.12,
-				Brake = true,
-				Kind = "dash_lunge",
-				Strength = 0.8,
-			})
-		end
-		task.wait(Config.Dash.Recovery)
-		if ent.Seq == seq and ent.State == "Dashing" then
-			setState(ent, "Idle")
+		if elapsed >= profile.Duration then
+			conn:Disconnect()
+			stopMover()
 		end
 	end)
 	return true
@@ -1269,7 +1207,7 @@ function CombatService.Register(
 		LookPitch = 0,
 		Sprinting = false,
 		BlockReadyAt = 0,
-		DashReadyAt = 0,
+		DashReady = {},
 		RecoverReadyAt = 0,
 		InvulnUntil = 0,
 		Cooldowns = {},

@@ -389,4 +389,33 @@ check(
 	CF.Consequences.FailRecovery == 0.8 and CF.Consequences.Window == 1.5,
 	"counter timings per brief"
 )
+-- Dash: fixed distance whatever the frame rate, no acceleration spike, direction mapping
+do
+	local DashMath = require("../src/shared/Combat/DashMath")
+	near(DashMath.Progress(0), 0, "dash starts at 0")
+	near(DashMath.Progress(1), 1, "dash ends at full distance")
+	near(DashMath.Progress(5), 1, "dash never overshoots")
+	for _, name in { "Forward", "Side", "Back" } do
+		local p = Config.Dash[name]
+		for _, fps in { 20, 30, 60, 144, 240 } do
+			local travelled, t, peak = 0, 0, 0
+			while t < p.Duration do
+				local v = DashMath.Speed(p.Distance, p.Duration, t, 1 / fps)
+				travelled += v / fps
+				peak = math.max(peak, v)
+				t += 1 / fps
+			end
+			near(travelled, p.Distance, `{name} distance at {fps} fps`)
+			check(peak < 120, `{name} peak speed stays controlled at {fps} fps`)
+		end
+		check(p.Cooldown > p.Duration + p.Recovery, `{name} dashes cannot overlap`)
+	end
+	check(DashMath.FromKeys(false, false, false, false) == "F", "no input dashes forward")
+	check(DashMath.FromKeys(true, true, false, false) == "F", "W+A is a forward dash")
+	check(DashMath.FromKeys(false, true, false, false) == "L", "A is a left dash")
+	check(DashMath.FromKeys(false, false, false, true) == "R", "D is a right dash")
+	check(DashMath.FromKeys(false, false, true, false) == "B", "S is a back dash")
+	check(DashMath.Profile("X") == nil, "unknown direction rejected")
+end
+
 print(`config/combat tests passed ({passed} checks)`)
