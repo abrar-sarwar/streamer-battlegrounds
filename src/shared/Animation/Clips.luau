@@ -762,10 +762,7 @@ local CROUCH_LEGS = {
 	LeftFoot = { 50, 0, 0 },
 }
 local function merge(a: { [string]: PoseSpec }, b: { [string]: PoseSpec }): { [string]: PoseSpec }
-	local out: { [string]: PoseSpec } = {}
-	for k, v in a do
-		out[k] = v
-	end
+	local out: { [string]: PoseSpec } = table.clone(a)
 	for k, v in b do
 		out[k] = v
 	end

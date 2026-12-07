@@ -6,7 +6,6 @@
 --   Move:   mover dummy patrols                              Trigger(): every dummy swings once, on demand
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local Workspace = game:GetService("Workspace")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Combat.Config)

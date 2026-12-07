@@ -41,7 +41,7 @@ local function attach(model: Instance)
 	name.Parent = gui
 
 	local back = Instance.new("Frame")
-	back.Position = UDim2.new(0, 0, 0, 15)
+	back.Position = UDim2.fromOffset(0, 15)
 	back.Size = UDim2.new(1, 0, 0, 8)
 	back.BackgroundColor3 = Color3.fromRGB(20, 20, 24)
 	back.BorderSizePixel = 0

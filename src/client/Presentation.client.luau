@@ -767,7 +767,7 @@ local function crashoutLevel(frac: number): number
 	return 0
 end
 
-local OUTLINE_T = { [0] = 1, 0.75, 0.55, 0.3, 0 }
+local OUTLINE_T = { 1, 0.75, 0.55, 0.3, 0 }
 local function updateCrashout(model: Model)
 	if model:GetAttribute("StreamerId") ~= "ishow_speed" or model:GetAttribute("IsDummy") then
 		return
@@ -788,7 +788,7 @@ local function updateCrashout(model: Model)
 		h.DepthMode = Enum.HighlightDepthMode.Occluded
 		h.Parent = model
 	end
-	(h :: Highlight).OutlineTransparency = OUTLINE_T[lvl]
+	(h :: Highlight).OutlineTransparency = OUTLINE_T[lvl + 1]
 	if lvl == 4 then
 		(h :: Highlight).FillColor = Color3.fromRGB(255, 40, 40);
 		(h :: Highlight).FillTransparency = 0.82

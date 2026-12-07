@@ -2596,7 +2596,6 @@ local function step(run: Run, dt: number)
 			rumble.Volume = 0.2 + 1.4 * seg(t, T_LAUGH, T_BOUNCE) ^ 1.3
 			rumble.PlaybackSpeed = 0.28 + 0.2 * seg(t, T_LAUGH, T_BOUNCE)
 		end
-		local haki = seg(t, T_HAKI, T_BOUNCE)
 		-- debris from the pop: arc, land, fade
 		for i = #run.Flying, 1, -1 do
 			local f = run.Flying[i]

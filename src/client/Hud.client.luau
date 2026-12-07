@@ -190,7 +190,7 @@ new("UIStroke", { Color = Color3.fromRGB(255, 245, 190), Thickness = 1.5 }, prom
 
 -- Health bar (directly above the ability slots)
 local healthBack = barShell("Health", UDim2.new(0.5, 0, 0, 40), UDim2.fromOffset(440, 26), 9)
-local healthOutline = outline(healthBack, Color3.fromRGB(0, 0, 0), 2.5, 9)
+outline(healthBack, Color3.fromRGB(0, 0, 0), 2.5, 9)
 local healthTrail = new("Frame", {
 	Size = UDim2.fromScale(1, 1),
 	BackgroundColor3 = Color3.fromRGB(255, 255, 255),
@@ -226,7 +226,7 @@ local KEYS = { "1", "2", "3", "4" }
 local row = new("Frame", {
 	Name = "Slots",
 	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, 0),
+	Position = UDim2.fromScale(0.5, 1),
 	Size = UDim2.fromOffset(440, 86),
 	BackgroundTransparency = 1,
 }, root) :: Frame
@@ -279,7 +279,7 @@ for i = 1, 4 do
 		ZIndex = 5,
 	}, badge) :: TextLabel
 	local name = new("TextLabel", {
-		Position = UDim2.new(0, 6, 0, 36),
+		Position = UDim2.fromOffset(6, 36),
 		Size = UDim2.new(1, -12, 1, -40),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.GothamBold,
