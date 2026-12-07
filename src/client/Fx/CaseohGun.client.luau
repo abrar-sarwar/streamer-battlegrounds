@@ -328,6 +328,22 @@ local function buildWeapon(run: Run, hand: BasePart)
 	weldPart(weapon, handle, stripL, CFrame.new(0.52, 0.2, 0.1))
 	local stripR = stripL:Clone()
 	weldPart(weapon, handle, stripR, CFrame.new(-0.52, 0.2, 0.1))
+	-- carry handle on the upper left (left hand) and the rear grip (right hand); the IK targets sit on them.
+	-- Position (not Transform) IK: the left arm reaches this spot reliably, forward/high spots it cannot.
+	local carry = newPart(Vector3.new(0.28, 0.28, 1.3), DARK, Enum.Material.Metal)
+	weldPart(weapon, handle, carry, CFrame.new(-0.3, 0.8, 0.5))
+	for _, z in { -0.05, 1.05 } do
+		local post = newPart(Vector3.new(0.24, 0.5, 0.24), DARK, Enum.Material.Metal)
+		weldPart(weapon, handle, post, CFrame.new(-0.3, 0.6, z))
+	end
+	local rAtt = Instance.new("Attachment")
+	rAtt.Name = "RightHandTarget"
+	rAtt.CFrame = CFrame.new(0, -1.0, 0.9)
+	rAtt.Parent = handle
+	local lAtt = Instance.new("Attachment")
+	lAtt.Name = "LeftHandTarget"
+	lAtt.CFrame = CFrame.new(-0.3, 0.7, 0.5)
+	lAtt.Parent = handle
 	run.Spin = spinWeld
 	run.SpinBase = spinBase
 	local core = newPart(Vector3.one * 0.3, WHITE, Enum.Material.Neon, Enum.PartType.Ball)
@@ -340,6 +356,23 @@ local function buildWeapon(run: Run, hand: BasePart)
 	light.Parent = core
 
 	weapon.Parent = run.Model
+	-- both hands follow the grips (IKControl on the humanoid); weight eases in so the reveal is not a snap
+	local hum = run.Model:FindFirstChildOfClass("Humanoid")
+	if hum then
+		for _, side in { "Right", "Left" } do
+			local ik = Instance.new("IKControl")
+			ik.Name = "CaseohGun" .. side .. "IK"
+			ik.Type = Enum.IKControlType.Position
+			ik.ChainRoot = run.Model:FindFirstChild(side .. "UpperArm")
+			ik.EndEffector = run.Model:FindFirstChild(side .. "Hand")
+			ik.Target = handle:FindFirstChild(side .. "HandTarget")
+			ik.SmoothTime = 0.08
+			ik.Weight = 0
+			ik.Parent = hum
+			table.insert(run.Objects, ik)
+			TweenService:Create(ik, TweenInfo.new(cfg.Reveal), { Weight = 1 }):Play()
+		end
+	end
 	run.Weapon = weapon
 	run.Handle = handle
 	run.Weld = weld
@@ -417,8 +450,10 @@ local function aimedC0(run: Run, jitter: Vector3): CFrame?
 		return nil
 	end
 	local fwd = flat.Unit
-	local target = CFrame.lookAt(hand.Position, hand.Position + fwd)
-		* CFrame.new(jitter + Vector3.new(0, 0.8, -0.9))
+	-- Heavy-style hip hold: low in front of the belly, barrel level, drum hanging under it (not tied to the hand)
+	local right = fwd:Cross(Vector3.yAxis)
+	local rp = root.Position + fwd * 1.4 + Vector3.new(0, -0.5, 0) + right * 0.15
+	local target = CFrame.lookAt(rp, rp + fwd) * CFrame.new(jitter)
 	return hand.CFrame:Inverse() * target
 end
 
