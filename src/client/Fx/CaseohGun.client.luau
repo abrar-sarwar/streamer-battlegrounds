@@ -1,0 +1,781 @@
+--!strict
+-- I GOT A GUN! client presentation (cosmetic only; the server decides aim lock, hitbox and damage).
+-- Events (Remotes.Fx "Ability", model, "i_got_a_gun", stage, ...):
+--   Reveal(seconds) Charge(seconds, lockAfter, aim) Lock(aim) Peak(seconds) Fire(origin, aim, length, width, hitCount) End(cancelled)
+-- The weapon is a handful of client-side parts welded to the right hand for every viewer, removed on End,
+-- death, character change or a safety timeout. Camera: only the caster's FieldOfView narrows (restored on End).
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Clips = require(Shared.Animation.Clips)
+local Config = require(Shared.Combat.Config)
+local Audio = require(Shared.Cosmetics.CaseohAudio)
+local ImpactFrame = require(script.Parent.Lib.ImpactFrame)
+local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
+local Fx = Remotes:WaitForChild("Fx") :: RemoteEvent
+
+local ID = "i_got_a_gun"
+local player = Players.LocalPlayer
+local cfg = Config.CaseOh.Gun
+
+local CYAN = Color3.fromRGB(90, 220, 255)
+local WHITE = Color3.fromRGB(235, 250, 255)
+local HULL = Color3.fromRGB(190, 195, 205)
+local DARK = Color3.fromRGB(45, 50, 62)
+-- Barrel direction relative to the hand: R15 hands point their -Y along the arm, so with the arm raised the
+-- weapon's -Z (barrel) lies along the hand's -Y. Tune GRIP if the authored GunCharge pose holds it differently.
+local GRIP = CFrame.new(0, -0.5, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+local GRIP_HIDDEN = CFrame.new(0.4, 0.2, 1.8) * GRIP -- weapon starts tucked behind the hip and slides into hand
+local MUZZLE = Vector3.new(0, 0, -3.1) -- in handle space
+
+-- ───────────── helpers ─────────────
+local function reducedShake(): boolean
+	return Config.CaseOh.ReducedShake == true or player:GetAttribute("ReducedShake") == true
+end
+local function reducedFlash(): boolean
+	return Config.CaseOh.ReducedFlashing == true or player:GetAttribute("ReducedFlashing") == true
+end
+local function myRoot(): BasePart?
+	local c = player.Character
+	return c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+local function distanceTo(pos: Vector3): number
+	local r = myRoot()
+	return if r then (r.Position - pos).Magnitude else math.huge
+end
+-- Camera shake scaled by distance (none beyond ~80 studs) and by the reduced-shake option.
+local function shake(pos: Vector3, mag: number)
+	local d = distanceTo(pos)
+	if d > 80 then
+		return
+	end
+	ImpactFrame.Shake(mag * (1 - d / 80) * (if reducedShake() then 0.25 else 1))
+end
+
+local function playSound(
+	name: string,
+	parent: Instance,
+	vol: number?,
+	pitch: number?,
+	looped: boolean?
+): Sound?
+	local e = (Audio :: any)[name]
+	if not e or e.Id == "" then
+		return nil
+	end
+	local s = Instance.new("Sound")
+	s.SoundId = e.Id
+	s.Volume = e.Volume * (vol or 1)
+	s.PlaybackSpeed = e.Pitch * (pitch or 1)
+	s.RollOffMaxDistance = 160
+	s.Looped = looped == true
+	s.Parent = parent
+	s:Play()
+	if not looped then
+		Debris:AddItem(s, 4)
+	end
+	return s
+end
+
+local function effectPart(pos: Vector3, size: Vector3, color: Color3, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Shape = shape or Enum.PartType.Block
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Size = size
+	p.Position = pos
+	p.Parent = Workspace
+	return p
+end
+
+-- ───────────── animation (same pattern as Presentation, tolerant of missing clips) ─────────────
+local cache: { [Model]: { [string]: AnimationTrack } } = setmetatable({}, { __mode = "k" }) :: any
+local function getTrack(model: Model, name: string): AnimationTrack?
+	local full = Clips.ForStreamer("caseoh", name)
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if not hum then
+		return nil
+	end
+	local perModel = cache[model]
+	if not perModel then
+		perModel = {}
+		cache[model] = perModel
+	end
+	local track = perModel[full]
+	if track then
+		return track
+	end
+	local animId = Clips.GetId(full)
+	local def = Clips.Defs[full]
+	if not animId or not def then
+		return nil
+	end
+	local animator = hum:FindFirstChildOfClass("Animator")
+	if not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = hum
+	end
+	local anim = Instance.new("Animation")
+	anim.AnimationId = animId
+	track = animator:LoadAnimation(anim)
+	track.Priority = def.Priority or Enum.AnimationPriority.Action
+	track.Looped = def.Looped == true
+	perModel[full] = track
+	return track
+end
+local function play(model: Model, name: string)
+	local t = getTrack(model, name)
+	if t then
+		t:Play(0.08, 1, 1)
+	end
+end
+local function stop(model: Model, name: string)
+	local perModel = cache[model]
+	local t = perModel and perModel[Clips.ForStreamer("caseoh", name)]
+	if t then
+		t:Stop(0.15)
+	end
+end
+local CLIPS = { "GunReveal", "GunCharge", "GunFire", "GunLower" }
+
+-- ───────────── per-caster run state ─────────────
+type Run = {
+	Model: Model,
+	Weapon: Model?,
+	Handle: BasePart?,
+	Weld: Weld?,
+	Core: Part?,
+	Light: PointLight?,
+	Charge: Sound?,
+	Conn: RBXScriptConnection?,
+	Died: RBXScriptConnection?,
+	Objects: { Instance },
+	Alive: number, -- live converging effect parts (bounded)
+	ChargeStart: number,
+	ChargeLen: number,
+	Locked: boolean,
+	BaseFov: number,
+	Fov: boolean,
+}
+local runs: { [Model]: Run } = {}
+
+local function restoreFov(run: Run)
+	if run.Fov then
+		run.Fov = false
+		local cam = Workspace.CurrentCamera
+		if cam and cam.CameraType ~= Enum.CameraType.Scriptable then
+			TweenService:Create(cam, TweenInfo.new(0.35, Enum.EasingStyle.Quad), {
+				FieldOfView = run.BaseFov,
+			}):Play()
+		end
+	end
+end
+
+local function cleanup(model: Model, fade: boolean?)
+	local run = runs[model]
+	if not run then
+		return
+	end
+	runs[model] = nil
+	if run.Conn then
+		run.Conn:Disconnect()
+	end
+	if run.Died then
+		run.Died:Disconnect()
+	end
+	restoreFov(run)
+	if run.Charge then
+		run.Charge:Destroy()
+	end
+	for _, c in CLIPS do
+		stop(model, c)
+	end
+	local weapon = run.Weapon
+	if weapon then
+		if fade then
+			for _, d in weapon:GetDescendants() do
+				if d:IsA("BasePart") then
+					TweenService:Create(d, TweenInfo.new(0.25), { Transparency = 1 }):Play()
+				end
+			end
+			Debris:AddItem(weapon, 0.3)
+		else
+			weapon:Destroy()
+		end
+	end
+	for _, o in run.Objects do
+		o:Destroy()
+	end
+end
+
+local function weldPart(parent: Model, handle: BasePart, p: BasePart, offset: CFrame)
+	p.Anchored = false
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Massless = true
+	p.CastShadow = false
+	p.CFrame = handle.CFrame * offset
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = handle
+	w.Part1 = p
+	w.Parent = p
+	p.Parent = parent
+end
+
+local function newPart(
+	size: Vector3,
+	color: Color3,
+	material: Enum.Material,
+	shape: Enum.PartType?
+): Part
+	local p = Instance.new("Part")
+	p.Size = size
+	p.Color = color
+	p.Material = material
+	p.Shape = shape or Enum.PartType.Block
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	return p
+end
+
+-- Fictional astronaut-tech rifle: hull, long barrel with emitter rings, glowing coil strips and a muzzle core.
+local function buildWeapon(run: Run, hand: BasePart)
+	local weapon = Instance.new("Model")
+	weapon.Name = "CaseohGun"
+	local handle = newPart(Vector3.new(0.7, 0.9, 2.2), HULL, Enum.Material.Metal)
+	handle.Name = "Handle"
+	handle.Anchored = false
+	handle.CanCollide = false
+	handle.CanQuery = false
+	handle.CanTouch = false
+	handle.Massless = true
+	handle.CFrame = hand.CFrame * GRIP_HIDDEN
+	handle.Parent = weapon
+	local weld = Instance.new("Weld")
+	weld.Part0 = hand
+	weld.Part1 = handle
+	weld.C0 = GRIP_HIDDEN
+	weld.Parent = handle
+
+	local barrel =
+		newPart(Vector3.new(0.5, 0.5, 2.6), DARK, Enum.Material.Metal, Enum.PartType.Cylinder)
+	-- cylinders lie along X: rotate so the axis follows the weapon's Z
+	weldPart(weapon, handle, barrel, CFrame.new(0, 0.1, -2.0) * CFrame.Angles(0, math.pi / 2, 0))
+	for i = 0, 2 do
+		local r =
+			newPart(Vector3.new(0.18, 1.0, 1.0), CYAN, Enum.Material.Neon, Enum.PartType.Cylinder)
+		weldPart(
+			weapon,
+			handle,
+			r,
+			CFrame.new(0, 0.1, -1.3 - i * 0.7) * CFrame.Angles(0, math.pi / 2, 0)
+		)
+	end
+	local tank = newPart(Vector3.new(0.9, 0.8, 1.1), DARK, Enum.Material.SmoothPlastic)
+	weldPart(weapon, handle, tank, CFrame.new(0, 0.85, 0.5))
+	local coil = newPart(Vector3.new(0.12, 0.12, 1.8), CYAN, Enum.Material.Neon)
+	weldPart(weapon, handle, coil, CFrame.new(0.4, 0.15, -0.3))
+	local coil2 = coil:Clone()
+	weldPart(weapon, handle, coil2, CFrame.new(-0.4, 0.15, -0.3))
+	local core = newPart(Vector3.one * 0.3, WHITE, Enum.Material.Neon, Enum.PartType.Ball)
+	weldPart(weapon, handle, core, CFrame.new(MUZZLE))
+	local light = Instance.new("PointLight")
+	light.Color = CYAN
+	light.Brightness = 0
+	light.Range = 6
+	light.Shadows = false
+	light.Parent = core
+
+	weapon.Parent = run.Model
+	run.Weapon = weapon
+	run.Handle = handle
+	run.Weld = weld
+	run.Core = core
+	run.Light = light
+	-- reveal: the weapon slides out from his side while fading in
+	for _, d in weapon:GetDescendants() do
+		if d:IsA("BasePart") then
+			local target = d.Transparency
+			d.Transparency = 1
+			TweenService:Create(d, TweenInfo.new(cfg.Reveal * 0.7), { Transparency = target })
+				:Play()
+		end
+	end
+	TweenService:Create(
+		weld,
+		TweenInfo.new(cfg.Reveal, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+		{ C0 = GRIP }
+	):Play()
+end
+
+local function startRun(model: Model): Run?
+	cleanup(model)
+	local hand = model:FindFirstChild("RightHand") or model:FindFirstChild("Right Arm")
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if not hand or not hand:IsA("BasePart") or not hum then
+		return nil
+	end
+	local cam = Workspace.CurrentCamera
+	local run: Run = {
+		Model = model,
+		Objects = {},
+		Alive = 0,
+		ChargeStart = 0,
+		ChargeLen = 0,
+		Locked = false,
+		BaseFov = if cam then cam.FieldOfView else 70,
+		Fov = false,
+	}
+	runs[model] = run
+	run.Died = hum.Died:Connect(function()
+		cleanup(model, true)
+	end)
+	-- the character was replaced / destroyed
+	model.AncestryChanged:Connect(function(_, parent)
+		if parent == nil then
+			cleanup(model)
+		end
+	end)
+	-- safety net if the End event is lost
+	task.delay(cfg.Reveal + cfg.Charge + cfg.Release + cfg.Recovery + 3, function()
+		if runs[model] == run then
+			cleanup(model, true)
+		end
+	end)
+	buildWeapon(run, hand)
+	return run
+end
+
+-- ───────────── charge visuals ─────────────
+local function muzzleCF(run: Run): CFrame?
+	local h = run.Handle
+	if not h or not h.Parent then
+		return nil
+	end
+	return h.CFrame * CFrame.new(MUZZLE)
+end
+local function muzzlePos(run: Run): Vector3?
+	local cf = muzzleCF(run)
+	return if cf then cf.Position else nil
+end
+
+-- Small neon mote that flies into the charge point and vanishes (bounded by run.Alive).
+local function mote(
+	run: Run,
+	from: Vector3,
+	to: Vector3,
+	size: number,
+	color: Color3,
+	seconds: number
+)
+	if run.Alive >= 36 then
+		return
+	end
+	run.Alive += 1
+	local p = effectPart(from, Vector3.one * size, color, Enum.PartType.Ball)
+	TweenService
+		:Create(p, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Position = to,
+			Size = Vector3.one * (size * 0.3),
+			Transparency = 0.6,
+		})
+		:Play()
+	Debris:AddItem(p, seconds + 0.05)
+	task.delay(seconds, function()
+		run.Alive -= 1
+	end)
+end
+
+local function chargeRing(run: Run, pos: Vector3, look: Vector3, radius: number)
+	if run.Alive >= 36 then
+		return
+	end
+	run.Alive += 1
+	local p =
+		effectPart(pos, Vector3.new(0.12, radius * 2, radius * 2), CYAN, Enum.PartType.Cylinder)
+	p.CFrame = CFrame.lookAt(pos, pos + look) * CFrame.Angles(0, math.pi / 2, 0)
+	p.Transparency = 0.35
+	TweenService:Create(p, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		Size = Vector3.new(0.1, 0.8, 0.8),
+		Transparency = 0.9,
+	}):Play()
+	Debris:AddItem(p, 0.55)
+	task.delay(0.5, function()
+		run.Alive -= 1
+	end)
+end
+
+local function startCharge(run: Run, seconds: number)
+	run.ChargeStart = os.clock()
+	run.ChargeLen = seconds
+	local model = run.Model
+	play(model, "GunCharge")
+	local hand = run.Handle
+	if hand then
+		run.Charge = playSound("GunCharge", hand, 0.6, 0.6, true)
+	end
+	local isMe = model == player.Character
+	local nextMote, nextRing, nextDust, nextShake = 0, 0, 0, 0
+	run.Conn = RunService.RenderStepped:Connect(function()
+		local p = math.clamp((os.clock() - run.ChargeStart) / run.ChargeLen, 0, 1)
+		local mcf = muzzleCF(run)
+		if not mcf then
+			return
+		end
+		local pos = mcf.Position
+		local look = mcf.LookVector -- the weapon's -Z is the barrel, which LookVector follows
+		local ease = p * p
+		if run.Core then
+			run.Core.Size = Vector3.one * (0.3 + 3.2 * ease)
+		end
+		if run.Light then
+			run.Light.Brightness = 0.5 + 7 * ease
+			run.Light.Range = 6 + 18 * ease
+		end
+		if run.Charge then
+			run.Charge.PlaybackSpeed = 0.6 + 1.1 * p
+			run.Charge.Volume = 0.3 + 0.7 * p
+		end
+		-- subtle arm recoil/tremble that grows with the charge
+		if run.Weld then
+			local a = 0.02 + 0.1 * ease
+			run.Weld.C0 = GRIP * CFrame.new((math.random() - 0.5) * a, (math.random() - 0.5) * a, 0)
+		end
+		if isMe then
+			local cam = Workspace.CurrentCamera
+			if cam and cam.CameraType ~= Enum.CameraType.Scriptable then
+				if not run.Fov then
+					run.Fov = true
+					run.BaseFov = cam.FieldOfView
+				end
+				cam.FieldOfView = run.BaseFov - cfg.CameraFov * ease
+			end
+		end
+		local now = os.clock()
+		if now >= nextMote then
+			nextMote = now + 0.14 - 0.09 * p
+			local dirv = Vector3.new(math.random() - 0.5, math.random() - 0.3, math.random() - 0.5)
+			if dirv.Magnitude > 0.05 then
+				mote(
+					run,
+					pos + dirv.Unit * (7 - 3 * p),
+					pos,
+					0.35,
+					if math.random() < 0.5 then CYAN else WHITE,
+					0.45
+				)
+			end
+		end
+		if now >= nextRing then
+			nextRing = now + 0.55 - 0.35 * p
+			chargeRing(run, pos + look * 0.6, look, 4.2 - 1.2 * p)
+		end
+		if now >= nextDust then
+			nextDust = now + 0.12
+			local ground = run.Model:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if ground then
+				local a = math.random() * math.pi * 2
+				local r = 8 + math.random() * 8
+				local from = ground.Position + Vector3.new(math.cos(a) * r, -2.4, math.sin(a) * r)
+				mote(
+					run,
+					from,
+					pos + Vector3.new(0, -0.5, 0),
+					0.5,
+					Color3.fromRGB(190, 190, 195),
+					0.9
+				)
+			end
+		end
+		if now >= nextShake and p > 0.3 then
+			nextShake = now + 0.25
+			shake(pos, 0.3 + 0.9 * ease)
+		end
+	end)
+end
+
+-- ───────────── beam ─────────────
+local function beamVisual(origin: Vector3, aim: Vector3, length: number, width: number)
+	local mid = origin + aim * (length / 2)
+	local base = CFrame.lookAt(mid, mid + aim) * CFrame.Angles(0, math.pi / 2, 0) -- cylinder X axis along the beam
+	-- outer shell = exactly the hitbox width; collapses and fades
+	local outer = effectPart(mid, Vector3.new(length, width, width), CYAN, Enum.PartType.Cylinder)
+	outer.CFrame = base
+	outer.Transparency = 0.45
+	local core = effectPart(
+		mid,
+		Vector3.new(length, width * 0.5, width * 0.5),
+		WHITE,
+		Enum.PartType.Cylinder
+	)
+	core.CFrame = base
+	core.Transparency = 0.05
+	TweenService:Create(
+		outer,
+		TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ Size = Vector3.new(length, 0.5, 0.5), Transparency = 1 }
+	):Play()
+	TweenService:Create(
+		core,
+		TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+		{ Size = Vector3.new(length, 0.2, 0.2), Transparency = 1 }
+	):Play()
+	Debris:AddItem(outer, 0.8)
+	Debris:AddItem(core, 0.5)
+	-- faint residual trail that lingers a little longer
+	local trail = effectPart(mid, Vector3.new(length, 0.35, 0.35), CYAN, Enum.PartType.Cylinder)
+	trail.CFrame = base
+	trail.Transparency = 0.7
+	TweenService:Create(trail, TweenInfo.new(1.4), { Transparency = 1 }):Play()
+	Debris:AddItem(trail, 1.5)
+end
+
+-- Cracked strip along the beam path and a bounded spray of small debris. Local, purely cosmetic.
+local function destruction(origin: Vector3, aim: Vector3, length: number, width: number)
+	if distanceTo(origin + aim * (length / 2)) > length / 2 + 120 then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local skip: { Instance } = {}
+	for _, pl in Players:GetPlayers() do
+		if pl.Character then
+			table.insert(skip, pl.Character)
+		end
+	end
+	params.FilterDescendantsInstances = skip
+	local right = Vector3.new(-aim.Z, 0, aim.X)
+	local pieces = 0
+	local segments = math.min(10, math.floor(length / 14))
+	for i = 1, segments do
+		local at = origin + aim * (i * length / (segments + 1))
+		local hit = Workspace:Raycast(at + Vector3.new(0, 6, 0), Vector3.new(0, -30, 0), params)
+		if hit and hit.Normal.Y > 0.7 then
+			local pos = hit.Position
+			local seg = effectPart(
+				pos,
+				Vector3.new(width * 0.8, 0.12, length / (segments + 1)),
+				Color3.fromRGB(25, 22, 24),
+				nil
+			)
+			seg.Material = Enum.Material.Slate
+			seg.CFrame =
+				CFrame.lookAt(pos + Vector3.new(0, 0.07, 0), pos + aim + Vector3.new(0, 0.07, 0))
+			seg.Transparency = 0.1
+			TweenService
+				:Create(seg, TweenInfo.new(1.5, Enum.EasingStyle.Linear), { Transparency = 1 })
+				:Play()
+			Debris:AddItem(seg, 4.5)
+			-- two thin crack lines
+			for k = -1, 1, 2 do
+				local line =
+					effectPart(pos, Vector3.new(0.18, 0.1, 5), Color3.fromRGB(15, 12, 14), nil)
+				line.Material = Enum.Material.Slate
+				local lp = pos + right * (k * width * 0.4) + Vector3.new(0, 0.09, 0)
+				line.CFrame = CFrame.lookAt(lp, lp + (aim + right * k * 0.4))
+				TweenService:Create(line, TweenInfo.new(2.0), { Transparency = 1 }):Play()
+				Debris:AddItem(line, 2.2)
+			end
+			if pieces < 22 then
+				for _ = 1, 2 do
+					pieces += 1
+					local d = Instance.new("Part")
+					d.Size = Vector3.one * (0.4 + math.random() * 0.7)
+					d.Color = Color3.fromRGB(110, 105, 100)
+					d.Material = Enum.Material.Slate
+					d.CanQuery = false
+					d.CanTouch = false
+					d.Position = pos + Vector3.new((math.random() - 0.5) * width, 0.6, 0)
+					d.AssemblyLinearVelocity = Vector3.new(
+						(math.random() - 0.5) * 26,
+						16 + math.random() * 20,
+						(math.random() - 0.5) * 26
+					) + aim * 18
+					d.Parent = Workspace
+					Debris:AddItem(d, 2.5)
+				end
+			end
+		end
+	end
+end
+
+local function screenFlash(strong: boolean)
+	local pg = player:FindFirstChildOfClass("PlayerGui")
+	if not pg then
+		return
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "CaseohGunFlash"
+	gui.IgnoreGuiInset = true
+	gui.ResetOnSpawn = false
+	gui.DisplayOrder = 80
+	local f = Instance.new("Frame")
+	f.Size = UDim2.fromScale(1, 1)
+	f.BorderSizePixel = 0
+	f.BackgroundColor3 = if strong then WHITE else CYAN
+	f.BackgroundTransparency = if strong then 0.35 else 0.9 -- reduced flashing: a soft tint instead of a flash
+	f.Parent = gui
+	gui.Parent = pg
+	TweenService
+		:Create(f, TweenInfo.new(if strong then 0.3 else 0.5), { BackgroundTransparency = 1 })
+		:Play()
+	Debris:AddItem(gui, 0.7)
+end
+
+-- ───────────── stages ─────────────
+local stages: { [string]: (model: Model, root: BasePart, a: any, b: any, c: any, d: any, e: any) -> () } =
+	{}
+
+stages.Reveal = function(model, root)
+	if not startRun(model) then
+		return
+	end
+	play(model, "GunReveal")
+	local pos = root.Position
+	local flash =
+		effectPart(pos + Vector3.new(0, 0.5, 0), Vector3.one * 1.5, CYAN, Enum.PartType.Ball)
+	flash.Transparency = 0.5
+	TweenService:Create(flash, TweenInfo.new(0.4), { Size = Vector3.one * 5, Transparency = 1 })
+		:Play()
+	Debris:AddItem(flash, 0.5)
+end
+
+stages.Charge = function(model, _root, seconds)
+	local run = runs[model]
+	if run then
+		startCharge(run, seconds :: number)
+	end
+end
+
+stages.Lock = function(model)
+	local run = runs[model]
+	if run then
+		run.Locked = true
+		local pos = muzzlePos(run)
+		if pos then
+			chargeRing(run, pos, (run.Handle :: BasePart).CFrame.LookVector, 5)
+			shake(pos, 1.0)
+		end
+	end
+end
+
+stages.Peak = function(model, root, seconds)
+	local run = runs[model]
+	if not run then
+		return
+	end
+	-- silence: the charge sound cuts out and the surrounding motes stop; the flash lands at the end of the window
+	if run.Charge then
+		run.Charge:Destroy()
+		run.Charge = nil
+	end
+	if run.Conn then
+		run.Conn:Disconnect()
+		run.Conn = nil
+	end
+	local core = run.Core
+	if core then
+		core.Size = Vector3.one * 4.2
+	end
+	local dur = math.max((seconds :: number) or cfg.Release, 0.05)
+	task.delay(math.max(dur - 0.05, 0), function()
+		if runs[model] ~= run then
+			return
+		end
+		if model == player.Character or distanceTo(root.Position) < 80 then
+			screenFlash(not reducedFlash())
+		end
+		if core then
+			core.Size = Vector3.one * 6
+			TweenService:Create(core, TweenInfo.new(0.2), { Transparency = 1 }):Play()
+		end
+	end)
+end
+
+stages.Fire = function(model, root, origin, aim, length, width)
+	local run = runs[model]
+	local o, a, l, w = origin :: Vector3, aim :: Vector3, length :: number, width :: number
+	beamVisual(o, a, l, w)
+	destruction(o, a, l, w)
+	local pos = if run then muzzlePos(run) else nil
+	if run then
+		stop(model, "GunCharge")
+		play(model, "GunFire")
+		task.delay(0.3, function()
+			if runs[model] == run then
+				play(model, "GunLower")
+			end
+		end)
+		if run.Light then
+			run.Light.Brightness = 12
+			TweenService:Create(run.Light, TweenInfo.new(0.6), { Brightness = 0 }):Play()
+		end
+		restoreFov(run)
+		if run.Handle then
+			playSound("GunFire", run.Handle, 1, 1)
+		end
+	else
+		playSound("GunFire", root, 1, 1)
+	end
+	local at = pos or o
+	shake(at, 5)
+	if model == player.Character then
+		ImpactFrame.FovPunch(if reducedShake() then 2 else 8, 0.4)
+	end
+	-- muzzle burst
+	local burst = effectPart(at, Vector3.one * 2, WHITE, Enum.PartType.Ball)
+	TweenService:Create(burst, TweenInfo.new(0.3), { Size = Vector3.one * 9, Transparency = 1 })
+		:Play()
+	Debris:AddItem(burst, 0.35)
+end
+
+stages.End = function(model)
+	local run = runs[model]
+	if run then
+		cleanup(model, true)
+	end
+end
+
+Fx.OnClientEvent:Connect(
+	function(
+		kind: unknown,
+		model: unknown,
+		id: unknown,
+		stage: unknown,
+		a: any,
+		b: any,
+		c: any,
+		d: any,
+		e: any
+	)
+		if
+			kind ~= "Ability"
+			or id ~= ID
+			or typeof(model) ~= "Instance"
+			or type(stage) ~= "string"
+			or not (model :: Instance):IsA("Model")
+		then
+			return
+		end
+		local m = model :: Model
+		if m:GetAttribute("StreamerId") ~= "caseoh" then
+			return
+		end
+		local root = m:FindFirstChild("HumanoidRootPart")
+		local handler = stages[stage]
+		if handler and root and root:IsA("BasePart") then
+			handler(m, root, a, b, c, d, e)
+		end
+	end
+)
