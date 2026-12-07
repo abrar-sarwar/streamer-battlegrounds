@@ -464,4 +464,13 @@ do
 	)
 end
 
+-- Settings are whitelisted
+do
+	local Settings = require("../src/shared/Combat/Settings")
+	local d = Settings.Sanitize(nil)
+	local bad = Settings.Sanitize({ SfxVolume = 99, MusicVolume = "x", ShakeScale = 0, Evil = 1 })
+	check(bad.SfxVolume == d.SfxVolume and bad.MusicVolume == d.MusicVolume, "bad values fall back")
+	check(bad.ShakeScale == 0 and bad.Evil == nil, "valid value kept, unknown key dropped")
+end
+
 print(`config/combat tests passed ({passed} checks)`)

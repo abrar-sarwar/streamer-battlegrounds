@@ -23,6 +23,7 @@ require("./Combat/CuffemService") -- Cuffem passive, fear, poison, form
 require("./Abilities/Register")
 require("./Combat/ParanoiaService")
 require("./Combat/ClashService")
+require("./Combat/SettingsService")
 
 local function onCharacter(player: Player, character: Model)
 	local hum = character:WaitForChild("Humanoid", 10) :: Humanoid?

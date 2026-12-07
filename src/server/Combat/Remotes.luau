@@ -17,6 +17,7 @@ local remotes = {
 	Fx = make("Fx"), -- server -> clients: presentation events
 	Cooldown = make("Cooldown"), -- server -> owner: ability cooldown timing for the HUD
 	Dev = make("Dev"), -- client -> server: Studio-only dev commands (ignored outside Studio)
+	Settings = make("Settings"), -- both ways: a whitelisted settings table, saved per player
 	Clash = make("Clash"), -- secret event: server -> participants state, participant -> server press/release only
 }
 folder.Parent = ReplicatedStorage

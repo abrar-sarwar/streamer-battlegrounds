@@ -29,6 +29,7 @@ frame.BorderSizePixel = 0
 frame.CanvasSize = UDim2.fromOffset(0, 0)
 frame.AutomaticCanvasSize = Enum.AutomaticSize.Y
 frame.ScrollBarThickness = 4
+frame.Visible = false -- backtick opens it: the arena stays clear
 frame.Parent = gui
 local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0, 3)
@@ -162,6 +163,79 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		frame.Visible = not frame.Visible
 		Players.LocalPlayer:SetAttribute("DevPanelOpen", frame.Visible)
 	end
+end)
+
+-- Local-only combat readout: your state, the nearest fighter's state and the damage of each change.
+local CollectionService = game:GetService("CollectionService")
+local readout = diag:Clone()
+readout.Position = UDim2.new(1, -268, 0, 156)
+readout.Size = UDim2.fromOffset(260, 110)
+readout.Parent = gui
+local watching = false
+local lastHealth: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
+local log: { string } = {}
+local combo, comboAt = 0, 0
+
+order += 1
+local toggle = Instance.new("TextButton")
+toggle.LayoutOrder = order
+toggle.Size = UDim2.new(1, 0, 0, 24)
+toggle.BackgroundColor3 = Color3.fromRGB(44, 46, 58)
+toggle.BorderSizePixel = 0
+toggle.Font = Enum.Font.GothamMedium
+toggle.TextSize = 12
+toggle.TextColor3 = Color3.new(1, 1, 1)
+toggle.Text = "State + damage readout"
+toggle.Parent = frame
+toggle.Activated:Connect(function()
+	watching = not watching
+	readout.Visible = watching
+	toggle.BackgroundColor3 = if watching
+		then Color3.fromRGB(40, 120, 70)
+		else Color3.fromRGB(44, 46, 58)
+end)
+
+RunService.Heartbeat:Connect(function()
+	local me = player.Character
+	local root = me and me:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not watching or not me or not root then
+		return
+	end
+	local nearest: Instance? = nil
+	local best = math.huge
+	for _, m in CollectionService:GetTagged("CombatEntity") do
+		local r = m:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if r and m ~= me then
+			local frac = m:GetAttribute("HealthFrac") or 1
+			local was = lastHealth[m]
+			if was and frac < was - 1e-4 then
+				if os.clock() - comboAt > 1.5 then
+					combo = 0
+				end
+				local dealt = (was - frac) * 100
+				combo += dealt
+				comboAt = os.clock()
+				table.insert(
+					log,
+					1,
+					string.format("%s  -%.1f%%  (combo %.1f%%)", m.Name, dealt, combo)
+				)
+				log[5] = nil
+			end
+			lastHealth[m] = frac
+			local d = (r.Position - root.Position).Magnitude
+			if d < best then
+				best, nearest = d, m
+			end
+		end
+	end
+	readout.Text = string.format(
+		"me: %s\ntarget: %s  %.1f studs\n%s",
+		tostring(me:GetAttribute("State")),
+		if nearest then tostring(nearest:GetAttribute("State")) else "-",
+		if nearest then best else 0,
+		table.concat(log, "\n")
+	)
 end)
 
 gui.Parent = player:WaitForChild("PlayerGui")

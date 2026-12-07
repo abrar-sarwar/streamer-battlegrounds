@@ -161,7 +161,9 @@ local function burst(pos: Vector3, strength: number, color: Color3)
 		})
 		:Play()
 	Debris:AddItem(core, 0.12)
-	local sparks = if strength >= 1 then 8 else 5
+	local sparks = math.floor(
+		(if strength >= 1 then 8 else 5) * ((player:GetAttribute("FxScale") :: number?) or 1)
+	)
 	for i = 1, sparks do
 		local a = (i / sparks) * math.pi * 2 + math.random() * 0.6
 		local dir = Vector3.new(math.cos(a), (math.random() - 0.3) * 0.8, math.sin(a)).Unit
@@ -247,7 +249,12 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		if shakeMag > 0.01 then
 			hum.CameraOffset = base
-				+ Vector3.new((math.random() - 0.5) * shakeMag, (math.random() - 0.5) * shakeMag, 0)
+				+ Vector3.new(
+						(math.random() - 0.5) * shakeMag,
+						(math.random() - 0.5) * shakeMag,
+						0
+					)
+					* ((player:GetAttribute("ShakeScale") :: number?) or 1)
 			shakeMag = math.max(0, shakeMag - dt * 5)
 		elseif hum.CameraOffset ~= base then
 			hum.CameraOffset = hum.CameraOffset:Lerp(base, math.min(1, dt * 10))

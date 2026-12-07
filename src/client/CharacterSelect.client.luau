@@ -10,6 +10,13 @@ local Action = ReplicatedStorage:WaitForChild("CombatRemotes"):WaitForChild("Act
 
 local Roster = require(ReplicatedStorage:WaitForChild("Shared").Combat.Roster)
 
+local STYLE: { [string]: string } = {
+	ishow_speed = "Fast pressure. Stronger at low health.",
+	caseoh = "Heavy hits and area control.",
+	kai_cenat = "Builds hype to attack faster.",
+	cuffem = "Taunts, counters, monster form.",
+	joe = "Keys, traps and mind games.",
+}
 local INFO: { [string]: { name: string, role: string } } = {
 	ishow_speed = { name = "ISHOWSPEED", role = "Rushdown" },
 	caseoh = { name = "CASEOH", role = "The Heavyweight" },
@@ -58,7 +65,7 @@ stroke.Parent = button
 
 local list = Instance.new("Frame")
 list.Position = UDim2.fromOffset(112, 48)
-list.Size = UDim2.fromOffset(190, 0)
+list.Size = UDim2.fromOffset(250, 0)
 list.AutomaticSize = Enum.AutomaticSize.Y
 list.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
 list.BackgroundTransparency = 0.1
@@ -170,12 +177,15 @@ for order, id in Roster do
 	local info = INFO[id] or { name = string.upper(id), role = "" }
 	local row = Instance.new("TextButton")
 	row.LayoutOrder = order
-	row.Size = UDim2.new(1, 0, 0, 40)
+	row.Size = UDim2.new(1, 0, 0, 52)
 	row.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
 	row.Font = Enum.Font.GothamBold
-	row.TextSize = 14
+	row.TextSize = 12
+	row.RichText = true
 	row.TextColor3 = Color3.new(1, 1, 1)
-	row.Text = `{info.name}\n{info.role}`
+	row.Text =
+		`<b>{info.name}</b>  <font transparency="0.3">{info.role}</font>\n<font size="11" transparency="0.25">{STYLE[id] or ""}</font>`
+	row.TextWrapped = true
 	row.Parent = list
 	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
 	rows[id] = row
@@ -188,6 +198,7 @@ for order, id in Roster do
 		end
 		Action:FireServer("Character", id)
 		list.Visible = false
+		player:SetAttribute("DevPanelOpen", false)
 	end)
 end
 
@@ -237,8 +248,15 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
+local pop = Instance.new("UIScale")
+pop.Parent = list
 button.Activated:Connect(function()
 	list.Visible = not list.Visible
+	player:SetAttribute("DevPanelOpen", list.Visible) -- frees the mouse to click a character
+	if list.Visible then
+		pop.Scale = 0.92
+		game:GetService("TweenService"):Create(pop, TweenInfo.new(0.12), { Scale = 1 }):Play()
+	end
 	refresh()
 end)
 player:GetAttributeChangedSignal("StreamerId"):Connect(refresh)

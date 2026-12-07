@@ -11,6 +11,7 @@ local player = Players.LocalPlayer
 local ImpactFrame = {}
 
 function ImpactFrame.Shake(mag: number)
+	mag *= player:GetAttribute("ShakeScale") or 1
 	player:SetAttribute(
 		"ShakeAdd",
 		math.max(player:GetAttribute("ShakeAdd") or 0, math.clamp(mag, 0, 6))
@@ -23,7 +24,7 @@ function ImpactFrame.FovPunch(amount: number, seconds: number)
 		return
 	end
 	local base = cam.FieldOfView
-	cam.FieldOfView = base + amount
+	cam.FieldOfView = base + amount * (player:GetAttribute("ShakeScale") or 1)
 	TweenService
 		:Create(cam, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			FieldOfView = base,
