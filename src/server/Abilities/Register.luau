@@ -21,4 +21,10 @@ CombatService.RegisterAbility("the_cow", require("./caseoh/TheCow"))
 CombatService.RegisterAbility("avalanche", require("./caseoh/Avalanche"))
 CombatService.RegisterAbility("midnight_snack", require("./caseoh/MidnightSnack"))
 
+-- Kai Cenat
+CombatService.RegisterAbility("just_gimme_my_money", require("./kai_cenat/JustGimmeMyMoney"))
+CombatService.RegisterAbility("wheres_your_proof", require("./kai_cenat/WheresYourProof"))
+CombatService.RegisterAbility("thats_lapis", require("./kai_cenat/ThatsLapis"))
+CombatService.RegisterAbility("broken_chair", require("./kai_cenat/BrokenChair"))
+
 return {}

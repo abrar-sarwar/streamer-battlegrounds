@@ -199,4 +199,125 @@ check(
 	"hit interval lets the whole budget land within the barrage"
 )
 
+-- ───────────── Kai Cenat: data + Can't Stop Dancing ─────────────
+local kai = require("../src/shared/Streamers/kai_cenat")
+local KaiHype = require("../src/shared/Combat/KaiHype")
+check(Validate(kai) == nil, "kai_cenat validates: " .. tostring(Validate(kai)))
+check(
+	kai.Id == "kai_cenat" and #kai.Abilities == 4 and #kai.Awakened == 4,
+	"kai has 4 + 4 abilities"
+)
+local want = {
+	{ "just_gimme_my_money", 16, 12 },
+	{ "wheres_your_proof", 20, 18 },
+	{ "thats_lapis", 25, 22 },
+	{ "broken_chair", 22, 18 },
+}
+for i, w in want do
+	check(kai.Abilities[i].Id == w[1], "kai slot " .. i .. " id")
+	near(kai.Abilities[i].Damage, w[2], w[1] .. " damage")
+	near(kai.Abilities[i].Cooldown, w[3], w[1] .. " cooldown")
+end
+local wantA = {
+	{ "firework_frenzy", 45, 25 },
+	{ "hundred_hour_marathon", 40, 25 },
+	{ "dance_domain", 25, 30 },
+	{ "chat_clip_that", 65, 45 },
+}
+for i, w in wantA do
+	check(kai.Awakened[i].Id == w[1], "kai awakened slot " .. i .. " id")
+	near(kai.Awakened[i].Damage, w[2], w[1] .. " damage")
+	near(kai.Awakened[i].Cooldown, w[3], w[1] .. " cooldown")
+	check(kai.Awakened[i].Damage < 100, w[1] .. " cannot one-shot a full-health target")
+end
+-- health must never make Kai stronger
+near(kai.Passive.GetBonus(0.05, false), 0, "no low-health bonus")
+near(kai.Passive.GetBonus(1, true), 0, "no awakened damage bonus")
+
+-- thresholds
+local lv = KaiHype.Level
+check(lv(0) == 0 and lv(4) == 0, "0-4 -> level 0")
+check(lv(5) == 1 and lv(9) == 1, "5-9 -> level 1")
+check(lv(10) == 2 and lv(14) == 2, "10-14 -> level 2")
+check(lv(15) == 3 and lv(19) == 3, "15-19 -> level 3")
+check(lv(20) == 4 and lv(10000) == 4, "20+ -> level 4 (clamped)")
+check(lv(0 / 0) == 0 and lv(-5) == 0, "NaN / negative points -> level 0")
+near(KaiHype.AttackSpeedBonus(0), 0, "L0 speed")
+near(KaiHype.AttackSpeedBonus(1), 0.05, "L1 speed")
+near(KaiHype.AttackSpeedBonus(4), 0.20, "L4 speed")
+check(KaiHype.AttackSpeedBonus(99) <= Config.Kai.Hype.AttackSpeedCap, "attack speed hard-capped")
+near(KaiHype.DanceDuration(0), 0, "L0 no dance")
+near(KaiHype.DanceDuration(1), 0.15, "L1 dance")
+near(KaiHype.DanceDuration(2), 0.30, "L2 dance")
+near(KaiHype.DanceDuration(3), 0.50, "L3 dance")
+near(KaiHype.DanceDuration(4), 0.75, "L4 dance")
+
+-- per-use budgets: a 7-tick ability cannot max Hype
+local pts, granted = 0, 0
+for _ = 1, 7 do
+	local g = KaiHype.Grant("just_gimme_my_money", granted, false)
+	granted += g
+	pts = KaiHype.Add(pts, g)
+end
+near(pts, Config.Kai.Hype.MaxPerUse.just_gimme_my_money, "money ability capped at its budget")
+check(KaiHype.Level(pts) == 0, "one ability use alone does not reach level 1")
+granted = 0
+for _ = 1, 5 do
+	granted += KaiHype.Grant("chat_clip_that", granted, true)
+end
+near(
+	granted,
+	Config.Kai.Hype.MaxPerUse.chat_clip_that * Config.Kai.Hype.AwakenedGainMultiplier,
+	"awakened budget scales by 1.5"
+)
+near(KaiHype.Grant("m1", 0, true), 1.5, "awakened hit worth 1.5")
+near(KaiHype.Grant("not_an_ability", 0, false), 1, "unknown key falls back to one hit")
+near(
+	KaiHype.Add(Config.Kai.Hype.MaxPoints, 5),
+	Config.Kai.Hype.MaxPoints,
+	"points never exceed MaxPoints"
+)
+
+-- loss + decay
+near(KaiHype.LoseOnDamage(10, false), 7, "damage costs 3")
+near(KaiHype.LoseOnDamage(10, true), 5, "hit while dancing costs 5")
+near(KaiHype.LoseOnDamage(1, true), 0, "loss floors at 0")
+near(KaiHype.Decay(10, 2, 1), 10, "no decay inside combat delay")
+near(KaiHype.Decay(10, 5, 1), 10 - Config.Kai.Hype.DecayPerSecond, "decay after delay")
+near(KaiHype.Decay(0.5, 9, 1), 0, "decay floors at 0")
+
+-- attack speed cannot chain endlessly: recovery floor, and never longer than base
+for i = 1, 4 do
+	local base = Config.Kai.M1.Recovery[i]
+	local scaled = KaiHype.ScaleRecovery(base, 0.20)
+	check(scaled >= Config.M1.MinRecovery, "recovery floor " .. i)
+	check(scaled <= base, "bonus never slows recovery " .. i)
+end
+near(KaiHype.ScaleRecovery(0.34, 0), 0.34, "no bonus = base recovery")
+near(KaiHype.ScaleRecovery(0.1, 0.2), 0.1, "base below the floor is left alone")
+-- worst case full chain at L4 (swing recovery + finisher dance) is not faster than the base chain by more than the cap
+local base, fast = 0, 0
+for i = 1, 4 do
+	base += Config.Kai.M1.Recovery[i]
+	fast += KaiHype.ScaleRecovery(Config.Kai.M1.Recovery[i], 0.20)
+end
+check(fast + KaiHype.DanceDuration(4) > base * 0.8, "L4 chain + dance is not a free speed-up")
+-- awakened never raises the attack speed cap
+check(
+	KaiHype.AttackSpeedBonus(KaiHype.Level(Config.Kai.Hype.MaxPoints * 1.5)) <= 0.20,
+	"awakened keeps the attack speed cap"
+)
+-- per-ability hype keys exist for every ability
+for _, a in kai.Abilities do
+	check(Config.Kai.Hype.MaxPerUse[a.Id] ~= nil, a.Id .. " has a Hype budget")
+end
+for _, a in kai.Awakened do
+	check(Config.Kai.Hype.MaxPerUse[a.Id] ~= nil, a.Id .. " has a Hype budget")
+end
+check(Config.Kai.Domain.CcImmunity > 0, "dance domain has a crowd-control immunity window")
+check(
+	Config.Kai.Awakening.TransformTime >= 6 and Config.Kai.Awakening.TransformTime <= 8,
+	"awakening is 6-8 s"
+)
+
 print(`config/combat tests passed ({passed} checks)`)

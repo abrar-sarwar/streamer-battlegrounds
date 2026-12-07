@@ -41,6 +41,7 @@ local Config = {
 		HitboxWidth = 6.5, -- plain numbers (not Vector3) so Lune can load this module in tests
 		HitboxHeight = 6,
 		HitboxDepth = 7,
+		MinRecovery = 0.22, -- floor for any attack-speed bonus (no endless chains)
 		MaxRange = 9, -- server rejects hits whose target root is further than this
 	},
 
@@ -252,6 +253,208 @@ local Config = {
 		-- Presentation toggles (client reads these; also exposed as player attributes by the dev panel).
 		ReducedShake = false,
 		ReducedFlashing = false,
+	},
+
+	-- Kai Cenat ("The Hype King", in-game parody name in Streamer.DisplayName). Every tunable for his kit lives here
+	-- (provisional numbers, balance later). Hype here is HIS passive meter ("Can't Stop Dancing"), unrelated to the
+	-- shared ultimate meter Config.HypeMax.
+	Kai = {
+		Hype = {
+			-- first row whose MinPoints <= points wins (points = valid hits, awakened gain is multiplied)
+			Levels = {
+				{ MinPoints = 0, AttackSpeed = 0, Dance = 0 },
+				{ MinPoints = 5, AttackSpeed = 0.05, Dance = 0.15 },
+				{ MinPoints = 10, AttackSpeed = 0.10, Dance = 0.30 },
+				{ MinPoints = 15, AttackSpeed = 0.15, Dance = 0.50 },
+				{ MinPoints = 20, AttackSpeed = 0.20, Dance = 0.75 },
+			},
+			MaxPoints = 24, -- hard cap: no infinite accumulation
+			AttackSpeedCap = 0.20, -- never exceeded, awakened or not
+			AwakenedGainMultiplier = 1.5,
+			PerHit = 1,
+			LossOnDamage = 3, -- points lost whenever Kai takes real damage
+			LossOnDanceHit = 2, -- extra loss when he is punished mid-dance
+			DecayDelay = 4, -- seconds out of combat before decay starts
+			DecayPerSecond = 1.5,
+			-- Max points one use of an ability can add, whatever its number of damage ticks
+			MaxPerUse = {
+				m1 = 1,
+				just_gimme_my_money = 3,
+				wheres_your_proof = 2,
+				thats_lapis = 2,
+				broken_chair = 1,
+				firework_frenzy = 2,
+				hundred_hour_marathon = 3,
+				dance_domain = 1,
+				chat_clip_that = 4,
+			},
+			PerTargetPerSecond = 3, -- hype from one target is rate-limited (hit-farming a dummy or a ragdoll)
+			DummyHypeInStudio = true, -- dummies grant Hype only in Studio (development mode)
+			DanceVariants = 4,
+		},
+		M1 = {
+			Damage = { 3, 3, 4, 5 },
+			Windup = { 0.1, 0.1, 0.13, 0.2 },
+			Recovery = { 0.34, 0.34, 0.4, 0.95 },
+			Hitstun = { 0.42, 0.42, 0.48 },
+			FinisherRagdoll = 1.3,
+			FinisherKnockback = 40,
+			Reach = 4.5,
+		},
+		Awakening = {
+			TransformTime = 7.5,
+			PopTime = 6.4, -- the beat drop
+			BlastRadius = 30,
+			BlastPush = 40,
+			Phases = { 1.5, 3.0, 5.5, 7.5 },
+			-- shot changes inside the music-video phase (seconds from the start of the cinematic)
+			BeatMarkers = { 3.0, 3.75, 4.5, 5.0, 5.5, 6.4 },
+			Bpm = 128,
+			MusicVolume = 0.35,
+			DuckedVolume = 0.12,
+			FarMusicDistance = 90,
+		},
+		-- Normal moveset -------------------------------------------------------------------------------
+		Money = { -- JUST GIMME MY MONEY!
+			Step = 0.14,
+			PunchCount = 6,
+			PunchStart = 0.17, -- seconds between punches at the start; shrinks to PunchEnd
+			PunchEnd = 0.09,
+			PunchReach = 4.6,
+			PunchBox = { 6, 6, 6 },
+			PunchStun = 0.45, -- hitstun only: never a grab
+			PunchNudge = 6, -- studs/s keeps the victim in range without welding them
+			CrouchTime = 0.28,
+			JumpSpeed = 62,
+			AirTime = 0.42,
+			SlamSpeed = 110,
+			LandReach = 5.5,
+			LandBox = { 8, 8, 9 },
+			LandRagdoll = 1.2,
+			LandKnockback = 34,
+			LandLift = 14,
+			Recovery = 0.55,
+		},
+		Proof = { -- WHERE'S YOUR PROOF?!
+			Windup = 0.26,
+			GrabReach = 4,
+			GrabSize = { 6, 6, 5 },
+			MissRecovery = 0.9,
+			Lift = 0.45,
+			Slam1At = 0.3,
+			Gap = 0.5,
+			Slam3Wind = 0.35,
+			Ragdoll = 1.6,
+			Recovery = 0.5,
+		},
+		Lapis = { -- THAT'S LAPIS!
+			Window = 1.0,
+			TriggerRange = 14,
+			ChainImmunity = 4,
+			FailRecovery = 0.85,
+			TurnTime = 0.22,
+			SmashDelay = 0.28,
+			DropkickDelay = 0.38,
+			DropkickRagdoll = 1.5,
+			DropkickKnockback = 52,
+			DropkickLift = 16,
+			Recovery = 0.6,
+		},
+		Chair = { -- Broken Chair
+			Windup = 0.9, -- reveal -> pickup -> release
+			ReleaseAt = 0.9,
+			Speed = 120,
+			Range = 95,
+			Radius = 2.6, -- swept sphere: no tunnelling through thin walls or characters
+			AimAssist = 0.35, -- seconds near the end of the windup the aim may still turn
+			AimTurnRate = 220, -- deg/s
+			Ragdoll = 1.3,
+			Knockback = 44,
+			Lift = 12,
+			Recovery = 0.5,
+			Fragments = 7,
+		},
+		-- Awakened moveset ------------------------------------------------------------------------------
+		Firework = { -- FIREWORK FRENZY
+			Reveal = 0.6,
+			Flee = 0.7,
+			FleeDistance = 14,
+			Radius = 38, -- centre of the pile, ahead of Kai
+			PileDistance = 22,
+			Blasts = 5,
+			FirstBlastAt = 1.0, -- warning time before the first damaging blast
+			BlastGap = 0.42,
+			BlastRadius = 15,
+			FinalRadius = 34,
+			FinalPause = 0.7,
+			HitstunPerBlast = 0.35,
+			FinalRagdoll = 1.6,
+			FinalKnockback = 64,
+			FinalLift = 30,
+			Recovery = 0.9,
+		},
+		Marathon = { -- 100-HOUR MARATHON
+			Armor = 0.7,
+			Swing1At = 0.35,
+			Swing2At = 0.55,
+			Reach = 8,
+			Box = { 12, 7, 12 }, -- wide horizontal arc, flat, forward only
+			RollTime = 0.5,
+			RollDistance = 15,
+			SlamWarning = 0.55,
+			SlamRadius = 20,
+			SlamKnockback = 70,
+			SlamLift = 26,
+			SlamRagdoll = 1.7,
+			Swing1Stun = 0.5,
+			Swing2Ragdoll = 0.6,
+			Recovery = 0.8,
+		},
+		Domain = { -- DANCE DOMAIN
+			Prep = 0.55,
+			Expansion = 1.0,
+			Radius = 36,
+			Duration = 2.8, -- the synchronized dance
+			FinalBeat = 0.5,
+			Knockback = 56,
+			Lift = 22,
+			Ragdoll = 1.4,
+			CcImmunity = 5, -- seconds after release a target cannot be captured again
+			MaxCaptured = 8,
+			Recovery = 0.7,
+		},
+		Clip = { -- CHAT, CLIP THAT!
+			LungeReach = 6,
+			LungeBox = { 7, 7, 7 },
+			LungeTime = 0.3,
+			MissRecovery = 1.1,
+			ComboPunches = 6,
+			PunchGap = 0.1,
+			SpinAt = 0.35,
+			KickAt = 0.5,
+			TransitionTime = 0.9,
+			WindUp = 0.55,
+			ClipTime = 1.5, -- clipping interface up
+			CaptureAt = 0.6,
+			FinalRagdoll = 2.0,
+			FinalKnockback = 60,
+			Recovery = 0.9,
+			ChatLines = {
+				"NAHHHH",
+				"CLIP IT",
+				"BRO IS DONE",
+				"W COMBO",
+				"GG",
+				"HE'S COOKED",
+				"WHAT WAS THAT",
+				"AIN'T NO WAY",
+			},
+		},
+		-- accessibility (also settable per player via attributes ReducedShake / ReducedFlashing / ReducedMotion)
+		ReducedShake = false,
+		ReducedFlashing = false,
+		ReducedMotion = false,
+		StageLimit = 40, -- max concurrent stage props (speakers, lights) a client builds per awakened Kai
 	},
 
 	Dummy = {

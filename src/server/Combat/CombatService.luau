@@ -48,6 +48,7 @@ export type Entity = {
 	Alive: boolean,
 	Mover: LinearVelocity?,
 	ServerOwned: boolean, -- server simulates this character (validated fast movement)
+	AttackSpeed: number, -- fractional M1 speed bonus (0.1 = +10%); set only by server passives (Kai), never by clients
 	Tokens: number,
 	TokenAt: number,
 	Dev: { NoCooldowns: boolean, PassiveEnabled: boolean },
@@ -808,11 +809,19 @@ function CombatService.TryM1(ent: Entity, upHeld: boolean?, pitch: number?): boo
 		end
 	end
 	ent.Buffered = false
-	setState(ent, "Attacking", m1(ent, "Recovery")[idx])
-	ent.NextM1At = t + m1(ent, "Recovery")[idx]
+	-- attack-speed passives shorten wind-up and recovery; the floor stops any bonus from chaining swings endlessly
+	local speedBonus = math.clamp(ent.AttackSpeed, 0, 0.5)
+	local recovery: number = m1(ent, "Recovery")[idx]
+	local windup: number = m1(ent, "Windup")[idx]
+	if speedBonus > 0 then
+		recovery = math.min(recovery, math.max(Config.M1.MinRecovery, recovery / (1 + speedBonus)))
+		windup = math.max(0.06, windup / (1 + speedBonus))
+	end
+	setState(ent, "Attacking", recovery)
+	ent.NextM1At = t + recovery
 	local seq = ent.Seq
 	fx("M1", ent.Model, idx, variant)
-	task.delay(m1(ent, "Windup")[idx], resolveM1, ent, idx, variant, seq)
+	task.delay(windup, resolveM1, ent, idx, variant, seq)
 	return true
 end
 
@@ -1210,6 +1219,7 @@ function CombatService.Register(
 		Alive = true,
 		Mover = nil,
 		ServerOwned = false,
+		AttackSpeed = 0,
 		Tokens = Config.Safety.MaxActionsPerSecond,
 		TokenAt = os.clock(),
 		Dev = { NoCooldowns = false, PassiveEnabled = true },
@@ -1286,6 +1296,7 @@ function CombatService.SetStreamer(ent: Entity, id: string): boolean
 	ent.Guard = Config.Block.Guard
 	ent.InvulnUntil = 0
 	ent.M1Index = 0
+	ent.AttackSpeed = 0
 	table.clear(ent.Cooldowns)
 	counters[ent] = nil
 	inputHooks[ent] = nil
@@ -1370,7 +1381,7 @@ Remotes.Action.OnServerEvent:Connect(
 		elseif action == "Character" then
 			-- Character select: allowed only for the known playable ids, and only while idle and not awakened.
 			if
-				(arg == "ishow_speed" or arg == "caseoh")
+				(arg == "ishow_speed" or arg == "caseoh" or arg == "kai_cenat")
 				and ent.State == "Idle"
 				and not ent.Awakened
 				and ent.Streamer ~= nil
