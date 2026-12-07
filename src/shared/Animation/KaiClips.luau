@@ -715,6 +715,26 @@ return function(h: { [string]: any }): { [string]: any }
 		)
 	end
 
+	-- Awakened idle overlay (upper body only): chain-swing arms and a bigger beat bounce over the locomotion legs.
+	clips.AwakenedBob = clip(
+		BAR,
+		overlay(BAR, 30, function(p)
+			local ph = TAU * p
+			local sw, b = sin(ph * 2), abs(sin(ph * 2))
+			return {
+				T = { -6 + 4 * b, 10 + 6 * sw, 4 * sw },
+				Hp = 2 + 5 * b,
+				Hr = 5 * sw,
+				RA = { 50 + 16 * sw, 0, 24 + 8 * b },
+				RAL = { 90 - 14 * sw, 0, 0 },
+				LA = { 50 - 16 * sw, 0, -24 - 8 * b },
+				LAL = { 90 + 14 * sw, 0, 0 },
+			}
+		end),
+		true,
+		A4
+	)
+
 	-- ───────────────────────── Dance Domain: one shared bar for every character ─────────────────────────
 	-- Same bar, same server clock => every dancer is in sync. Per-character bodies below; fallback = universal.
 	local function domainDance(style: string): { any }

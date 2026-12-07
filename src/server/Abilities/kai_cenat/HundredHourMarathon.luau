@@ -59,6 +59,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		if not Common.Wait(c, cfg.RollTime) then
 			return c.Finish(false)
 		end
+		Common.KeepAlive(c, 4) -- the Casting state is capped at 4 s; the whole combo plus slam runs longer
 
 		-- telegraphed overhead slam
 		look = CombatService.FlatLook(ent.Root)

@@ -8,6 +8,7 @@ local Stats = game:GetService("Stats")
 local CombatService = require("../Combat/CombatService")
 local Dummies = require("../Combat/Dummies")
 local Lab = require("./CombatLab")
+local KaiService = require("../Combat/KaiService")
 
 local DevTools = {}
 
@@ -58,6 +59,17 @@ local handlers: { [string]: (player: Player, ent: CombatService.Entity, arg: unk
 	SetStreamer = function(_, ent, arg)
 		if arg == "ishow_speed" or arg == "caseoh" or arg == "kai_cenat" then
 			CombatService.SetStreamer(ent, arg)
+		end
+	end,
+	-- Kai passive: sets Hype to a level's threshold (0 resets). Studio-only like every dev command.
+	KaiHype = function(_, ent, arg)
+		local n = finite(arg)
+		if n and ent.Streamer and ent.Streamer.Id == "kai_cenat" then
+			if n <= 0 then
+				KaiService.Reset(ent)
+			else
+				KaiService.SetLevel(ent, math.floor(math.clamp(n, 0, 4)))
+			end
 		end
 	end,
 	SetDummyHealth = function(_, _, arg)

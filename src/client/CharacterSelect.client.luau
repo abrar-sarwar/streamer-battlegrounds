@@ -10,6 +10,7 @@ local Action = ReplicatedStorage:WaitForChild("CombatRemotes"):WaitForChild("Act
 local CHARACTERS = {
 	{ id = "ishow_speed", name = "ISHOWSPEED", role = "Rushdown" },
 	{ id = "caseoh", name = "CASEOH", role = "The Heavyweight" },
+	{ id = "kai_cenat", name = "KY SENATE", role = "The Hype King" },
 }
 
 local gui = Instance.new("ScreenGui")

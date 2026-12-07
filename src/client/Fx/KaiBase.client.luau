@@ -183,7 +183,7 @@ local function startDance(
 end
 
 -- ───────────── hype overlay + HUD hint ─────────────
-local overlayOn: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local overlayOn: { [Model]: string } = setmetatable({}, { __mode = "k" }) :: any
 local OVERLAY_ACTIVE_STATES = { Idle = true }
 
 local function updateOverlays()
@@ -191,25 +191,28 @@ local function updateOverlays()
 		if model:IsA("Model") and model:GetAttribute("StreamerId") == "kai_cenat" then
 			local root = part(model, "HumanoidRootPart")
 			local lvl = (model:GetAttribute("KaiHype") or 0) :: number
-			local want = 0
+			local want = ""
 			if
 				root
 				and KaiFx.Dist(root.Position) < 110
-				and lvl >= 1
 				and OVERLAY_ACTIVE_STATES[model:GetAttribute("State") :: string]
 				and model:GetAttribute("Alive") ~= false
 				and not dancing[model]
 				and not KaiFx.ReducedMotion()
 			then
-				want = lvl
-			end
-			local cur = overlayOn[model] or 0
-			if cur ~= want then
-				if cur > 0 then
-					KaiFx.Stop(model, "HypeBob" .. cur, 0.25)
+				if model:GetAttribute("Awakened") == true then
+					want = "AwakenedBob" -- awakened idle: bigger beat bounce, chain-swing arms
+				elseif lvl >= 1 then
+					want = "HypeBob" .. lvl
 				end
-				if want > 0 then
-					KaiFx.Play(model, "HypeBob" .. want, 1, 0.25)
+			end
+			local cur = overlayOn[model] or ""
+			if cur ~= want then
+				if cur ~= "" then
+					KaiFx.Stop(model, cur, 0.25)
+				end
+				if want ~= "" then
+					KaiFx.Play(model, want, 1, 0.25)
 				end
 				overlayOn[model] = want
 			end
@@ -665,7 +668,10 @@ local function watch(model: Instance)
 		model:GetAttributeChangedSignal("StreamerId"):Connect(function()
 			cleanup(model)
 			stopDance(model)
-			overlayOn[model] = nil
+			for _, n in { "HypeBob1", "HypeBob2", "HypeBob3", "HypeBob4", "AwakenedBob" } do
+				KaiFx.Stop(model, n, 0.1)
+			end
+			overlayOn[model] = ""
 		end)
 	end
 end

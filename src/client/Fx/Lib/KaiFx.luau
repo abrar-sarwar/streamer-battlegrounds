@@ -328,6 +328,56 @@ function KaiFx.Fragments(
 	end
 end
 
+-- ───────────── scopes: everything one cast creates, destroyed together ─────────────
+type Scope = {
+	Items: { Instance },
+	Conns: { RBXScriptConnection },
+	Undo: { () -> () },
+	Dead: boolean,
+}
+local scopes: { [Instance]: Scope } = setmetatable({}, { __mode = "k" }) :: any
+
+function KaiFx.Scope(key: Instance): Scope
+	local s = scopes[key]
+	if not s then
+		s = { Items = {}, Conns = {}, Undo = {}, Dead = false }
+		scopes[key] = s
+		key.Destroying:Once(function()
+			KaiFx.Cleanup(key)
+		end)
+	end
+	return s
+end
+
+function KaiFx.Own(key: Instance, i: Instance): Instance
+	table.insert(KaiFx.Scope(key).Items, i)
+	return i
+end
+
+function KaiFx.OnCleanup(key: Instance, fn: () -> ())
+	table.insert(KaiFx.Scope(key).Undo, fn)
+end
+
+function KaiFx.Cleanup(key: Instance)
+	local s = scopes[key]
+	if not s then
+		return
+	end
+	scopes[key] = nil
+	s.Dead = true
+	for _, c in s.Conns do
+		c:Disconnect()
+	end
+	for i = #s.Undo, 1, -1 do
+		pcall(s.Undo[i])
+	end
+	for _, i in s.Items do
+		if i.Parent then
+			i:Destroy()
+		end
+	end
+end
+
 function KaiFx.IsKai(model: Instance?): boolean
 	return model ~= nil and model:IsA("Model") and model:GetAttribute("StreamerId") == "kai_cenat"
 end
