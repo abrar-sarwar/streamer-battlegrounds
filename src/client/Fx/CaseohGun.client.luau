@@ -631,15 +631,15 @@ local function stepFx(now: number)
 		elseif e.Kind == "bullet" then
 			local pos = e.A:Lerp(e.B, u)
 			local dir = (e.B - e.A).Unit
-			p.Size = Vector3.new(0.75, 0.75, 15)
+			p.Size = Vector3.new(1.9, 1.9, 22)
 			p.CFrame = CFrame.lookAt(pos, pos + dir)
 			p.Transparency = 0
 		elseif e.Kind == "flash" then
-			p.Size = Vector3.one * (1.5 - 0.8 * u)
+			p.Size = Vector3.one * (3.4 - 1.8 * u)
 			p.CFrame = CFrame.new(e.A)
 			p.Transparency = 0.35 + 0.65 * u
 		else -- spark
-			p.Size = Vector3.one * (0.8 + 2.2 * u)
+			p.Size = Vector3.one * (2 + 5 * u)
 			p.CFrame = CFrame.new(e.A)
 			p.Transparency = 0.1 + 0.9 * u
 		end

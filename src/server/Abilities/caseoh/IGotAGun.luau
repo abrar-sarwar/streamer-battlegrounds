@@ -93,7 +93,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 	-- BARRAGE (minigun): every tick BulletsPerTick bullets leave the muzzle along his CURRENT facing inside a spread cone.
 	-- Directions come from Random.new(seed) and the same seed is sent to clients, so what they draw is what is tested.
 	-- Per-victim budget (hits[1] split in TargetHits chunks) caps total damage and HitInterval stops a dense stream from
-	-- stacking hits, so standing in the stream costs ~4.5 damage/s and the 45 total needs a full 10 s of being shot.
+	-- stacking hits, so standing in the stream costs ~4.5 damage/s and the 65 total needs a full 10 s of being shot.
 	local bulletParams = RaycastParams.new()
 	bulletParams.FilterType = Enum.RaycastFilterType.Exclude
 	local function wallDistance(origin: Vector3, dir: Vector3): number
