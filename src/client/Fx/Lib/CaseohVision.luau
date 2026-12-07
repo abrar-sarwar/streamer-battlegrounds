@@ -480,6 +480,13 @@ local function buildEnv(v: V)
 	buildHands(v)
 end
 
+-- The same spacecraft for other presentations (Lib/ShipScene): returns buildEnv's handles and the origin it used.
+function Vision.BuildEnvironment(): (V, Vector3)
+	local v: V = {}
+	buildEnv(v)
+	return v, ORIGIN
+end
+
 -- ───────────── overlay gui ─────────────
 local function full(
 	name: string,

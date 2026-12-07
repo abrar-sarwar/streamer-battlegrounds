@@ -5218,22 +5218,27 @@ end
 
 -- Per-streamer clip sets live in their own modules and are registered under "<streamerId>_<ClipName>".
 -- The module receives this file's authoring helpers (it cannot see our locals) and returns { [ClipName]: Clip }.
-local CaseohClips = require("./CaseohClips")
-for name, def in CaseohClips({
-	F = F,
-	I = I,
-	mk = mk,
-	S = S,
-	gait = gait,
-	STAND = STAND,
-	legSolve = legSolve,
-	LIN = LIN,
-	TAU = TAU,
-	CUBIC = CUBIC,
-	OUT = OUT,
-	A4 = A4,
-}) do
-	DEFS["caseoh_" .. name] = def
+local STREAMER_SETS: { [string]: any } = {
+	caseoh = require("./CaseohClips"),
+	joe = require("./JoeClips"),
+}
+for streamerId, build in STREAMER_SETS do
+	for name, def in build({
+		F = F,
+		I = I,
+		mk = mk,
+		S = S,
+		gait = gait,
+		STAND = STAND,
+		legSolve = legSolve,
+		LIN = LIN,
+		TAU = TAU,
+		CUBIC = CUBIC,
+		OUT = OUT,
+		A4 = A4,
+	}) do
+		DEFS[streamerId .. "_" .. name] = def
+	end
 end
 
 Clips.Defs = DEFS

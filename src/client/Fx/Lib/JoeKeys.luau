@@ -6,7 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
-local Audio = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Cosmetics"):WaitForChild("JoeAudio"))
+local Audio = require(
+	ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Cosmetics"):WaitForChild("JoeAudio")
+)
 
 local GOLD = Color3.fromRGB(150, 122, 62)
 local STEEL = Color3.fromRGB(125, 128, 140)
@@ -47,7 +49,9 @@ local function build(): Model
 		part(
 			m,
 			Vector3.new(0.14, 0.14, 0.52),
-			CFrame.new(math.cos(a) * 0.26, math.sin(a) * 0.26, 0.95) * CFrame.Angles(0, 0, a) * CFrame.Angles(math.rad(90), 0, 0),
+			CFrame.new(math.cos(a) * 0.26, math.sin(a) * 0.26, 0.95)
+				* CFrame.Angles(0, 0, a)
+				* CFrame.Angles(math.rad(90), 0, 0),
 			STEEL
 		)
 	end
