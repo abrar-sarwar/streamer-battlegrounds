@@ -1436,6 +1436,26 @@ local function startRun(model: Model, durationArg: unknown)
 	end)
 end
 
+-- Suit without an awakening run. retractAfter = open the visor after that many seconds (nil keeps the helmet shut).
+local function wearSuit(model: Model, retractAfter: number?)
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return
+	end
+	if not looks[model] then
+		local ok, err = pcall(buildLook, model, root)
+		if not ok then
+			logFail("outfit", err)
+			destroyLook(looks[model])
+			return
+		end
+	end
+	local look = looks[model]
+	if look and retractAfter then
+		look.Retract = look.Retract or os.clock() + retractAfter
+	end
+end
+
 -- ───────────── events / global loop ─────────────
 Fx.OnClientEvent:Connect(function(kind: unknown, ...: any)
 	if kind == "Awaken" then
@@ -1462,6 +1482,26 @@ Fx.OnClientEvent:Connect(function(kind: unknown, ...: any)
 				cleanupRun(run)
 			end
 			destroyLook(looks[model])
+		end
+	elseif kind == "AwakenLook" then
+		-- clash winner: awakened without a transformation; keep the suit if he is already wearing it
+		local model = ...
+		if
+			typeof(model) == "Instance"
+			and model:IsA("Model")
+			and model:GetAttribute("StreamerId") == STREAMER
+		then
+			wearSuit(model, 1.6)
+		end
+	elseif kind == "Incident" then
+		-- the suit for the confrontation; an aborted event takes it off again
+		local stage, model, _, _, aborted = ...
+		if typeof(model) == "Instance" and model:IsA("Model") then
+			if stage == "Confrontation" then
+				wearSuit(model, nil)
+			elseif stage == "End" and aborted == true then
+				destroyLook(looks[model])
+			end
 		end
 	end
 end)

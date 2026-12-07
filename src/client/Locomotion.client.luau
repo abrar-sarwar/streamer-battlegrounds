@@ -186,7 +186,7 @@ local function setTrack(hum: Humanoid, name: string, weight: number, rate: numbe
 	ctl.weights[name] = nextW
 end
 
-local ALL_LOCO = { "Walk", "WalkBack", "StrafeL", "StrafeR", "Run", "FightStance" }
+local ALL_LOCO = { "Walk", "WalkBack", "StrafeL", "StrafeR", "Run", "FightStance", "AwakenedIdle" }
 local function stopAll(hum: Humanoid)
 	for _, n in ALL_LOCO do
 		setTrack(hum, n, 0)
@@ -216,10 +216,18 @@ local function animate(hum: Humanoid, root: BasePart, stateName: string?)
 		for _, n in { "Walk", "WalkBack", "StrafeL", "StrafeR", "Run" } do
 			setTrack(hum, n, 0)
 		end
-		setTrack(hum, "FightStance", 1)
+		-- Streamers with their own awakened idle (Joe) swap it in while the model is Awakened.
+		local model = hum.Parent
+		local awakened = model ~= nil
+			and model:GetAttribute("Awakened") == true
+			and Clips.Defs[Clips.ForStreamer(model:GetAttribute("StreamerId"), "AwakenedIdle")]
+				~= nil
+		setTrack(hum, "FightStance", if awakened then 0 else 1)
+		setTrack(hum, "AwakenedIdle", if awakened then 1 else 0)
 		return
 	end
 	setTrack(hum, "FightStance", 0)
+	setTrack(hum, "AwakenedIdle", 0)
 	-- direction of travel in the character's own frame (-Z is forward)
 	local lv = root.CFrame:VectorToObjectSpace(flat / speed)
 	local dirs: { [string]: number } = {

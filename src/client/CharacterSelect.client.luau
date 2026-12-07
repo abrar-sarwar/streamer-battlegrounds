@@ -3,16 +3,26 @@
 -- characters; picking one sends intent only ("Character", id): the server validates and switches.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 local Action = ReplicatedStorage:WaitForChild("CombatRemotes"):WaitForChild("Action") :: RemoteEvent
 
-local CHARACTERS = {
-	{ id = "ishow_speed", name = "ISHOWSPEED", role = "Rushdown" },
-	{ id = "caseoh", name = "CASEOH", role = "The Heavyweight" },
-	{ id = "kai_cenat", name = "KY SENATE", role = "The Hype King" },
-	{ id = "cuffem", name = "CUFFIN", role = "The Monsta" },
+local Roster = require(ReplicatedStorage:WaitForChild("Shared").Combat.Roster)
+
+local INFO: { [string]: { name: string, role: string } } = {
+	ishow_speed = { name = "ISHOWSPEED", role = "Rushdown" },
+	caseoh = { name = "CASEOH", role = "The Heavyweight" },
+	kai_cenat = { name = "KY SENATE", role = "The Hype King" },
+	cuffem = { name = "CUFFIN", role = "The Monsta" },
+	joe = { name = "JOE", role = "The Keeper of the Keys" },
 }
+-- characters that need the server-set player attribute "Unlocked_<id>"
+local RESTRICTED: { [string]: boolean } = { joe = true }
+
+local function unlocked(id: string): boolean
+	return not RESTRICTED[id] or player:GetAttribute("Unlocked_" .. id) == true
+end
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "CharacterSelect"
@@ -48,7 +58,8 @@ stroke.Parent = button
 
 local list = Instance.new("Frame")
 list.Position = UDim2.fromOffset(112, 48)
-list.Size = UDim2.fromOffset(190, #CHARACTERS * 44 + 8)
+list.Size = UDim2.fromOffset(190, 0)
+list.AutomaticSize = Enum.AutomaticSize.Y
 list.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
 list.BackgroundTransparency = 0.1
 list.Visible = false
@@ -56,45 +67,184 @@ list.Parent = gui
 Instance.new("UICorner", list).CornerRadius = UDim.new(0, 8)
 local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0, 4)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
 layout.Parent = list
 local pad = Instance.new("UIPadding")
 pad.PaddingTop, pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 4), UDim.new(0, 4), UDim.new(0, 4)
+pad.PaddingBottom = UDim.new(0, 4)
 pad.Parent = list
 
+-- ───────────── locked card (a plain Frame: tapping it sends nothing and reveals nothing) ─────────────
+local function box(
+	parent: Instance,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	color: Color3
+): Frame
+	local f = Instance.new("Frame")
+	f.Position = UDim2.fromOffset(x, y)
+	f.Size = UDim2.fromOffset(w, h)
+	f.BackgroundColor3 = color
+	f.BorderSizePixel = 0
+	f.Parent = parent
+	return f
+end
+
+local function round(f: Frame, scale: number)
+	Instance.new("UICorner", f).CornerRadius = UDim.new(scale, 0)
+end
+
+type Card = { Frame: Frame, Glow: UIStroke, Keys: { Frame }, Static: { Frame } }
+
+local function lockedCard(order: number): Card
+	local card = box(list, 0, 0, 0, 96, Color3.fromRGB(7, 5, 9))
+	card.Size = UDim2.new(1, 0, 0, 96)
+	card.LayoutOrder = order
+	card.ClipsDescendants = true
+	card.Active = true
+	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 6)
+	local glow = Instance.new("UIStroke")
+	glow.Color = Color3.fromRGB(150, 14, 24)
+	glow.Thickness = 1.5
+	glow.Parent = card
+
+	local shade = Color3.fromRGB(28, 20, 30)
+	round(box(card, 76, 10, 30, 30, shade), 0.5) -- silhouette head
+	round(box(card, 61, 42, 60, 40, shade), 0.35) -- shoulders
+
+	local keys = {}
+	for i, at in { Vector2.new(22, 20), Vector2.new(146, 30), Vector2.new(34, 48) } do
+		local key = box(card, at.X, at.Y, 26, 10, Color3.new())
+		key.BackgroundTransparency = 1
+		key.Rotation = i * 55
+		local gold = Color3.fromRGB(150, 122, 62)
+		local bow = box(key, 0, 0, 10, 10, gold)
+		bow.BackgroundTransparency = 1
+		round(bow, 0.5)
+		local ring = Instance.new("UIStroke")
+		ring.Color = gold
+		ring.Thickness = 2
+		ring.Parent = bow
+		box(key, 10, 4, 16, 3, gold)
+		box(key, 22, 7, 3, 4, gold)
+		table.insert(keys, key)
+	end
+
+	-- padlock
+	local shackle = box(card, 166, 6, 10, 12, Color3.new())
+	shackle.BackgroundTransparency = 1
+	round(shackle, 0.5)
+	local arc = Instance.new("UIStroke")
+	arc.Color = Color3.fromRGB(190, 190, 200)
+	arc.Thickness = 2
+	arc.Parent = shackle
+	round(box(card, 163, 13, 16, 12, Color3.fromRGB(190, 190, 200)), 0.2)
+
+	local static = {}
+	for _ = 1, 4 do
+		local line = box(card, 0, 0, 0, 2, Color3.fromRGB(210, 210, 220))
+		line.BackgroundTransparency = 0.6
+		line.Visible = false
+		line.ZIndex = 3
+		table.insert(static, line)
+	end
+
+	local text = Instance.new("TextLabel")
+	text.Position = UDim2.new(0, 0, 1, -22)
+	text.Size = UDim2.new(1, 0, 0, 20)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.GothamBlack
+	text.TextSize = 11
+	text.TextColor3 = Color3.fromRGB(225, 70, 70)
+	text.Text = "YOU DON'T HAVE THE KEYS."
+	text.ZIndex = 2
+	text.Parent = card
+	return { Frame = card, Glow = glow, Keys = keys, Static = static }
+end
+
 local rows: { [string]: TextButton } = {}
-for _, ch in CHARACTERS do
+local cards: { [string]: Card } = {}
+for order, id in Roster do
+	local info = INFO[id] or { name = string.upper(id), role = "" }
 	local row = Instance.new("TextButton")
+	row.LayoutOrder = order
 	row.Size = UDim2.new(1, 0, 0, 40)
 	row.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
 	row.Font = Enum.Font.GothamBold
 	row.TextSize = 14
 	row.TextColor3 = Color3.new(1, 1, 1)
-	row.Text = `{ch.name}\n{ch.role}`
+	row.Text = `{info.name}\n{info.role}`
 	row.Parent = list
 	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
-	rows[ch.id] = row
+	rows[id] = row
+	if RESTRICTED[id] then
+		cards[id] = lockedCard(order)
+	end
 	row.Activated:Connect(function()
-		Action:FireServer("Character", ch.id)
+		if not unlocked(id) then
+			return
+		end
+		Action:FireServer("Character", id)
 		list.Visible = false
 	end)
 end
 
 local function refresh()
 	local id = current()
-	for _, ch in CHARACTERS do
-		if ch.id == id then
-			button.Text = `MENU: {ch.name}`
+	button.Text = `MENU: {if INFO[id] then INFO[id].name else string.upper(id)}`
+	for rowId, row in rows do
+		local open = unlocked(rowId)
+		row.Visible = open
+		if cards[rowId] then
+			cards[rowId].Frame.Visible = not open
 		end
-		rows[ch.id].BackgroundColor3 = if ch.id == id
+		row.BackgroundColor3 = if rowId == id
 			then Color3.fromRGB(110, 80, 20)
 			else Color3.fromRGB(40, 40, 50)
 	end
 end
+
+-- floating keys, red glow and occasional static, only while the list is open
+local staticUntil, nextStatic = 0, 0
+RunService.RenderStepped:Connect(function()
+	if not list.Visible then
+		return
+	end
+	local now = os.clock()
+	if now >= nextStatic then
+		staticUntil = now + 0.18
+		nextStatic = now + 2.5 + math.random() * 3
+	end
+	local noisy = now < staticUntil and player:GetAttribute("ReducedFlashing") ~= true
+	for _, card in cards do
+		if not card.Frame.Visible then
+			continue
+		end
+		card.Glow.Transparency = 0.35 + math.sin(now * 1.8) * 0.3
+		for i, key in card.Keys do
+			key.Rotation = i * 55 + math.sin(now * 0.9 + i) * 25
+			key.AnchorPoint = Vector2.new(0, math.sin(now * 1.4 + i * 2) * 0.5)
+		end
+		for _, line in card.Static do
+			line.Visible = noisy
+			if noisy then
+				line.Position = UDim2.fromOffset(math.random(0, 120), math.random(0, 94))
+				line.Size = UDim2.fromOffset(math.random(20, 90), math.random(1, 2))
+			end
+		end
+	end
+end)
+
 button.Activated:Connect(function()
 	list.Visible = not list.Visible
 	refresh()
 end)
 player:GetAttributeChangedSignal("StreamerId"):Connect(refresh)
+for id in RESTRICTED do
+	player:GetAttributeChangedSignal("Unlocked_" .. id):Connect(refresh)
+end
 task.spawn(function()
 	while gui.Parent do
 		refresh()

@@ -1,7 +1,7 @@
 --!strict
 -- I GOT A GUN! client presentation (cosmetic only; the server decides aim lock, hitbox and damage).
 -- Events (Remotes.Fx "Ability", model, "i_got_a_gun", stage, ...):
---   Reveal(seconds) Charge(seconds, lockAfter, aim) Lock(aim) Peak(seconds) Barrage(seconds) Burst(origin, aim, seed) Finale(origin, radius) End(cancelled)
+--   Reveal(seconds) Charge(seconds, lockAfter, aim) Lock(aim) Peak(seconds) Barrage(seconds, big) Reload(seconds) Burst(origin, aim, seed, big) Finale(origin, radius) End(cancelled)
 -- The weapon is a handful of client-side parts welded to the right hand for every viewer, removed on End,
 -- death, character change or a safety timeout. Camera: only the caster's FieldOfView narrows (restored on End).
 local Debris = game:GetService("Debris")
@@ -25,6 +25,8 @@ local cfg = Config.CaseOh.Gun
 
 local CYAN = Color3.fromRGB(90, 220, 255)
 local WHITE = Color3.fromRGB(235, 250, 255)
+local ORANGE = Color3.fromRGB(255, 120, 30)
+local GOLD = Color3.fromRGB(255, 215, 80)
 local HULL = Color3.fromRGB(190, 195, 205)
 local DARK = Color3.fromRGB(45, 50, 62)
 -- Barrel direction relative to the hand: R15 hands point their -Y along the arm, so with the arm raised the
@@ -326,6 +328,22 @@ local function buildWeapon(run: Run, hand: BasePart)
 	weldPart(weapon, handle, stripL, CFrame.new(0.52, 0.2, 0.1))
 	local stripR = stripL:Clone()
 	weldPart(weapon, handle, stripR, CFrame.new(-0.52, 0.2, 0.1))
+	-- carry handle on the upper left (left hand) and the rear grip (right hand); the IK targets sit on them.
+	-- Position (not Transform) IK: the left arm reaches this spot reliably, forward/high spots it cannot.
+	local carry = newPart(Vector3.new(0.28, 0.28, 1.3), DARK, Enum.Material.Metal)
+	weldPart(weapon, handle, carry, CFrame.new(-0.3, 0.8, 0.5))
+	for _, z in { -0.05, 1.05 } do
+		local post = newPart(Vector3.new(0.24, 0.5, 0.24), DARK, Enum.Material.Metal)
+		weldPart(weapon, handle, post, CFrame.new(-0.3, 0.6, z))
+	end
+	local rAtt = Instance.new("Attachment")
+	rAtt.Name = "RightHandTarget"
+	rAtt.CFrame = CFrame.new(0, -1.0, 0.9)
+	rAtt.Parent = handle
+	local lAtt = Instance.new("Attachment")
+	lAtt.Name = "LeftHandTarget"
+	lAtt.CFrame = CFrame.new(-0.3, 0.7, 0.5)
+	lAtt.Parent = handle
 	run.Spin = spinWeld
 	run.SpinBase = spinBase
 	local core = newPart(Vector3.one * 0.3, WHITE, Enum.Material.Neon, Enum.PartType.Ball)
@@ -338,6 +356,23 @@ local function buildWeapon(run: Run, hand: BasePart)
 	light.Parent = core
 
 	weapon.Parent = run.Model
+	-- both hands follow the grips (IKControl on the humanoid); weight eases in so the reveal is not a snap
+	local hum = run.Model:FindFirstChildOfClass("Humanoid")
+	if hum then
+		for _, side in { "Right", "Left" } do
+			local ik = Instance.new("IKControl")
+			ik.Name = "CaseohGun" .. side .. "IK"
+			ik.Type = Enum.IKControlType.Position
+			ik.ChainRoot = run.Model:FindFirstChild(side .. "UpperArm")
+			ik.EndEffector = run.Model:FindFirstChild(side .. "Hand")
+			ik.Target = handle:FindFirstChild(side .. "HandTarget")
+			ik.SmoothTime = 0.08
+			ik.Weight = 0
+			ik.Parent = hum
+			table.insert(run.Objects, ik)
+			TweenService:Create(ik, TweenInfo.new(cfg.Reveal), { Weight = 1 }):Play()
+		end
+	end
 	run.Weapon = weapon
 	run.Handle = handle
 	run.Weld = weld
@@ -398,6 +433,28 @@ local function startRun(model: Model): Run?
 	)
 	buildWeapon(run, hand)
 	return run
+end
+
+-- The animation alone cannot be trusted to aim the weapon (it pointed ~60 degrees off). While the gun is raised its
+-- weld is recomputed every frame so the barrel lies exactly along the caster's facing, held at the right hand.
+local function aimedC0(run: Run, jitter: Vector3): CFrame?
+	local weld = run.Weld
+	local hand = if weld then weld.Part0 else nil
+	local root = run.Model:FindFirstChild("HumanoidRootPart")
+	if not weld or not hand or not root or not root:IsA("BasePart") then
+		return nil
+	end
+	local lv = root.CFrame.LookVector
+	local flat = Vector3.new(lv.X, 0, lv.Z)
+	if flat.Magnitude < 1e-3 then
+		return nil
+	end
+	local fwd = flat.Unit
+	-- Heavy-style hold on the lower RIGHT side: at the right hip, low, barrel forward, barrel level, drum hanging under it (not tied to the hand)
+	local right = fwd:Cross(Vector3.yAxis)
+	local rp = root.Position + fwd * 1.0 + Vector3.new(0, -0.55, 0) + right * 1.15
+	local target = CFrame.lookAt(rp, rp + fwd) * CFrame.new(jitter)
+	return hand.CFrame:Inverse() * target
 end
 
 -- ───────────── charge visuals ─────────────
@@ -493,7 +550,8 @@ local function startCharge(run: Run, seconds: number)
 		-- subtle arm recoil/tremble that grows with the charge
 		if run.Weld then
 			local a = 0.02 + 0.1 * ease
-			run.Weld.C0 = GRIP * CFrame.new((math.random() - 0.5) * a, (math.random() - 0.5) * a, 0)
+			local jitter = Vector3.new((math.random() - 0.5) * a, (math.random() - 0.5) * a, 0)
+			run.Weld.C0 = aimedC0(run, jitter) or (GRIP * CFrame.new(jitter))
 		end
 		if isMe then
 			local cam = Workspace.CurrentCamera
@@ -555,8 +613,16 @@ local POOL = 160
 local pool: { Part } = {}
 local free: { Part } = {}
 local poolFolder: Folder? = nil
-type Fxe =
-	{ Kind: string, Part: Part, T0: number, Dur: number, A: Vector3, B: Vector3, Hit: boolean }
+type Fxe = {
+	Kind: string,
+	Part: Part,
+	T0: number,
+	Dur: number,
+	A: Vector3,
+	B: Vector3,
+	Hit: boolean,
+	Scale: number,
+}
 local live: { Fxe } = {}
 local loopConn: RBXScriptConnection? = nil
 local firing: { [Model]: number } = {}
@@ -607,7 +673,8 @@ local function spawnFx(
 	end
 	p.Shape = shape
 	p.Color = color
-	local e: Fxe = { Kind = kind, Part = p, T0 = os.clock(), Dur = dur, A = a, B = b, Hit = hit }
+	local e: Fxe =
+		{ Kind = kind, Part = p, T0 = os.clock(), Dur = dur, A = a, B = b, Hit = hit, Scale = 1 }
 	table.insert(live, e)
 	return e
 end
@@ -621,6 +688,7 @@ local function stepFx(now: number)
 			if e.Kind == "bullet" and e.Hit then
 				local sp = spawnFx("spark", e.B, e.B, 0.16, WHITE, Enum.PartType.Ball, false)
 				if sp then
+					sp.Scale = e.Scale
 					sp.Part.Transparency = 0.1
 				end
 			end
@@ -631,15 +699,15 @@ local function stepFx(now: number)
 		elseif e.Kind == "bullet" then
 			local pos = e.A:Lerp(e.B, u)
 			local dir = (e.B - e.A).Unit
-			p.Size = Vector3.new(1.9, 1.9, 22)
+			p.Size = Vector3.new(1.9, 1.9, 22) * e.Scale
 			p.CFrame = CFrame.lookAt(pos, pos + dir)
 			p.Transparency = 0
 		elseif e.Kind == "flash" then
-			p.Size = Vector3.one * (3.4 - 1.8 * u)
+			p.Size = Vector3.one * (3.4 - 1.8 * u) * e.Scale
 			p.CFrame = CFrame.new(e.A)
 			p.Transparency = 0.35 + 0.65 * u
 		else -- spark
-			p.Size = Vector3.one * (2 + 5 * u)
+			p.Size = Vector3.one * (2 + 5 * u) * e.Scale
 			p.CFrame = CFrame.new(e.A)
 			p.Transparency = 0.1 + 0.9 * u
 		end
@@ -666,7 +734,9 @@ local function ensureLoop()
 end
 
 local burstCount = 0
-local function burst(model: Model, origin: Vector3, base: Vector3, seed: number)
+local function burst(model: Model, origin: Vector3, base: Vector3, seed: number, big: boolean)
+	local P = if big then cfg.Big else cfg
+	local scale = if big then cfg.Big.Scale else 1
 	if distanceTo(origin) > 220 then
 		return
 	end
@@ -683,20 +753,21 @@ local function burst(model: Model, origin: Vector3, base: Vector3, seed: number)
 	end
 	bulletParams.FilterDescendantsInstances = skip
 	local rng = Random.new(seed)
-	for n = 1, cfg.BulletsPerTick do
-		local yaw = math.rad((rng:NextNumber() * 2 - 1) * cfg.Spread)
-		local pitch = math.rad((rng:NextNumber() * 2 - 1) * cfg.Spread * 0.6)
+	for n = 1, P.BulletsPerTick do
+		local yaw = math.rad((rng:NextNumber() * 2 - 1) * P.Spread)
+		local pitch = math.rad((rng:NextNumber() * 2 - 1) * P.Spread * 0.6)
 		local dir = (CFrame.lookAt(Vector3.zero, base) * CFrame.Angles(pitch, yaw, 0)).LookVector
-		local hitPos = muzzle + dir * cfg.BulletRange
+		local hitPos = muzzle + dir * P.BulletRange
 		local hit = false
-		local r = Workspace:Raycast(muzzle, dir * cfg.BulletRange, bulletParams)
+		local r = Workspace:Raycast(muzzle, dir * P.BulletRange, bulletParams)
 		if r then
 			hitPos = r.Position
 			hit = true
 		end
 		local dist = (hitPos - muzzle).Magnitude
-		local col = if n % 2 == 0 then CYAN else WHITE
-		spawnFx(
+		local even = n % 2 == 0
+		local col = if big then (if even then ORANGE else GOLD) else (if even then CYAN else WHITE)
+		local bf = spawnFx(
 			"bullet",
 			muzzle,
 			hitPos,
@@ -705,6 +776,9 @@ local function burst(model: Model, origin: Vector3, base: Vector3, seed: number)
 			Enum.PartType.Block,
 			hit
 		)
+		if bf then
+			bf.Scale = scale
+		end
 	end
 	local f = spawnFx(
 		"flash",
@@ -716,6 +790,7 @@ local function burst(model: Model, origin: Vector3, base: Vector3, seed: number)
 		false
 	)
 	if f then
+		f.Scale = scale
 		f.Part.Transparency = 0.35
 	end
 	if run and run.Light then
@@ -804,6 +879,19 @@ stages.Peak = function(model, root, seconds)
 		run.Conn:Disconnect()
 		run.Conn = nil
 	end
+	-- keep the barrel glued to his facing for the rest of the move (recoil jitter while the barrage is firing)
+	run.Conn = RunService.RenderStepped:Connect(function()
+		local amt = if firing[model] then 0.07 else 0
+		local jitter = Vector3.new(
+			(math.random() - 0.5) * amt,
+			(math.random() - 0.5) * amt,
+			(math.random() - 0.5) * amt
+		)
+		local c0 = aimedC0(run, jitter)
+		if c0 and run.Weld then
+			run.Weld.C0 = c0
+		end
+	end)
 	local core = run.Core
 	if core then
 		core.Size = Vector3.one * 2.0
@@ -823,7 +911,7 @@ stages.Peak = function(model, root, seconds)
 	end)
 end
 
-stages.Barrage = function(model, root, seconds)
+stages.Barrage = function(model, root, seconds, big)
 	local run = runs[model]
 	local pos = if run then muzzlePos(run) else nil
 	if run then
@@ -836,6 +924,7 @@ stages.Barrage = function(model, root, seconds)
 		end)
 		if run.Light then
 			run.Light.Brightness = 10
+			run.Light.Color = if big then ORANGE else CYAN
 		end
 		restoreFov(run)
 	end
@@ -845,8 +934,11 @@ stages.Barrage = function(model, root, seconds)
 	if model == player.Character then
 		ImpactFrame.FovPunch(if reducedShake() then 2 else 8, 0.4)
 	end
-	local flashBall = effectPart(at, Vector3.one * 2, WHITE, Enum.PartType.Ball)
-	TweenService:Create(flashBall, TweenInfo.new(0.3), { Size = Vector3.one * 9, Transparency = 1 })
+	local flashBall =
+		effectPart(at, Vector3.one * 2, if big then ORANGE else WHITE, Enum.PartType.Ball)
+	local flashSize = if big then 22 else 9
+	TweenService
+		:Create(flashBall, TweenInfo.new(0.3), { Size = Vector3.one * flashSize, Transparency = 1 })
 		:Play()
 	Debris:AddItem(flashBall, 0.35)
 	ensureLoop()
@@ -861,9 +953,82 @@ stages.Barrage = function(model, root, seconds)
 	end
 end
 
-stages.Burst = function(model, _root, origin, aim, seed)
+stages.Reload = function(model, root, seconds)
+	local run = runs[model]
+	local secs = seconds :: number
+	if run then
+		if run.SpinConn then
+			run.SpinConn:Disconnect()
+			run.SpinConn = nil
+		end
+		stop(model, "GunCharge")
+		play(model, "GunLower")
+		task.delay(secs * 0.55, function()
+			if runs[model] == run then
+				play(model, "GunReveal") -- racking the new belt
+			end
+		end)
+		if run.Light then
+			run.Light.Color = ORANGE
+			run.Light.Brightness = 8
+		end
+	end
+	playSound("GunFire", root, 0.9, 0.5)
+	task.delay(secs * 0.6, function()
+		playSound("GunFire", root, 0.9, 0.7)
+	end)
+	local function label(size: UDim2): TextLabel
+		local tl = Instance.new("TextLabel")
+		tl.Size = size
+		tl.BackgroundTransparency = 1
+		tl.Text = "RELOAD!"
+		tl.TextScaled = true
+		tl.Font = Enum.Font.GothamBlack
+		tl.TextColor3 = GOLD
+		tl.TextStrokeTransparency = 0
+		tl.TextStrokeColor3 = Color3.fromRGB(120, 30, 0)
+		return tl
+	end
+	-- floating RELOAD! over his head (everyone sees it)
+	local head = model:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		local bb = Instance.new("BillboardGui")
+		bb.Size = UDim2.fromScale(14, 4)
+		bb.StudsOffsetWorldSpace = Vector3.new(0, 4.5, 0)
+		bb.AlwaysOnTop = true
+		bb.Adornee = head
+		label(UDim2.fromScale(1, 1)).Parent = bb
+		bb.Parent = head
+		Debris:AddItem(bb, secs + 0.2)
+	end
+	-- screen banner for the caster
+	if model == player.Character then
+		shake(root.Position, 2)
+		local pg = player:FindFirstChildOfClass("PlayerGui")
+		if pg then
+			local gui = Instance.new("ScreenGui")
+			gui.Name = "CaseohReloadBanner"
+			gui.IgnoreGuiInset = true
+			gui.ResetOnSpawn = false
+			gui.DisplayOrder = 81
+			local t = label(UDim2.fromScale(0.5, 0.14))
+			t.AnchorPoint = Vector2.new(0.5, 0.5)
+			t.Position = UDim2.fromScale(0.5, 0.3)
+			t.Parent = gui
+			gui.Parent = pg
+			TweenService:Create(t, TweenInfo.new(secs, Enum.EasingStyle.Quad), {
+				Size = UDim2.fromScale(0.75, 0.21),
+				TextTransparency = 1,
+				TextStrokeTransparency = 1,
+			}):Play()
+			Debris:AddItem(gui, secs + 0.2)
+		end
+	end
+end
+
+stages.Burst = function(model, _root, origin, aim, seed, big)
 	if typeof(origin) == "Vector3" and typeof(aim) == "Vector3" and type(seed) == "number" then
-		burst(model, origin, aim, seed)
+		burst(model, origin, aim, seed, big == true)
 	end
 end
 

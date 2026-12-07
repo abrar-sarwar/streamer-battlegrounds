@@ -5,12 +5,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CombatService = require("./Combat/CombatService")
+local AccessService = require("./Combat/AccessService")
 local Validate = require(ReplicatedStorage:WaitForChild("Shared").Streamers.Validate)
 
 -- Every playable streamer module is validated at startup. A player's character is the StreamerId attribute on
 -- the Player (set by character select / the Studio dev panel); it survives respawns and defaults to Speed.
 local DEFAULT_STREAMER = "ishow_speed"
-for _, id in { "ishow_speed", "caseoh", "kai_cenat", "cuffem" } do
+for _, id in require(ReplicatedStorage.Shared.Combat.Roster) do
 	local streamer = CombatService.GetStreamer(id)
 	assert(streamer, "missing streamer module " .. id)
 	local problem = Validate(streamer)
@@ -20,6 +21,8 @@ end
 require("./Combat/KaiService") -- Kai passive (Hype) listeners
 require("./Combat/CuffemService") -- Cuffem passive, fear, poison, form
 require("./Abilities/Register")
+require("./Combat/ParanoiaService")
+require("./Combat/ClashService")
 
 local function onCharacter(player: Player, character: Model)
 	local hum = character:WaitForChild("Humanoid", 10) :: Humanoid?
@@ -29,7 +32,11 @@ local function onCharacter(player: Player, character: Model)
 	end
 	hum.RequiresNeck = false
 	local id = player:GetAttribute("StreamerId")
-	if type(id) ~= "string" or not CombatService.GetStreamer(id) then
+	if
+		type(id) ~= "string"
+		or not CombatService.GetStreamer(id)
+		or not AccessService.Allowed(player, id)
+	then
 		id = DEFAULT_STREAMER
 	end
 	player:SetAttribute("StreamerId", id)
