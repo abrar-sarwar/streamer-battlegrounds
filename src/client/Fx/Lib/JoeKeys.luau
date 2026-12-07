@@ -70,16 +70,25 @@ end
 local base: Model? = nil
 
 function JoeKeys.Get(scale: number?, parent: Instance?): Model
+	local into = parent or Workspace
+	-- A pooled key may have been destroyed with the folder that held it (its Parent is then locked): drop those.
 	local m = table.remove(pool)
-	if not m then
-		if not base then
-			base = build()
+	while m do
+		local reused = m :: Model
+		if pcall(function()
+			reused.Parent = into
+		end) then
+			reused:ScaleTo(scale or 1)
+			return reused
 		end
-		m = (base :: Model):Clone()
+		m = table.remove(pool)
 	end
-	local model = m :: Model
+	if not base then
+		base = build()
+	end
+	local model = (base :: Model):Clone()
 	model:ScaleTo(scale or 1)
-	model.Parent = parent or Workspace
+	model.Parent = into
 	return model
 end
 

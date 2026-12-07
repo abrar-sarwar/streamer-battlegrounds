@@ -356,7 +356,10 @@ RunService.RenderStepped:Connect(function()
 		return
 	end
 	-- The ultimate cinematic owns the screen: hide the whole HUD while transforming.
-	local cinematic = c:GetAttribute("State") == "Awakening"
+	local state0 = c:GetAttribute("State")
+	local cinematic = state0 == "Awakening"
+		or state0 == "Cinematic" -- the shared clash
+		or player:GetAttribute("CinematicCamera") == true -- a scripted camera (grab finishers) owns the screen
 	if gui.Enabled == cinematic then
 		gui.Enabled = not cinematic
 	end

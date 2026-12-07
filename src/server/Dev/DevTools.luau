@@ -138,6 +138,7 @@ local handlers: { [string]: (player: Player, ent: CombatService.Entity, arg: unk
 	end,
 	ClashCounterpart = ClashDev.SpawnCounterpart,
 	ClashStart = ClashDev.Start,
+	ClashCounterpartG = ClashDev.CounterpartAwaken,
 	ClashWinCaseOh = ClashDev.WinCaseOh,
 	ClashWinJoe = ClashDev.WinJoe,
 	ClashTie = ClashDev.Tie,

@@ -768,16 +768,13 @@ return function(h: { [string]: any }): { [string]: any }
 		LAL = { 12, 0, 0 },
 		LH = { 40, 0, 0 },
 	}
-	local GATHER: Spec = X(
-		GRIP,
-		{
-			pF = -0.2,
-			T = { 3, -34, 0 },
-			H = { -12, 32, 6 },
-			RA = { -34, 0, 24 },
-			RAL = { 96, 0, 0 },
-		}
-	)
+	local GATHER: Spec = X(GRIP, {
+		pF = -0.2,
+		T = { 3, -34, 0 },
+		H = { -12, 32, 6 },
+		RA = { -34, 0, 24 },
+		RAL = { 96, 0, 0 },
+	})
 	clips.SmileTrigger = clip(0.68, {
 		K(0, SMILE, "Windup"),
 		K(0.14, X(SMILE, { H = { 0, 0, -8 } })),

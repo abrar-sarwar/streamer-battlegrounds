@@ -102,6 +102,18 @@ end
 function ClashDev.FailCinematic(player: Player, _ent: CombatService.Entity)
 	CombatService.Remotes.Fx:FireClient(player, "IncidentFail")
 end
+-- The counterpart presses G (the real activation path: reservation, matching or normal awakening).
+function ClashDev.CounterpartAwaken(player: Player, _ent: CombatService.Entity)
+	local bot = bots[player]
+	if bot then
+		CombatService.Awaken(bot, false)
+		local s = ClashService.Dev.SessionOf(bot)
+		if s and bot.Streamer then
+			s.Bot[bot.Streamer.Id] = BOT_RATE
+		end
+	end
+end
+
 function ClashDev.Reset(player: Player, _ent: CombatService.Entity)
 	ClashService.Dev.Reset()
 	removeBot(player)
