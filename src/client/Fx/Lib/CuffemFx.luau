@@ -103,6 +103,18 @@ function CuffemFx.Track(model: Model, clipName: string): AnimationTrack?
 	if not per then
 		per = {}
 		cache[model] = per
+		-- Safety net: looping clips never end by themselves, so drop them as soon as the cast is over or broken.
+		local tracks = per
+		model:GetAttributeChangedSignal("State"):Connect(function()
+			local state = model:GetAttribute("State")
+			if state ~= "Casting" and state ~= "Attacking" and state ~= "Cinematic" then
+				for _, track in tracks do
+					if track.Looped and track.IsPlaying then
+						track:Stop(0.15)
+					end
+				end
+			end
+		end)
 	end
 	local t = per[full]
 	if t then
@@ -135,6 +147,12 @@ function CuffemFx.Play(
 ): AnimationTrack?
 	local t = CuffemFx.Track(model, clipName)
 	if t then
+		-- one Cuffem clip at a time: the new one cross-fades the previous one out
+		for _, other in cache[model] do
+			if other ~= t and other.IsPlaying then
+				other:Stop(fade or 0.1)
+			end
+		end
 		t:Play(fade or 0.06, 1, speed or 1)
 	end
 	return t
