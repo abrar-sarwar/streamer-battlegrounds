@@ -20,7 +20,7 @@ local Config = require(Shared:WaitForChild("Combat"):WaitForChild("Config") :: M
 
 local player = Players.LocalPlayer
 local rng = Random.new()
-local Vision = {}
+local Vision: { [string]: any } = {}
 
 type V = { [string]: any }
 
@@ -127,7 +127,7 @@ local function bandColor(i: number): Color3
 end
 
 -- ───────────── environment ─────────────
-local function buildJupiter(v: V, folder: Folder)
+local function buildJupiter(folder: Folder)
 	local R = 150
 	local center = V3(0, 6, -330)
 	local n = 36
@@ -330,7 +330,7 @@ local function buildEnv(v: V)
 
 	-- floating debris
 	local debris: { any } = {}
-	for i = 1, 10 do
+	for _ = 1, 10 do
 		local s = rng:NextNumber(0.3, 0.9)
 		local base = V3(rng:NextNumber(-5, 5), rng:NextNumber(1.5, 7), rng:NextNumber(-55, 6))
 		local p = envPart(
@@ -416,7 +416,7 @@ local function buildEnv(v: V)
 		Enum.Material.Glass
 	)
 	visor.Transparency = 0.25
-	for i = 1, 3 do
+	for _ = 1, 3 do
 		local crack = envPart(
 			folder,
 			V3(0.06, rng:NextNumber(0.8, 1.5), 0.06),
@@ -476,7 +476,7 @@ local function buildEnv(v: V)
 	envPart(folder, V3(0.8, 2.6, 0.9), V3(sx - 0.5, 1.3, sz), sil, Enum.Material.SmoothPlastic)
 	envPart(folder, V3(0.8, 2.6, 0.9), V3(sx + 0.5, 1.3, sz), sil, Enum.Material.SmoothPlastic)
 
-	buildJupiter(v, folder)
+	buildJupiter(folder)
 	buildHands(v)
 end
 
@@ -509,7 +509,7 @@ local function textLine(
 	for i, col in { RGB(255, 40, 40), RGB(40, 230, 255), RGB(235, 240, 235) } do
 		local lbl = mk("TextLabel", {
 			Size = UDim2.new(0.6, 0, 0, size + 6),
-			Position = UDim2.new(0.06, 0, y, 0),
+			Position = UDim2.fromScale(0.06, y),
 			BackgroundTransparency = 1,
 			Font = Enum.Font.Code,
 			Text = text,
@@ -550,16 +550,12 @@ local function buildGui(v: V)
 	}, jbg)
 	mk("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, jc)
 	v.JupC = jc
-	local disc = mk(
-		"Frame",
-		{
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = Color3.new(1, 1, 1),
-			BorderSizePixel = 0,
-			ZIndex = 2,
-		},
-		jc
-	)
+	local disc = mk("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0,
+		ZIndex = 2,
+	}, jc)
 	mk("UICorner", { CornerRadius = UDim.new(0.5, 0) }, disc)
 	local keys: { ColorSequenceKeypoint } = {}
 	for k = 0, 19 do
@@ -584,16 +580,12 @@ local function buildGui(v: V)
 		BorderSizePixel = 0,
 	}, spot)
 	mk("UICorner", { CornerRadius = UDim.new(0.5, 0) }, eye)
-	local shade = mk(
-		"Frame",
-		{
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = Color3.new(0, 0, 0),
-			BorderSizePixel = 0,
-			ZIndex = 4,
-		},
-		jc
-	)
+	local shade = mk("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BorderSizePixel = 0,
+		ZIndex = 4,
+	}, jc)
 	mk("UICorner", { CornerRadius = UDim.new(0.5, 0) }, shade)
 	mk("UIGradient", {
 		Rotation = 20,
@@ -680,7 +672,7 @@ local function buildGui(v: V)
 	v.Bars = {}
 	for _ = 1, 3 do
 		local b = mk("Frame", {
-			Size = UDim2.new(1, 0, 0.035, 0),
+			Size = UDim2.fromScale(1, 0.035),
 			BackgroundColor3 = RGB(230, 235, 240),
 			BackgroundTransparency = 0.8,
 			BorderSizePixel = 0,
@@ -695,26 +687,21 @@ local function buildGui(v: V)
 	v.ChromaB.Visible = false
 
 	-- helmet vignette (4 gradient edges)
-	local vig = mk(
-		"Frame",
-		{
-			Name = "Vignette",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			ZIndex = 20,
-			Visible = false,
-		},
-		gui
-	)
+	local vig = mk("Frame", {
+		Name = "Vignette",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 20,
+		Visible = false,
+	}, gui)
 	v.Vig = vig
-	for _, def in
-		{
-			{ 0, UDim2.fromScale(0.2, 1), UDim2.fromScale(0, 0) },
-			{ 180, UDim2.fromScale(0.2, 1), UDim2.fromScale(0.8, 0) },
-			{ 90, UDim2.fromScale(1, 0.22), UDim2.fromScale(0, 0) },
-			{ 270, UDim2.fromScale(1, 0.22), UDim2.fromScale(0, 0.78) },
-		}
-	do
+	local edges: { { any } } = {
+		{ 0, UDim2.fromScale(0.2, 1), UDim2.fromScale(0, 0) },
+		{ 180, UDim2.fromScale(0.2, 1), UDim2.fromScale(0.8, 0) },
+		{ 90, UDim2.fromScale(1, 0.22), UDim2.fromScale(0, 0) },
+		{ 270, UDim2.fromScale(1, 0.22), UDim2.fromScale(0, 0.78) },
+	}
+	for _, def in edges do
 		local f = mk("Frame", {
 			Size = def[2],
 			Position = def[3],
@@ -741,8 +728,8 @@ local function buildGui(v: V)
 	}
 	v.Rec = mk("TextLabel", {
 		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(0.94, 0, 0.12, 0),
-		Size = UDim2.new(0, 160, 0, 28),
+		Position = UDim2.fromScale(0.94, 0.12),
+		Size = UDim2.fromOffset(160, 28),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.Code,
 		Text = "REC",
@@ -753,8 +740,8 @@ local function buildGui(v: V)
 		ZIndex = 34,
 	}, txt)
 	v.Timecode = mk("TextLabel", {
-		Position = UDim2.new(0.06, 0, 0.84, 0),
-		Size = UDim2.new(0, 300, 0, 24),
+		Position = UDim2.fromScale(0.06, 0.84),
+		Size = UDim2.fromOffset(300, 24),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.Code,
 		Text = "00:00:00:00",
@@ -766,17 +753,13 @@ local function buildGui(v: V)
 	}, txt)
 
 	-- scanlines
-	local scan = mk(
-		"Frame",
-		{
-			Name = "Scan",
-			Size = UDim2.fromScale(1, 1),
-			BackgroundTransparency = 1,
-			ZIndex = 40,
-			Visible = false,
-		},
-		gui
-	)
+	local scan = mk("Frame", {
+		Name = "Scan",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ZIndex = 40,
+		Visible = false,
+	}, gui)
 	v.Scan = scan
 	for i = 0, 45 do
 		mk("Frame", {
@@ -790,28 +773,20 @@ local function buildGui(v: V)
 	end
 
 	-- letterbox
-	v.BarTop = mk(
-		"Frame",
-		{
-			Size = UDim2.fromScale(1, 0),
-			BackgroundColor3 = Color3.new(0, 0, 0),
-			BorderSizePixel = 0,
-			ZIndex = 50,
-		},
-		gui
-	)
-	v.BarBot = mk(
-		"Frame",
-		{
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromScale(0, 1),
-			Size = UDim2.fromScale(1, 0),
-			BackgroundColor3 = Color3.new(0, 0, 0),
-			BorderSizePixel = 0,
-			ZIndex = 50,
-		},
-		gui
-	)
+	v.BarTop = mk("Frame", {
+		Size = UDim2.fromScale(1, 0),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BorderSizePixel = 0,
+		ZIndex = 50,
+	}, gui)
+	v.BarBot = mk("Frame", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.fromScale(1, 0),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BorderSizePixel = 0,
+		ZIndex = 50,
+	}, gui)
 
 	-- title
 	local title = mk("TextLabel", {
@@ -891,9 +866,15 @@ function Vision.new(model: Model, root: BasePart, duration: number): V
 		ShotList = if reducedFlashing() then { 1, 3, 6 } else { 1, 2, 3, 4, 5, 6 },
 		FlashLen = if reducedFlashing() then 0.3 else 0.055,
 	}
-	buildEffects(v)
-	buildGui(v)
-	buildEnv(v)
+	local built, err = pcall(function()
+		buildEffects(v)
+		buildGui(v)
+		buildEnv(v)
+	end)
+	if not built then
+		Vision.Destroy(v) -- no half-built folders / effects left behind
+		error(err, 0)
+	end
 	-- starting orbit parameters from the player's current camera
 	if cam then
 		local head = root.Position + Vector3.new(0, 1.5, 0)
@@ -1122,7 +1103,7 @@ local function setBars(v: V, show: boolean, t: number, level: number)
 	end
 end
 
-function Vision.Step(v: V, t: number, dt: number)
+function Vision.Step(v: V, t: number, _dt: number)
 	if v.Destroyed then
 		return
 	end
@@ -1270,8 +1251,8 @@ function Vision.Step(v: V, t: number, dt: number)
 	cb.Visible = chroma
 	if chroma then
 		local spread = level * (if reduced then 3 else 9)
-		cr.Position = UDim2.new(0, -spread * rng:NextNumber(0.4, 1), 0, 0)
-		cb.Position = UDim2.new(0, spread * rng:NextNumber(0.4, 1), 0, 0)
+		cr.Position = UDim2.fromOffset(-spread * rng:NextNumber(0.4, 1), 0)
+		cb.Position = UDim2.fromOffset(spread * rng:NextNumber(0.4, 1), 0)
 		cr.BackgroundTransparency = 0.95 - 0.05 * level
 		cb.BackgroundTransparency = 0.95 - 0.05 * level
 	end
@@ -1282,7 +1263,7 @@ function Vision.Step(v: V, t: number, dt: number)
 	local scanFrame = v.Scan :: Frame
 	scanFrame.Visible = fpOrShots or level > 0.6
 	if scanFrame.Visible then
-		scanFrame.Position = UDim2.new(0, 0, 0, -((t * 40) % 8))
+		scanFrame.Position = UDim2.fromOffset(0, -((t * 40) % 8))
 	end
 
 	-- text overlays
@@ -1390,7 +1371,7 @@ function Vision.Step(v: V, t: number, dt: number)
 	elseif t < v.Pop then
 		m = lerp(1, 0.55, seg(t, P[1], P[1] + 0.3)) + 0.25 * seg(t, P[3], v.Pop)
 	else
-		m = 0.8 * (1 - seg(t, v.Pop, v.Pop + 0.15))
+		m = 0 -- snaps clean with the awakening hit
 	end
 	local eq = v.EQ :: EqualizerSoundEffect
 	eq.MidGain = -18 * m
