@@ -13,6 +13,7 @@ export type Input = {
 	Blocked: boolean, -- target is blocking AND the attack came from the front
 	GuardBreak: boolean,
 	Invulnerable: boolean,
+	Resistance: number?, -- target passive damage resistance fraction (0.15 = takes 15% less); nil = 0
 }
 
 export type Result = {
@@ -25,7 +26,7 @@ export type Result = {
 }
 
 function Damage.Resolve(i: Input): Result
-	local final = i.Base * (1 + i.Bonus)
+	local final = i.Base * (1 + i.Bonus) * (1 - math.clamp(i.Resistance or 0, 0, 0.9))
 	local r: Result = {
 		Final = final,
 		Applied = 0,

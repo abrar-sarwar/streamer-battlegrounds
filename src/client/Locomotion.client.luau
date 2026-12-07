@@ -110,6 +110,7 @@ end
 
 local function getTrack(hum: Humanoid, name: string): AnimationTrack?
 	local ctl = getCtl(hum)
+	name = Clips.ForStreamer(hum.Parent and hum.Parent:GetAttribute("StreamerId"), name)
 	local t = ctl.tracks[name]
 	if t then
 		return t
@@ -239,7 +240,7 @@ RunService.RenderStepped:Connect(function(dt)
 		return
 	end
 	local state = c:GetAttribute("State")
-	local mine = c:GetAttribute("StreamerId") == "ishow_speed"
+	local mine = (c:GetAttribute("StreamerId") or "") ~= ""
 
 	local turn = lockOn
 		and not NO_TURN[state :: string]
@@ -271,7 +272,7 @@ end)
 RunService.RenderStepped:Connect(function()
 	for _, other in Players:GetPlayers() do
 		local c = other ~= player and other.Character
-		if c and c:GetAttribute("StreamerId") == "ishow_speed" then
+		if c and (c:GetAttribute("StreamerId") or "") ~= "" then
 			local hum = c:FindFirstChildOfClass("Humanoid")
 			local root = c:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if hum and root and hum.Health > 0 then

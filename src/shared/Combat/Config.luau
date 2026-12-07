@@ -79,6 +79,137 @@ local Config = {
 		MaxStunTime = 4, -- hard cap on any single stun/ragdoll
 	},
 
+	-- CaseOh ("The Heavyweight"). Every tunable for his kit lives here (provisional numbers, balance later).
+	CaseOh = {
+		-- HEAVYWEIGHT: first row whose Above < health fraction wins. Speed is the fractional movement penalty.
+		Heavyweight = {
+			{ Above = 0.75, Bonus = 0, Resistance = 0, Speed = 0, Tier = 0 },
+			{ Above = 0.50, Bonus = 0.10, Resistance = 0.05, Speed = 0.10, Tier = 1 },
+			{ Above = 0.25, Bonus = 0.20, Resistance = 0.10, Speed = 0.20, Tier = 2 },
+			{ Above = -1, Bonus = 0.35, Resistance = 0.15, Speed = 0.30, Tier = 3 },
+		},
+		-- Heavy 4-hit chain: slower wind-ups and longer recovery than the universal chain, bigger finisher.
+		M1 = {
+			Damage = { 4, 4, 5, 6 },
+			Windup = { 0.16, 0.16, 0.2, 0.3 },
+			Recovery = { 0.5, 0.5, 0.56, 1.15 },
+			Hitstun = { 0.5, 0.5, 0.55 },
+			FinisherRagdoll = 1.5,
+			FinisherKnockback = 56,
+			Reach = 5,
+		},
+		Awakening = {
+			TransformTime = 7.5, -- 6-8 s cinematic; phase boundaries below are client presentation marks
+			PopTime = 6.3, -- awakening shockwave (phase 5)
+			BlastRadius = 32,
+			BlastPush = 46,
+			Phases = { 1.0, 2.5, 4.5, 6.0, 7.5 },
+		},
+		-- Normal moveset ---------------------------------------------------------------------------------
+		Earthquake = {
+			Windup = 0.9, -- foot raise to stomp: long enough to dash away
+			Radius = 15,
+			MaxHeight = 7, -- airborne targets above this are not hit by a ground shockwave
+			Ragdoll = 0.9,
+			Knockback = 40,
+			Lift = 16,
+			Recovery = 0.65,
+		},
+		Banned = {
+			Windup = 0.28,
+			GrabReach = 4.6,
+			GrabSize = { 6.5, 6.5, 8 },
+			MissRecovery = 1.0, -- whiff is punishable
+			Pull = 0.4,
+			Slam1At = 0.55, -- seconds after the pull ends
+			Gap = 0.55, -- slam -> lift -> slam spacing
+			ThrowSpeed = 62,
+			ThrowRagdoll = 1.6,
+			Hits = { 6, 8, 8 },
+		},
+		Lego = {
+			Window = 0.9, -- counter stance duration
+			ActivationDelay = 0.12,
+			PunchDelay = 0.5, -- after the trigger: turn + wind back
+			Recovery = 0.85, -- failed counter / after the punch
+			Knockback = 78,
+			Lift = 18,
+			Ragdoll = 1.7,
+			ChainImmunity = 5, -- the same attacker cannot be countered again for this long
+		},
+		Perfect = {
+			WindupLength = 1.0, -- press 4 -> cue peak
+			WindowMs = 150, -- total width of the perfect window, centred on the cue
+			LatencyCompMax = 0.12, -- max one-way latency (s) credited to the player's press
+			AutoResolve = 0.14, -- normal punch fires this long after the window closes if no second press
+			NormalDamage = 12,
+			PerfectDamage = 24,
+			Reach = 5.5,
+			NormalKnockback = 52,
+			PerfectKnockback = 120,
+			PerfectRagdoll = 2.0,
+			NormalRagdoll = 0.6,
+			Recovery = 0.7,
+		},
+		-- Awakened moveset -------------------------------------------------------------------------------
+		Gun = {
+			Reveal = 0.9,
+			Charge = 3.4, -- the buildup is the point of the move
+			AimLock = 0.9, -- aim is frozen for the last N seconds of the charge
+			Release = 0.22,
+			BeamLength = 150,
+			BeamWidth = 7,
+			Ragdoll = 1.8,
+			Knockback = 95,
+			Recovery = 1.0,
+		},
+		Cow = {
+			Point = 0.45,
+			Scrape = 0.7,
+			Distance = 90,
+			StartSpeed = 22,
+			EndSpeed = 78,
+			Width = 8,
+			CarryTime = 0.5,
+			Ragdoll = 1.6,
+			Launch = 80,
+			MaxCarried = 4,
+		},
+		Avalanche = {
+			Crouch = 0.8,
+			Rise = 0.75,
+			HangTime = 0.25,
+			Fall = 0.45,
+			JumpHeight = 120,
+			TargetRange = 70, -- the landing marker follows the caster's facing up to this far
+			ImpactRadius = 14,
+			ImpactDamage = 20,
+			WaveSpeed = 42,
+			WaveRadius = 78,
+			WaveWidth = 10,
+			WaveDamage = 25, -- total budget 45 = impact + wave
+			WaveRagdoll = 1.4,
+			WaveKnockback = 58,
+			MaxRocks = 70,
+		},
+		Snack = {
+			Windup = 0.5,
+			LungeSpeed = 70,
+			LungeTime = 0.32,
+			GrabReach = 5.5,
+			MissRecovery = 1.3,
+			LiftTime = 0.9,
+			ChewTime = 1.4,
+			SpitSpeed = 70,
+			SpitRagdoll = 1.8,
+			Heal = 8,
+			Damage = 60,
+		},
+		-- Presentation toggles (client reads these; also exposed as player attributes by the dev panel).
+		ReducedShake = false,
+		ReducedFlashing = false,
+	},
+
 	Dummy = {
 		AttackRange = 7,
 		AttackInterval = 1.4,

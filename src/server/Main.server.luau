@@ -7,12 +7,15 @@ local RunService = game:GetService("RunService")
 local CombatService = require("./Combat/CombatService")
 local Validate = require(ReplicatedStorage:WaitForChild("Shared").Streamers.Validate)
 
-local STREAMER_ID = "ishow_speed" -- single character in this phase; character select comes later
-
-local streamer = CombatService.GetStreamer(STREAMER_ID)
-assert(streamer, "missing streamer module " .. STREAMER_ID)
-local problem = Validate(streamer)
-assert(problem == nil, problem)
+-- Every playable streamer module is validated at startup. A player's character is the StreamerId attribute on
+-- the Player (set by character select / the Studio dev panel); it survives respawns and defaults to Speed.
+local DEFAULT_STREAMER = "ishow_speed"
+for _, id in { "ishow_speed", "caseoh" } do
+	local streamer = CombatService.GetStreamer(id)
+	assert(streamer, "missing streamer module " .. id)
+	local problem = Validate(streamer)
+	assert(problem == nil, problem)
+end
 
 require("./Abilities/Register")
 
@@ -23,7 +26,12 @@ local function onCharacter(player: Player, character: Model)
 		return
 	end
 	hum.RequiresNeck = false
-	CombatService.Register(character, { Player = player, StreamerId = STREAMER_ID })
+	local id = player:GetAttribute("StreamerId")
+	if type(id) ~= "string" or not CombatService.GetStreamer(id) then
+		id = DEFAULT_STREAMER
+	end
+	player:SetAttribute("StreamerId", id)
+	CombatService.Register(character, { Player = player, StreamerId = id })
 end
 
 local function onPlayer(player: Player)

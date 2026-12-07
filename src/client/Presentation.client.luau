@@ -22,6 +22,7 @@ local devState = { Markers = false }
 local cache: { [Model]: { [string]: AnimationTrack } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function getTrack(model: Model, name: string): AnimationTrack?
+	name = Clips.ForStreamer(model:GetAttribute("StreamerId"), name)
 	local hum = model:FindFirstChildOfClass("Humanoid")
 	if not hum then
 		return nil
@@ -75,7 +76,7 @@ end
 
 local function stop(model: Model, name: string)
 	local perModel = cache[model]
-	local t = perModel and perModel[name]
+	local t = perModel and perModel[Clips.ForStreamer(model:GetAttribute("StreamerId"), name)]
 	if t then
 		t:Stop(FADE_OUT)
 	end

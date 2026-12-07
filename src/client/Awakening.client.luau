@@ -2973,7 +2973,11 @@ end
 Fx.OnClientEvent:Connect(function(kind: unknown, ...: any)
 	if kind == "Awaken" then
 		local model, duration = ...
-		if typeof(model) == "Instance" and model:IsA("Model") then
+		if
+			typeof(model) == "Instance"
+			and model:IsA("Model")
+			and model:GetAttribute("StreamerId") == "ishow_speed" -- other streamers own their cinematic
+		then
 			startRun(model, if type(duration) == "number" then duration else CINEMATIC, false)
 		end
 	elseif kind == "AwakenEnd" then

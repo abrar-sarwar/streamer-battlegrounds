@@ -47,6 +47,19 @@ local handlers: { [string]: (player: Player, ent: CombatService.Entity, arg: unk
 			CombatService.SetHealth(ent, n)
 		end
 	end,
+	-- Heavyweight/Crashout thresholds: sets health to a fraction of max (clamped 1%..100%).
+	SetHealthPct = function(_, ent, arg)
+		local n = finite(arg)
+		if n then
+			CombatService.SetHealth(ent, ent.MaxHealth * math.clamp(n, 0.01, 1))
+		end
+	end,
+	-- Character switch (whitelisted ids only; Studio-only like every dev command).
+	SetStreamer = function(_, ent, arg)
+		if arg == "ishow_speed" or arg == "caseoh" then
+			CombatService.SetStreamer(ent, arg)
+		end
+	end,
 	SetDummyHealth = function(_, _, arg)
 		local n = finite(arg)
 		if n then

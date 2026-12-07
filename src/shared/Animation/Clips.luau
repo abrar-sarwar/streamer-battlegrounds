@@ -5216,7 +5216,38 @@ do
 	end
 end
 
+-- Per-streamer clip sets live in their own modules and are registered under "<streamerId>_<ClipName>".
+-- The module receives this file's authoring helpers (it cannot see our locals) and returns { [ClipName]: Clip }.
+local CaseohClips = require("./CaseohClips")
+for name, def in CaseohClips({
+	F = F,
+	I = I,
+	mk = mk,
+	S = S,
+	gait = gait,
+	STAND = STAND,
+	legSolve = legSolve,
+	LIN = LIN,
+	TAU = TAU,
+	CUBIC = CUBIC,
+	OUT = OUT,
+	A4 = A4,
+}) do
+	DEFS["caseoh_" .. name] = def
+end
+
 Clips.Defs = DEFS
+
+-- Resolves a generic clip name to the streamer's own version when one exists ("caseoh_M1_1"), else the shared one.
+function Clips.ForStreamer(streamerId: unknown, name: string): string
+	if type(streamerId) == "string" and streamerId ~= "" then
+		local own = streamerId .. "_" .. name
+		if DEFS[own] then
+			return own
+		end
+	end
+	return name
+end
 
 -- Smoothing pass ("Moon Animator style" curves): hand-keyed clips have few keyframes, so Roblox's per-pose
 -- easing produces stop-and-go motion. Resample every sparse clip through monotone cubic (Fritsch-Carlson)

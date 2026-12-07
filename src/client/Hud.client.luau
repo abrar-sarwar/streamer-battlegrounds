@@ -10,7 +10,11 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
 local CooldownRemote = Remotes:WaitForChild("Cooldown") :: RemoteEvent
-local speed = require(Shared.Streamers.ishow_speed)
+local streamers = {
+	ishow_speed = require(Shared.Streamers.ishow_speed),
+	caseoh = require(Shared.Streamers.caseoh),
+}
+local speed = streamers.ishow_speed -- the streamer currently shown (switched from the character attribute below)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -377,6 +381,8 @@ RunService.RenderStepped:Connect(function()
 		ultShine.Position = UDim2.fromScale(-0.3 + 1.6 * ((os.clock() * 0.8) % 1), 0)
 	end
 
+	speed = streamers[c:GetAttribute("StreamerId") :: string] or streamers.ishow_speed
+	ultName.Text = speed.UltimateName
 	local set = if awakened then speed.Awakened else speed.Abilities
 	local t = workspace:GetServerTimeNow()
 	local state = c:GetAttribute("State")

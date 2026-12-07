@@ -74,6 +74,12 @@ local function header(text: string)
 end
 
 header("PLAYER")
+button("PLAY AS: IShowSpeed", "SetStreamer", "ishow_speed")
+button("PLAY AS: CaseOh", "SetStreamer", "caseoh")
+button("Health = 100%", "SetHealthPct", 1)
+button("Health = 75%", "SetHealthPct", 0.75)
+button("Health = 50%", "SetHealthPct", 0.5)
+button("Health = 25%", "SetHealthPct", 0.25)
 button("Heal to full", "HealSelf")
 button("Health = 50", "SetHealth", 50)
 button("Health = 20", "SetHealth", 20)
