@@ -54,12 +54,23 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 			return c.Finish(false)
 		end
 		look = CombatService.FlatLook(ent.Root)
-		CombatService.Push(ent, look * 18 + Vector3.new(0, cfg.JumpSpeed, 0), 0.16)
+		-- aim the leap so he lands just in front of the nearest enemy ahead (the punches push victims back, so a
+		-- fixed-speed leap used to carry him past them); empirically ~0.39 studs of travel per unit of speed
+		local hv = 18
+		for _, v in Common.InRadius(ent, ent.Root.Position, 22, 9) do
+			local off = v.Root.Position - ent.Root.Position
+			local flat = Vector3.new(off.X, 0, off.Z)
+			if flat.Magnitude > 0.1 and look:Dot(flat.Unit) > 0.3 then
+				hv = math.clamp((flat.Magnitude - 3.5) / 0.39, 0, 40)
+				break
+			end
+		end
+		CombatService.Push(ent, look * hv + Vector3.new(0, cfg.JumpSpeed, 0), 0.16)
 		c.Emit("Jump")
 		if not Common.Wait(c, cfg.AirTime) then
 			return c.Finish(false)
 		end
-		CombatService.Push(ent, look * 12 + Vector3.new(0, -cfg.SlamSpeed, 0), 0.3)
+		CombatService.Push(ent, look * (hv * 0.67) + Vector3.new(0, -cfg.SlamSpeed, 0), 0.3)
 		local t0 = os.clock()
 		while c.Alive() and os.clock() - t0 < 0.5 do
 			local floorY = CombatService.FloorUnder(ent)
