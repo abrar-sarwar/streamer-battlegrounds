@@ -99,6 +99,13 @@ function CombatService.Get(model: Instance?): Entity?
 	return entities[model :: Model]
 end
 
+-- Optional per-entity hook that sees ability key presses before normal handling (second-press abilities such as
+-- Perfect Impact). Return true to consume the press. Weak keys: a stale entry can never keep an entity alive.
+local inputHooks: { [Entity]: (slot: number) -> boolean } = setmetatable({}, { __mode = "k" }) :: any
+function CombatService.SetInputHook(ent: Entity, fn: ((slot: number) -> boolean)?)
+	inputHooks[ent] = fn
+end
+
 function CombatService.ForPlayer(player: Player): Entity?
 	return player.Character and entities[player.Character]
 end
@@ -1281,6 +1288,7 @@ function CombatService.SetStreamer(ent: Entity, id: string): boolean
 	ent.M1Index = 0
 	table.clear(ent.Cooldowns)
 	counters[ent] = nil
+	inputHooks[ent] = nil
 	clearMover(ent)
 	ent.Humanoid.MaxHealth = streamer.MaxHealth
 	ent.Humanoid.Health = streamer.MaxHealth
@@ -1354,7 +1362,10 @@ Remotes.Action.OnServerEvent:Connect(
 				and arg <= Config.AbilitySlots
 				and arg % 1 == 0
 			then
-				CombatService.TryAbility(ent, arg)
+				local hook = inputHooks[ent]
+				if not (hook and hook(arg)) then
+					CombatService.TryAbility(ent, arg)
+				end
 			end
 		elseif action == "Awaken" then
 			CombatService.Awaken(ent, false)

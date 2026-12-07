@@ -6,6 +6,7 @@ local Damage = require("../src/shared/Combat/Damage")
 local States = require("../src/shared/Combat/States")
 local Validate = require("../src/shared/Streamers/Validate")
 local speed = require("../src/shared/Streamers/ishow_speed")
+local caseoh = require("../src/shared/Streamers/caseoh")
 
 local passed = 0
 local function check(cond, msg)
@@ -107,5 +108,75 @@ check(not States.Can("Idle", "Recover"), "recover only while ragdolled")
 check(States.Can("Blocking", "Dash"), "can dash out of block")
 check(not States.Can("Awakening", "Dash"), "no dash during transformation")
 check(not States.Can("Idle", "Nonsense"), "unknown action denied")
+
+-- CaseOh data + Heavyweight passive (thresholds are strict: 75% exactly is still the +10% row)
+check(Validate(caseoh) == nil, "caseoh validates: " .. tostring(Validate(caseoh)))
+check(caseoh.Id == "caseoh" and #caseoh.Abilities == 4 and #caseoh.Awakened == 4, "caseoh slots")
+local hw = caseoh.Passive
+local rows = {
+	{ 1.0, 0, 0, 1 },
+	{ 0.76, 0, 0, 1 },
+	{ 0.75, 0.10, 0.05, 0.9 },
+	{ 0.51, 0.10, 0.05, 0.9 },
+	{ 0.50, 0.20, 0.10, 0.8 },
+	{ 0.26, 0.20, 0.10, 0.8 },
+	{ 0.25, 0.35, 0.15, 0.7 },
+	{ 0.01, 0.35, 0.15, 0.7 },
+}
+for _, r in rows do
+	near(hw.GetBonus(r[1], false), r[2], `heavyweight bonus @{r[1]}`)
+	near(hw.GetResistance(r[1], false), r[3], `heavyweight resistance @{r[1]}`)
+	near(hw.GetSpeedMultiplier(r[1], false), r[4], `heavyweight speed @{r[1]}`)
+	-- awakening never changes the stage (no double application)
+	near(hw.GetBonus(r[1], true), r[2], `heavyweight awakened bonus @{r[1]}`)
+end
+near(hw.GetBonus(0, false), 0, "dead: passive off")
+near(hw.GetBonus(0 / 0, false), 0, "NaN health: neutral")
+check(
+	hw.GetTier(1) == 0 and hw.GetTier(0.6) == 1 and hw.GetTier(0.4) == 2 and hw.GetTier(0.1) == 3,
+	"tiers"
+)
+-- healing reverses exactly (pure function of health, nothing accumulates)
+near(hw.GetSpeedMultiplier(0.2, false), 0.7, "low-health penalty")
+near(hw.GetSpeedMultiplier(0.9, false), 1, "healed back: penalty gone")
+-- speed is always derived from the stable base value
+near(
+	Config.Movement.WalkSpeed * hw.GetSpeedMultiplier(0.1, false),
+	22 * 0.7,
+	"walk speed from stable base"
+)
+
+-- Resistance + bonus in the damage pipeline
+local function res(over)
+	local i = {
+		Base = 20,
+		Bonus = 0,
+		Health = 100,
+		Guard = 40,
+		Blocked = false,
+		GuardBreak = false,
+		Invulnerable = false,
+	}
+	for k, v in over do
+		i[k] = v
+	end
+	return Damage.Resolve(i)
+end
+near(res({ Resistance = 0.15 }).Applied, 17, "15% resistance")
+near(res({ Bonus = 0.35 }).Applied, 27, "+35% bonus")
+near(
+	res({ Bonus = 0.35, Resistance = 0.15 }).Applied,
+	20 * 1.35 * 0.85,
+	"bonus and resistance compose once"
+)
+near(res({ Resistance = 5 }).Applied, 2, "resistance clamped to 90%")
+near(res({}).Applied, 20, "no resistance field = unchanged (Speed)")
+-- awakened budgets never one-shot a full-health target even at the highest Heavyweight bonus
+for _, a in caseoh.Awakened do
+	check(a.Damage * 1.35 < 100, `{a.Name} cannot one-shot from full health`)
+end
+near(Config.CaseOh.Perfect.NormalDamage, 12, "perfect impact normal damage")
+near(Config.CaseOh.Perfect.PerfectDamage, 24, "perfect impact perfect damage")
+near(Config.CaseOh.Perfect.WindowMs, 150, "perfect window")
 
 print(`config/combat tests passed ({passed} checks)`)

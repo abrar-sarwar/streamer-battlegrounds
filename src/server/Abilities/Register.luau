@@ -11,4 +11,14 @@ CombatService.RegisterAbility("reality_breaker", require("./ishow_speed/RealityB
 CombatService.RegisterAbility("world_cup", require("./ishow_speed/WorldCup"))
 CombatService.RegisterAbility("beyond_the_limit", require("./ishow_speed/BeyondTheLimit"))
 
+-- CaseOh
+CombatService.RegisterAbility("earthquake", require("./caseoh/Earthquake"))
+CombatService.RegisterAbility("youre_banned", require("./caseoh/YouAreBanned"))
+CombatService.RegisterAbility("lego_brick", require("./caseoh/LegoBrick"))
+CombatService.RegisterAbility("perfect_impact", require("./caseoh/PerfectImpact"))
+CombatService.RegisterAbility("i_got_a_gun", require("./caseoh/IGotAGun"))
+CombatService.RegisterAbility("the_cow", require("./caseoh/TheCow"))
+CombatService.RegisterAbility("avalanche", require("./caseoh/Avalanche"))
+CombatService.RegisterAbility("midnight_snack", require("./caseoh/MidnightSnack"))
+
 return {}
