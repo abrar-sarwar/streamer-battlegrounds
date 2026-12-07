@@ -40,9 +40,9 @@ local Config = {
 		Reach = 4.5, -- box centre distance in front of the root
 		HitboxWidth = 6.5, -- plain numbers (not Vector3) so Lune can load this module in tests
 		HitboxHeight = 6,
-		HitboxDepth = 7,
+		HitboxDepth = 6, -- covers 1.5..7.5 studs ahead: what the arm visibly reaches
 		MinRecovery = 0.22, -- floor for any attack-speed bonus (no endless chains)
-		MaxRange = 9, -- server rejects hits whose target root is further than this
+		MaxRange = 8.5, -- server rejects hits whose target root is further than this
 	},
 
 	Block = {
@@ -66,6 +66,14 @@ local Config = {
 		CooldownLeeway = 0.1, -- network jitter allowance on the server's cooldown check
 		ContactStun = 0.5, -- a forward dash that reaches an unblocking enemy staggers them (one M1 follow-up)
 		ContactDamage = 0, -- the dash is a gap-closer: stun only
+	},
+
+	-- Anti-stun-lock: continuous hitstun + ragdoll on one victim is capped; a gap of ResetGap ends the chain.
+	Combo = {
+		MaxStunChain = 5, -- dash + full M1 chain + one ability fits; endless loops do not
+		ResetGap = 0.7,
+		Immunity = 1.3, -- no new stun for this long after a capped chain ends
+		BlockedFinisherPunish = 0.4, -- extra recovery for an attacker whose 4th hit was blocked
 	},
 
 	Recover = { -- evasive recovery out of ragdoll

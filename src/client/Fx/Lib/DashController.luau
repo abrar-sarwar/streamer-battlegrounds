@@ -202,7 +202,14 @@ function DashController.Bind(onStart: (Model, string, Vector3, number) -> ())
 		local name = DashMath.Profile(dirKey) :: string
 		local profile = (Config.Dash :: any)[name]
 		local t = os.clock()
-		if (st ~= "Idle" and st ~= "Blocking") or cancelCurrent or t < (readyAt[name] or 0) then
+		local confirmed = st == "Attacking"
+			and dirKey ~= "F"
+			and model:GetAttribute("DashCancel") == true
+		if
+			(st ~= "Idle" and st ~= "Blocking" and not confirmed)
+			or cancelCurrent
+			or t < (readyAt[name] or 0)
+		then
 			return Enum.ContextActionResult.Sink
 		end
 		readyAt[name] = t + profile.Cooldown

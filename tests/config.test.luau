@@ -418,4 +418,50 @@ do
 	check(DashMath.Profile("X") == nil, "unknown direction rejected")
 end
 
+-- Anti-stun-lock
+do
+	local ComboGuard = require("../src/shared/Combat/ComboGuard")
+	local c = ComboGuard.New()
+	local t, free, longestFree, stunnedUntil = 0, 0, 0, 0
+	while t < 12 do -- a hit every 0.3 s forever
+		local got = ComboGuard.Request(c, t, 0.45)
+		stunnedUntil = math.max(stunnedUntil, t + got)
+		if t >= stunnedUntil then
+			free += 0.1
+			longestFree = math.max(longestFree, free)
+		else
+			free = 0
+		end
+		for _ = 1, 2 do -- sample between hits
+			t += 0.1
+			if t >= stunnedUntil then
+				free += 0.1
+				longestFree = math.max(longestFree, free)
+			end
+		end
+		t += 0.1
+	end
+	check(longestFree >= 1, `endless hits leave a real escape window (got {longestFree})`)
+	local e = ComboGuard.New()
+	near(ComboGuard.Request(e, 0, 99), Config.Combo.MaxStunChain, "one request is capped")
+	check(ComboGuard.Request(e, Config.Combo.MaxStunChain + 0.5, 1) == 0, "immune after the cap")
+	near(
+		ComboGuard.Request(e, Config.Combo.MaxStunChain + Config.Combo.Immunity + 0.1, 1),
+		1,
+		"then vulnerable again"
+	)
+	local d = ComboGuard.New()
+	near(ComboGuard.Request(d, 0, 0.5), 0.5, "first stun granted in full")
+	ComboGuard.Request(d, 0.1, 0.5)
+	near(d.Spent, 0.6, "overlap only costs the added time")
+	local full = Config.Dash.ContactStun
+	for i = 1, 3 do
+		full += Config.M1.Hitstun[i]
+	end
+	check(
+		full + Config.M1.FinisherRagdoll < Config.Combo.MaxStunChain,
+		"dash + full M1 chain fits the cap"
+	)
+end
+
 print(`config/combat tests passed ({passed} checks)`)

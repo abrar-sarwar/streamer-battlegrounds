@@ -14,6 +14,7 @@ local States = require(Shared.Combat.States)
 local Types = require(Shared.Streamers.Types)
 local Roster = require(Shared.Combat.Roster)
 local DashMath = require(Shared.Combat.DashMath)
+local ComboGuard = require(Shared.Combat.ComboGuard)
 
 local Remotes = require("./Remotes")
 
@@ -41,6 +42,8 @@ export type Entity = {
 	LookPitch: number, -- degrees the player's camera looks up (+) / down (-), last value sent with an M1
 	Sprinting: boolean,
 	BlockReadyAt: number,
+	BlockHeld: boolean, -- F is still down: guard comes back as soon as the entity is free
+	Chain: ComboGuard.Chain, -- anti-stun-lock bookkeeping
 	DashReady: { [string]: number }, -- per dash group (Forward / Side / Back)
 	RecoverReadyAt: number,
 	InvulnUntil: number,
@@ -377,6 +380,7 @@ local function setState(ent: Entity, state: string, duration: number?)
 	if prev == "Dead" and state ~= "Idle" then
 		return
 	end
+	ent.Model:SetAttribute("DashCancel", nil)
 	ent.State = state
 	ent.StateUntil = if duration
 		then now() + math.min(duration, Config.Safety.MaxStunTime)
@@ -626,9 +630,20 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 
 	-- Reactions (a guard break already stunned the target).
 	if spec.Ragdoll and spec.Ragdoll > 0 then
-		setState(target, "Ragdolled", spec.Ragdoll)
-	elseif spec.Hitstun and spec.Hitstun > 0 and not r.GuardBroken then
-		setState(target, "Stunned", spec.Hitstun)
+		local granted = ComboGuard.Request(target.Chain, t, spec.Ragdoll)
+		if granted > 0 then
+			setState(target, "Ragdolled", granted)
+		end
+	elseif
+		spec.Hitstun
+		and spec.Hitstun > 0
+		and not r.GuardBroken
+		and target.State ~= "Ragdolled" -- a light hit never stands a knocked-down fighter back up
+	then
+		local granted = ComboGuard.Request(target.Chain, t, spec.Hitstun)
+		if granted > 0 then
+			setState(target, "Stunned", granted)
+		end
 	end
 	local slam = target.State == "Ragdolled"
 		and (spec.Slam == true or (spec.Velocity ~= nil and spec.Velocity.Y < 0))
@@ -792,7 +807,14 @@ local function resolveM1(ent: Entity, idx: number, variant: string, seq: number)
 				spec.PushTime = 0.3
 			end
 		end
-		CombatService.ApplyHit(ent, v, spec)
+		local result = CombatService.ApplyHit(ent, v, spec)
+		if idx == 4 and result.Blocked and ent.Seq == seq then
+			ent.NextM1At += Config.Combo.BlockedFinisherPunish
+			ent.StateUntil = ent.NextM1At
+			ent.M1Index = 0
+		elseif idx < 4 and result.Applied > 0 and ent.Seq == seq and ent.State == "Attacking" then
+			ent.Model:SetAttribute("DashCancel", true) -- hit confirm: may side/back dash out of recovery
+		end
 	end
 	if #victims == 0 and idx == 4 then
 		ent.NextM1At += 0.5 -- whiffed finisher is punishable
@@ -853,6 +875,7 @@ end
 
 function CombatService.SetBlock(ent: Entity, down: boolean)
 	local t = now()
+	ent.BlockHeld = down
 	if down then
 		if
 			ent.State == "Blocking"
@@ -902,7 +925,9 @@ function CombatService.Dash(ent: Entity, dirKey: string): boolean
 	if
 		not local_
 		or not name
-		or not States.Can(ent.State, "Dash")
+		or not (States.Can(ent.State, "Dash") or (dirKey ~= "F" and ent.State == "Attacking" and ent.Model:GetAttribute(
+			"DashCancel"
+		)))
 		or t < (ent.DashReady[name] or 0)
 	then
 		if ent.Player then
@@ -1207,6 +1232,8 @@ function CombatService.Register(
 		LookPitch = 0,
 		Sprinting = false,
 		BlockReadyAt = 0,
+		BlockHeld = false,
+		Chain = ComboGuard.New(),
 		DashReady = {},
 		RecoverReadyAt = 0,
 		InvulnUntil = 0,
@@ -1438,6 +1465,9 @@ RunService.Heartbeat:Connect(function(dt: number)
 				if was == "Attacking" and ent.Buffered then
 					CombatService.TryM1(ent, ent.UpHeld)
 				end
+			end
+			if ent.BlockHeld and ent.State == "Idle" and t >= ent.BlockReadyAt then
+				CombatService.SetBlock(ent, true) -- F held through a stun or dash
 			end
 			publish(ent)
 		end
