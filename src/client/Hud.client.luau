@@ -149,15 +149,6 @@ local healthBack = bar("Health", 26, 360, 12)
 local healthTrail = fill(healthBack, Color3.fromRGB(255, 255, 255), 2)
 local healthFill = fill(healthBack, healthColor(1), 3)
 
--- Combat tag: shows while you are in combat, then briefly confirms you are out.
-local combatLabel = label({
-	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 0, -26),
-	Size = UDim2.fromOffset(220, 20),
-	Text = "",
-}, root)
-local wasInCombat, outUntil = false, 0
-
 -- Ability slots
 local slots: { { Frame: Frame, Name: TextLabel, Cool: Frame, Key: TextLabel, Accent: Frame, Left: TextLabel } } =
 	{}
@@ -294,20 +285,6 @@ RunService.RenderStepped:Connect(function()
 		setHealth(hf)
 	end
 	vgrad.Thickness = if hf <= 0.25 and hf > 0 then (0.25 - hf) * 60 else 0
-
-	local combatLeft = ((c:GetAttribute("CombatUntil") :: number?) or 0)
-		- workspace:GetServerTimeNow()
-	if combatLeft > 0 then
-		combatLabel.Text = `IN COMBAT  {math.ceil(combatLeft)}`
-		combatLabel.TextColor3 = Color3.fromRGB(255, 80, 70)
-	elseif wasInCombat then
-		outUntil = os.clock() + 2.5
-		combatLabel.Text = "OUT OF COMBAT"
-		combatLabel.TextColor3 = Color3.fromRGB(90, 230, 120)
-	elseif os.clock() > outUntil then
-		combatLabel.Text = ""
-	end
-	wasInCombat = combatLeft > 0
 
 	local uf = c:GetAttribute("UltFrac") or 0
 	local awakened = c:GetAttribute("Awakened") == true
