@@ -9,7 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clips = require(Shared.Animation.Clips)
 local ImpactFrame = require(script.Parent.Lib.ImpactFrame)
-local BallShot = require(script.Parent.Lib.BallShot)
+local KickFrame = require(script.Parent.Lib.KickFrame)
 local HitFx = require(script.Parent.Lib.HitFx)
 local Lightning = require(script.Parent.Lib.Lightning)
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
@@ -112,7 +112,7 @@ local function charge(model: Model, root: BasePart, seconds: number)
 end
 
 -- The struck ball (a server part) drags a red trail and keeps crackling until it is gone.
-local function dressBall(origin: Vector3)
+local function dressBall(origin: Vector3): BasePart?
 	local ball: BasePart? = nil
 	for _, child in Workspace:GetChildren() do
 		if
@@ -124,7 +124,7 @@ local function dressBall(origin: Vector3)
 		end
 	end
 	if not ball then
-		return
+		return nil
 	end
 	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 	a0.Position, a1.Position = Vector3.new(0, 1.2, 0), Vector3.new(0, -1.2, 0)
@@ -139,6 +139,7 @@ local function dressBall(origin: Vector3)
 	trail.FaceCamera = true
 	trail.Parent = ball
 	Lightning.Aura(ball, 1, 2.2, 0)
+	return ball
 end
 
 local function nearMe(pos: Vector3, range: number): boolean
@@ -170,15 +171,15 @@ stages.Kick = function(model, root)
 	sound("rbxasset://sounds/swordslash.wav", root, 0.5, 0.7)
 end
 
--- Foot meets ball: the full-screen ball shot for the kicker, then the ball flies with its trail.
+-- Foot meets ball: a split-second impact frame for the kicker, then the ball flies with its trail.
 stages.Launch = function(model, root, origin)
 	local o = origin :: Vector3
-	HitFx.Crater(o - Vector3.new(0, 1.2, 0), 0.6)
+	HitFx.Dust(o - Vector3.new(0, 1.2, 0), 1.2)
 	sound("rbxasset://sounds/bass.wav", root, 1, 1.1)
-	hitstop(model, "FinalGoalKick", 0.12)
-	dressBall(o)
+	hitstop(model, "FinalGoalKick", 0.22)
+	local ball = dressBall(o)
 	if model == player.Character then
-		BallShot.Play(0.42)
+		KickFrame.Play(o, model, ball, 0.22)
 		ImpactFrame.Shake(5)
 		ImpactFrame.FovPunch(16, 0.5)
 	elseif nearMe(o, 40) then
