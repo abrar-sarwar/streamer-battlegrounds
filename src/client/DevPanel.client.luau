@@ -29,7 +29,8 @@ frame.BorderSizePixel = 0
 frame.CanvasSize = UDim2.fromOffset(0, 0)
 frame.AutomaticCanvasSize = Enum.AutomaticSize.Y
 frame.ScrollBarThickness = 4
-frame.Visible = false -- backtick opens it: the arena stays clear
+frame.Visible = true -- open by default (Studio only); backtick hides it
+Players.LocalPlayer:SetAttribute("DevPanelOpen", true)
 frame.Parent = gui
 local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0, 3)
