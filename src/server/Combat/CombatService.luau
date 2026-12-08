@@ -42,7 +42,10 @@ export type Entity = {
 	LookPitch: number, -- degrees the player's camera looks up (+) / down (-), last value sent with an M1
 	Sprinting: boolean,
 	BlockReadyAt: number,
-	BlockHeld: boolean, -- F is still down: guard comes back as soon as the entity is free
+	BlockHeld: boolean,
+	SwingPending: boolean,
+	QueuedSlot: number?,
+	QueuedAt: number, -- F is still down: guard comes back as soon as the entity is free
 	Chain: ComboGuard.Chain, -- anti-stun-lock bookkeeping
 	DashReady: { [string]: number }, -- per dash group (Forward / Side / Back)
 	RecoverReadyAt: number,
@@ -587,8 +590,10 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 	end
 	if attacker then
 		attacker.LastCombat = t
+		attacker.Model:SetAttribute("CombatUntil", t + Config.CombatTag.Duration)
 	end
 	target.LastCombat = t
+	target.Model:SetAttribute("CombatUntil", t + Config.CombatTag.Duration)
 	CombatService.DiagHits += 1
 
 	local strength = spec.Strength or 0.6
@@ -745,6 +750,38 @@ local function isAirborne(ent: Entity): boolean
 	return floorY ~= nil and ent.Root.Position.Y - floorY > h.HipHeight + ent.Root.Size.Y / 2 + 1
 end
 
+-- Both fighters threw a punch at each other at the same moment: nobody takes damage, both are thrown back.
+local function trade(a: Entity, b: Entity)
+	local t = now()
+	local gap = b.Root.Position - a.Root.Position
+	local dir = Vector3.new(gap.X, 0, gap.Z)
+	dir = if dir.Magnitude > 1e-3 then dir.Unit else flatLook(a.Root)
+	for _, side in { { a, -dir }, { b, dir } } do
+		local ent, away = side[1] :: Entity, side[2] :: Vector3
+		ent.SwingPending = false
+		ent.M1Index = 0
+		ent.LastCombat = t
+		ent.Model:SetAttribute("CombatUntil", t + Config.CombatTag.Duration)
+		setState(ent, "Stunned", Config.Trade.Stun)
+		CombatService.Push(ent, away * Config.Trade.Knockback, 0.18, true)
+	end
+	fx("Trade", a.Model, b.Model, (a.Root.Position + b.Root.Position) / 2)
+end
+
+local function tradePartner(ent: Entity, victims: { Entity }): Entity?
+	for _, v in victims do
+		if
+			v.SwingPending
+			and v.State == "Attacking"
+			and math.abs(v.M1LastStart - ent.M1LastStart) <= Config.Trade.Window
+			and flatLook(v.Root):Dot(-flatLook(ent.Root)) > 0.5
+		then
+			return v
+		end
+	end
+	return nil
+end
+
 local function resolveM1(ent: Entity, idx: number, variant: string, seq: number)
 	if ent.Seq ~= seq or not ent.Alive then
 		return -- interrupted or dead during wind-up
@@ -764,6 +801,12 @@ local function resolveM1(ent: Entity, idx: number, variant: string, seq: number)
 		nil,
 		if variant == "Downslam" then Config.M1.MaxRange + 4 else nil
 	)
+	local partner = tradePartner(ent, victims)
+	if partner then
+		trade(ent, partner)
+		return
+	end
+	ent.SwingPending = false
 	local bonus = passiveBonus(ent) -- snapshot at resolution start
 	local look = flatLook(ent.Root)
 	if idx >= 3 and CombatService.OnBoxImpact then
@@ -866,6 +909,7 @@ function CombatService.TryM1(ent: Entity, upHeld: boolean?, pitch: number?): boo
 	setState(ent, "Attacking", recovery)
 	ent.NextM1At = t + recovery
 	local seq = ent.Seq
+	ent.SwingPending = true
 	fx("M1", ent.Model, idx, variant)
 	task.delay(windup, resolveM1, ent, idx, variant, seq)
 	return true
@@ -1056,16 +1100,29 @@ end
 
 function CombatService.TryAbility(ent: Entity, slot: number): boolean
 	local ability = abilityFor(ent, slot)
-	if not ability or not ent.Alive or not States.Can(ent.State, "Ability") then
+	if not ability or not ent.Alive then
 		return false
 	end
 	local t = now()
+	local confirmed = ent.State == "Attacking" and ent.Model:GetAttribute("DashCancel") == true
+	if not (States.Can(ent.State, "Ability") or confirmed) then
+		if ent.State == "Attacking" or ent.State == "Dashing" or ent.State == "Casting" then
+			ent.QueuedSlot, ent.QueuedAt = slot, t
+		end
+		return false
+	end
 	if t < (ent.Cooldowns[ability.Id] or 0) then
 		return false
 	end
 	local runner = abilityRunners[ability.Id]
 	if not runner then
 		return false -- not implemented yet: no cooldown consumed
+	end
+	ent.QueuedSlot = nil
+	if confirmed then
+		ent.Seq += 1
+		ent.M1Index = 0
+		setState(ent, "Idle")
 	end
 	runner(ent, ability, { Slot = slot })
 	return true
@@ -1233,6 +1290,9 @@ function CombatService.Register(
 		Sprinting = false,
 		BlockReadyAt = 0,
 		BlockHeld = false,
+		SwingPending = false,
+		QueuedSlot = nil,
+		QueuedAt = 0,
 		Chain = ComboGuard.New(),
 		DashReady = {},
 		RecoverReadyAt = 0,
@@ -1413,8 +1473,15 @@ Remotes.Action.OnServerEvent:Connect(
 				and not ent.Awakened
 				and ent.Streamer ~= nil
 				and ent.Streamer.Id ~= arg
+				and now() >= ent.LastCombat + Config.CombatTag.Duration
+				and now() >= ((player:GetAttribute("SwitchReadyAt") :: number?) or 0)
 			then
-				CombatService.SetStreamer(ent, arg)
+				-- switching resets the character: a fresh respawn as the new fighter
+				player:SetAttribute("SwitchReadyAt", now() + Config.CharacterSwitch.Cooldown)
+				player:SetAttribute("StreamerId", arg)
+				task.spawn(function()
+					player:LoadCharacter()
+				end)
 			end
 		elseif action == "Awaken" then
 			CombatService.Awaken(ent, false)
@@ -1466,6 +1533,15 @@ RunService.Heartbeat:Connect(function(dt: number)
 			end
 
 			tickPin(ent)
+
+			-- an ability pressed just before becoming free comes out on the first free frame
+			if ent.QueuedSlot and ent.State == "Idle" then
+				local slot = ent.QueuedSlot :: number
+				ent.QueuedSlot = nil
+				if t - ent.QueuedAt <= Config.AbilityBuffer then
+					CombatService.TryAbility(ent, slot)
+				end
+			end
 
 			-- state expiry
 			if ent.State ~= "Idle" and t >= ent.StateUntil then

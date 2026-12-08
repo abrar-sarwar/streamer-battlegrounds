@@ -1,0 +1,61 @@
+--!strict
+-- One extra jump in mid-air. The owner simulates its own character, so this is done on the client; it is only
+-- allowed while the server says the fighter is free (Idle), never during stun, attacks or casts.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared").Combat.Config)
+local player = Players.LocalPlayer
+local HitFx = require(script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("HitFx"))
+
+local used = false
+local airSince = 0
+local lastRequest = 0
+
+local function bind(character: Model)
+	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+	used = false
+	humanoid.StateChanged:Connect(function(_, state)
+		if state == Enum.HumanoidStateType.Landed or state == Enum.HumanoidStateType.Running then
+			used = false
+		elseif
+			state == Enum.HumanoidStateType.Jumping or state == Enum.HumanoidStateType.Freefall
+		then
+			if humanoid.FloorMaterial == Enum.Material.Air then
+				airSince = os.clock()
+			end
+		end
+	end)
+end
+
+UserInputService.JumpRequest:Connect(function()
+	-- JumpRequest repeats every frame while the button is held: only a fresh press counts.
+	local fresh = os.clock() - lastRequest > 0.08
+	lastRequest = os.clock()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not fresh or used or not character or not humanoid or not root then
+		return
+	end
+	local state = humanoid:GetState()
+	local airborne = state == Enum.HumanoidStateType.Freefall
+		or state == Enum.HumanoidStateType.Jumping
+	if
+		not airborne
+		or os.clock() - airSince < 0.12
+		or character:GetAttribute("State") ~= "Idle"
+	then
+		return
+	end
+	used = true
+	local v = root.AssemblyLinearVelocity
+	root.AssemblyLinearVelocity = Vector3.new(v.X, Config.DoubleJump.Speed, v.Z)
+	HitFx.Shockwave(root.Position - Vector3.new(0, 2.8, 0), 5)
+end)
+
+player.CharacterAdded:Connect(bind)
+if player.Character then
+	bind(player.Character)
+end

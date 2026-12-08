@@ -76,6 +76,16 @@ local Config = {
 		BlockedFinisherPunish = 0.4, -- extra recovery for an attacker whose 4th hit was blocked
 	},
 
+	CombatTag = { Duration = 12 }, -- seconds after the last hit given or taken before a fighter is out of combat
+	CharacterSwitch = { Cooldown = 8 }, -- between switches; switching also needs you to be out of combat
+	DoubleJump = { Speed = 55 }, -- upward speed of the one mid-air jump
+	Trade = { -- two fighters facing each other whose swings land together bounce apart
+		Window = 0.14, -- max seconds between the two swing starts
+		Knockback = 42,
+		Stun = 0.35,
+	},
+	AbilityBuffer = 0.4, -- an ability pressed this long before you are free still comes out
+
 	Recover = { -- evasive recovery out of ragdoll
 		Cooldown = 8,
 		Speed = 55,

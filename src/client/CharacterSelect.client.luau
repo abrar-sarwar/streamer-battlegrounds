@@ -184,6 +184,7 @@ for order, id in Roster do
 	row.Text =
 		`<b>{info.name}</b>  <font transparency="0.3">{info.role}</font>\n<font size="11" transparency="0.25">{STYLE[id] or ""}</font>`
 	row.TextWrapped = true
+	local rowText = row.Text
 	row.Parent = list
 	rows[id] = row
 	if RESTRICTED[id] then
@@ -191,6 +192,22 @@ for order, id in Roster do
 	end
 	row.Activated:Connect(function()
 		if not unlocked(id) then
+			return
+		end
+		local now = workspace:GetServerTimeNow()
+		local character = player.Character
+		local combat = (((character and character:GetAttribute("CombatUntil")) :: number?) or 0)
+			- now
+		local cooldown = ((player:GetAttribute("SwitchReadyAt") :: number?) or 0) - now
+		if id ~= current() and (combat > 0 or cooldown > 0) then
+			-- the server enforces both; this only says why nothing happened
+			row.Text = if combat > 0
+				then `IN COMBAT: {math.ceil(combat)}s`
+				else `SWITCH COOLDOWN: {math.ceil(cooldown)}s`
+			local label = rowText
+			task.delay(1.2, function()
+				row.Text = label
+			end)
 			return
 		end
 		Action:FireServer("Character", id)

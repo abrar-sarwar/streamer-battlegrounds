@@ -70,7 +70,7 @@ local function getTrack(model: Model, name: string): AnimationTrack?
 end
 
 -- Fades: actions blend in quickly but out slowly, so clip-to-clip changes cross-fade and never pop to the default pose.
-local FADE_IN = 0.08
+local FADE_IN = 0.03
 local FADE_OUT = 0.16
 local baseSpeed: { [AnimationTrack]: number } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -298,6 +298,24 @@ handlers.Block = function(model: Model, pos: Vector3, strength: number)
 	end
 	if involvesMe(model) then
 		shakeMag = math.max(shakeMag, 0.1 * (1 + strength))
+	end
+end
+
+handlers.Trade = function(a: Model, b: Model, pos: Vector3)
+	for _, m in { a, b } do
+		stopAllActions(m)
+		play(m, "Stagger")
+	end
+	hitstop({ a, b }, 0.14)
+	HitFx.Impact(pos + Vector3.new(0, 1, 0), nil, 2)
+	HitFx.Shockwave(pos - Vector3.new(0, 2.5, 0), 9)
+	local root = a:FindFirstChild("HumanoidRootPart")
+	if root then
+		sound(SFX.Heavy, root, 0.9, 1.2)
+		sound(SFX.Block, root, 0.9, 0.7)
+	end
+	if involvesMe(a, b) then
+		ImpactFrame.Hit(1.6, if a == player.Character then b else a)
 	end
 end
 
@@ -655,6 +673,15 @@ end
 
 local function watch(model: Instance)
 	if model:IsA("Model") then
+		-- the guard pose is held for exactly as long as the server says the fighter is blocking
+		model:GetAttributeChangedSignal("State"):Connect(function()
+			if model:GetAttribute("State") == "Blocking" then
+				stopAllActions(model)
+				play(model, "Block", 1, 0.05)
+			else
+				stop(model, "Block")
+			end
+		end)
 		model:GetAttributeChangedSignal("HealthFrac"):Connect(function()
 			updateCrashout(model)
 		end)
