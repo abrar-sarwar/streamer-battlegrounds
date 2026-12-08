@@ -113,7 +113,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 
 	local function bulletDir(base: Vector3, rng: Random): Vector3
 		local yaw = math.rad((rng:NextNumber() * 2 - 1) * P.Spread)
-		local pitch = math.rad((rng:NextNumber() * 2 - 1) * P.Spread * 0.6)
+		local pitch = math.rad((rng:NextNumber() * 2 - 1) * cfg.PitchSpread)
 		return (CFrame.lookAt(Vector3.zero, base) * CFrame.Angles(pitch, yaw, 0)).LookVector
 	end
 

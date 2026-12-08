@@ -553,7 +553,7 @@ end
 -- ───────────── minigun (pooled parts, one RenderStepped loop, no per-frame instance creation) ─────────────
 -- Every server "Burst" carries the muzzle position, the facing and a seed; each bullet direction is re-derived from
 -- the seed exactly like the server does, so the tracers drawn are the bullets that were tested.
-local POOL = 320
+local POOL = 640
 local pool: { Part } = {}
 local free: { Part } = {}
 local poolFolder: Folder? = nil
@@ -722,7 +722,7 @@ local function burst(model: Model, origin: Vector3, base: Vector3, seed: number,
 	local rng = Random.new(seed)
 	for _ = 1, P.BulletsPerTick do
 		local yaw = math.rad((rng:NextNumber() * 2 - 1) * P.Spread)
-		local pitch = math.rad((rng:NextNumber() * 2 - 1) * P.Spread * 0.6)
+		local pitch = math.rad((rng:NextNumber() * 2 - 1) * cfg.PitchSpread)
 		local dir = (CFrame.lookAt(Vector3.zero, base) * CFrame.Angles(pitch, yaw, 0)).LookVector
 		local hitPos = muzzle + dir * P.BulletRange
 		local hit = false
