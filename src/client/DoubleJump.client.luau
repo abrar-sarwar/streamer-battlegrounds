@@ -1,6 +1,6 @@
 --!strict
--- Jump rules: no jumping while punching or otherwise busy (so holding jump on the 4th hit gives the uppercut),
--- and one extra jump in mid-air. The owner simulates its own character, so this is done on the client; it is only
+-- Jump rules: no jumping while punching or otherwise busy, except a fresh press on the 3rd punch (jump, then
+-- the 4th hit is the downslam). Holding jump from earlier stays grounded, so the 4th hit is the uppercut. And one extra jump in mid-air. The owner simulates its own character, so this is done on the client; it is only
 -- allowed while the server says the fighter is free (Idle), never during stun, attacks or casts.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,13 +15,25 @@ local used = false
 local airSince = 0
 local lastRequest = 0
 
+local heldSinceBefore = false -- jump was already down when the 3rd punch started
+
 local function fighting(character: Model): boolean
 	local state = character:GetAttribute("State")
+	if
+		character:GetAttribute("ComboStep") == 3
+		and (state == "Attacking" or state == "Idle")
+		and not heldSinceBefore
+	then
+		return false
+	end
 	return os.clock() < ((player:GetAttribute("PunchingUntil") :: number?) or 0)
 		or (state ~= nil and state ~= "Idle")
 end
 
 RunService.Heartbeat:Connect(function()
+	if not UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+		heldSinceBefore = false
+	end
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	if character and humanoid then
@@ -32,6 +44,11 @@ end)
 local function bind(character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
 	used = false
+	heldSinceBefore = false
+	character:GetAttributeChangedSignal("ComboStep"):Connect(function()
+		heldSinceBefore = character:GetAttribute("ComboStep") == 3
+			and UserInputService:IsKeyDown(Enum.KeyCode.Space)
+	end)
 	humanoid.StateChanged:Connect(function(_, state)
 		if state == Enum.HumanoidStateType.Landed or state == Enum.HumanoidStateType.Running then
 			used = false

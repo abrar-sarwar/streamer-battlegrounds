@@ -278,7 +278,7 @@ local function applySpeed(ent: Entity)
 	end
 	h.WalkSpeed = speed
 	h.JumpHeight = if speed >= 5
-			and s ~= "Attacking"
+			and (s ~= "Attacking" or ent.M1Index == 3) -- jump out of the 3rd punch to downslam
 			and s ~= "Blocking"
 			and s ~= "Casting"
 		then 7.2
@@ -905,6 +905,7 @@ function CombatService.TryM1(ent: Entity, upHeld: boolean?, _pitch: number?): bo
 		recovery = math.min(recovery, math.max(Config.M1.MinRecovery, recovery / (1 + speedBonus)))
 		windup = math.max(0.06, windup / (1 + speedBonus))
 	end
+	ent.Model:SetAttribute("ComboStep", idx)
 	setState(ent, "Attacking", recovery)
 	ent.NextM1At = t + recovery
 	local seq = ent.Seq

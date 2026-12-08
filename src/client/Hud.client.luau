@@ -211,7 +211,7 @@ local hint = label({
 	Size = UDim2.new(1, 0, 0, 14),
 	TextSize = 12,
 	TextColor3 = Color3.fromRGB(220, 220, 228),
-	Text = "M1 attack    F block    Q dash (+ A/S/D)    SPACE on 4th hit: uppercut / downslam",
+	Text = "M1 attack    F block    Q dash (+ A/S/D)    4th hit: hold SPACE = uppercut, jump on 3rd = downslam",
 	Visible = UserInputService.KeyboardEnabled,
 }, root)
 task.delay(20, function()
