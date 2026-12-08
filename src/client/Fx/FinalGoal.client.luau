@@ -4,12 +4,14 @@
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clips = require(Shared.Animation.Clips)
 local ImpactFrame = require(script.Parent.Lib.ImpactFrame)
+local BallShot = require(script.Parent.Lib.BallShot)
+local HitFx = require(script.Parent.Lib.HitFx)
+local Lightning = require(script.Parent.Lib.Lightning)
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
 local Fx = Remotes:WaitForChild("Fx") :: RemoteEvent
 
@@ -93,45 +95,50 @@ local function sound(soundId: string, parent: Instance, volume: number, pitch: n
 	Debris:AddItem(s, 2)
 end
 
-local function neonPart(pos: Vector3, size: Vector3, color: Color3, shape: Enum.PartType): Part
-	local p = Instance.new("Part")
-	p.Shape = shape
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.CastShadow = false
-	p.Material = Enum.Material.Neon
-	p.Color = color
-	p.Size = size
-	p.Position = pos
-	p.Parent = Workspace
-	return p
+local BLUE = Color3.fromRGB(60, 150, 255)
+local RED = Color3.fromRGB(255, 45, 45)
+
+-- Blue charge on the kicker: outline plus lightning around the body.
+local function charge(model: Model, root: BasePart, seconds: number)
+	Lightning.Aura(root, seconds, 5, 2.8)
+	local h = Instance.new("Highlight")
+	h.Name = "FinalGoalCharge"
+	h.DepthMode = Enum.HighlightDepthMode.Occluded
+	h.FillColor = BLUE
+	h.FillTransparency = 0.85
+	h.OutlineColor = Color3.fromRGB(180, 225, 255)
+	h.Parent = model
+	Debris:AddItem(h, seconds)
 end
 
--- Expanding ring lying on the surface with the given normal.
-local function ring(pos: Vector3, normal: Vector3, radius: number, color: Color3)
-	local p = neonPart(pos, Vector3.new(0.2, 2, 2), color, Enum.PartType.Cylinder)
-	-- a Cylinder's axis is its X axis: point X along the normal
-	local base = CFrame.lookAt(pos, pos + normal) * CFrame.Angles(0, math.pi / 2, 0)
-	p.CFrame = base
-	p.Transparency = 0.2
-	TweenService:Create(
-		p,
-		TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ Size = Vector3.new(0.15, radius * 2, radius * 2), Transparency = 1 }
-	):Play()
-	Debris:AddItem(p, 0.4)
-end
-
-local function dust(pos: Vector3, scale: number)
-	local p = neonPart(pos, Vector3.one * 1.5, Color3.fromRGB(200, 200, 205), Enum.PartType.Ball)
-	p.Material = Enum.Material.SmoothPlastic
-	p.Transparency = 0.5
-	TweenService
-		:Create(p, TweenInfo.new(0.35), { Size = Vector3.one * (4 * scale), Transparency = 1 })
-		:Play()
-	Debris:AddItem(p, 0.4)
+-- The struck ball (a server part) drags a red trail and keeps crackling until it is gone.
+local function dressBall(origin: Vector3)
+	local ball: BasePart? = nil
+	for _, child in Workspace:GetChildren() do
+		if
+			child.Name == "FinalGoalBall"
+			and child:IsA("BasePart")
+			and (child.Position - origin).Magnitude < 25
+		then
+			ball = child
+		end
+	end
+	if not ball then
+		return
+	end
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Position, a1.Position = Vector3.new(0, 1.2, 0), Vector3.new(0, -1.2, 0)
+	a0.Parent, a1.Parent = ball, ball
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1 = a0, a1
+	trail.Color = ColorSequence.new(Color3.fromRGB(255, 160, 60), RED)
+	trail.Transparency = NumberSequence.new(0, 1)
+	trail.WidthScale = NumberSequence.new(1.4, 0)
+	trail.Lifetime = 0.35
+	trail.LightEmission = 1
+	trail.FaceCamera = true
+	trail.Parent = ball
+	Lightning.Aura(ball, 1, 2.2, 0)
 end
 
 local function nearMe(pos: Vector3, range: number): boolean
@@ -141,51 +148,61 @@ local function nearMe(pos: Vector3, range: number): boolean
 end
 
 -- ───────────── stages ─────────────
-local WHITE = Color3.fromRGB(245, 245, 245)
 local stages: { [string]: (model: Model, root: BasePart, a: any, b: any, n: any) -> () } = {}
 
 stages.Windup = function(model, root)
 	play(model, "FinalGoalDrop")
-	dust(root.Position - Vector3.new(0, 2.8, 0), 0.6)
+	HitFx.Dust(root.Position - Vector3.new(0, 2.8, 0), 1)
+	charge(model, root, 0.75)
+	if model == player.Character then
+		ImpactFrame.Shake(0.8)
+	end
 	sound("rbxasset://sounds/clickfast.wav", root, 0.4, 0.7)
 end
 
 stages.Kick = function(model, root)
 	stop(model, "FinalGoalDrop")
 	play(model, "FinalGoalKick")
+	local foot = model:FindFirstChild("RightFoot")
+	if foot and foot:IsA("BasePart") then
+		Lightning.Aura(foot, 0.35, 2.2, 0)
+	end
 	sound("rbxasset://sounds/swordslash.wav", root, 0.5, 0.7)
 end
 
--- Foot meets ball: short impact frame + hit-stop on the caster.
+-- Foot meets ball: the full-screen ball shot for the kicker, then the ball flies with its trail.
 stages.Launch = function(model, root, origin)
 	local o = origin :: Vector3
-	dust(o - Vector3.new(0, 1.2, 0), 1.0)
-	sound("rbxasset://sounds/bass.wav", root, 0.8, 1.3)
-	hitstop(model, "FinalGoalKick", 0.07)
+	HitFx.Crater(o - Vector3.new(0, 1.2, 0), 0.6)
+	sound("rbxasset://sounds/bass.wav", root, 1, 1.1)
+	hitstop(model, "FinalGoalKick", 0.12)
+	dressBall(o)
 	if model == player.Character then
-		ImpactFrame.Flash(0.22, nil, model) -- red/black impact frame on the kicker at foot-meets-ball
-		ImpactFrame.Shake(2.4)
-		ImpactFrame.FovPunch(9, 0.25)
+		BallShot.Play(0.42)
+		ImpactFrame.Shake(5)
+		ImpactFrame.FovPunch(16, 0.5)
 	elseif nearMe(o, 40) then
-		ImpactFrame.Shake(0.9)
+		ImpactFrame.Shake(1.6)
 	end
 end
 
--- n = 2: the ball hit an enemy (bigger frame, shockwave ring and dust); n = 1: spent on the world.
+-- n = 2: the ball hit an enemy; n = 1: spent on the world.
 stages.Impact = function(model, root, pos, normal, n)
 	local p = pos :: Vector3
 	local nn = normal :: Vector3
-	dust(p, 1.4)
+	HitFx.Impact(p, -nn, 2, RED)
+	HitFx.Dust(p, 1.6)
 	sound("rbxasset://sounds/kerplunk.wav", root, 0.8, 0.8)
 	if n ~= 2 then
 		return
 	end
-	ring(p + nn * 0.1, nn, 10, WHITE)
-	ring(p - Vector3.new(0, 1.6, 0), Vector3.yAxis, 12, Color3.fromRGB(215, 215, 220))
-	dust(p - Vector3.new(0, 1.8, 0), 2.0)
+	HitFx.Crater(p - Vector3.new(0, 1.5, 0), 1.6)
+	for _ = 1, 10 do
+		Lightning.Bolt(p, p + Random.new():NextUnitVector() * 9, 0.35, 1.4)
+	end
 	if nearMe(p, 45) then
-		ImpactFrame.Flash(0.36, nil, model) -- bigger red/black frame when the ball connects
-		ImpactFrame.Shake(4)
+		ImpactFrame.Flash(0.4, nil, model)
+		ImpactFrame.Shake(5)
 	end
 end
 
