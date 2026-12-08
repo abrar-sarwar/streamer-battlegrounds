@@ -3,9 +3,9 @@
 -- the game then keeps using built-in stand-in sounds. Never put an id here that was not returned by an upload.
 return {
 	SoundSheets = {
-		combat = "", -- assets/audio/sheets/sb_combat.flac
-		movement = "", -- assets/audio/sheets/sb_movement.flac
-		abilities = "", -- assets/audio/sheets/sb_abilities.flac
-		cinematic = "", -- assets/audio/sheets/sb_cinematic.flac
+		combat = "rbxassetid://104766847247245", -- assets/audio/sheets/sb_combat.flac
+		movement = "rbxassetid://105135890480735", -- assets/audio/sheets/sb_movement.flac
+		abilities = "rbxassetid://108440490305718", -- assets/audio/sheets/sb_abilities.flac
+		cinematic = "rbxassetid://119025553918632", -- assets/audio/sheets/sb_cinematic.flac
 	} :: { [string]: string },
 }

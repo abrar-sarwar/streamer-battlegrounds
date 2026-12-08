@@ -7,19 +7,16 @@ Branch `feature/combat-audio-overhaul`, from `feature/combat-gameplay-overhaul`.
 |---|---|
 | Generated | 63 clips, 142 variations (`assets/audio/game/`), 4 sheets (`assets/audio/sheets/`) |
 | Listened to by a person | **No.** Designed from signal recipes; nobody has judged them by ear |
-| Uploaded to Roblox | **No** |
+| Uploaded to Roblox | Yes, 2026-12-08, to the owner's account (ids in `AssetIds.luau`); in moderation review at upload |
 | Integrated | Yes (see below) |
 | Tested in Studio | **No.** Lint, Lune tests and `rojo build` only |
 
 Until the sheets are uploaded, the game plays the same built-in stand-ins as before (a few newly wired moments are silent).
 
 ## To finish
-1. Listen: open `assets/audio/preview.html`. Say which clips to redo.
-2. Upload the four files in `assets/audio/sheets/` as audio assets owned by the account or group that owns the game.
-   Roblox moderates audio and limits monthly uploads; that is why there are four files.
-3. Put the returned ids in `src/shared/Cosmetics/AssetIds.luau`.
-4. Playtest. Regions and volumes live in `assets/make_audio.py`; rerun it (needs numpy and ffmpeg), then `stylua src`.
-   Rerunning changes the sheets, so changed sheets need uploading again.
+1. Playtest once moderation has approved the four sheets; listen and say which clips to redo.
+2. If the game moves to a group, the group needs permission to use these sounds (or upload them as the group).
+3. To change sounds: edit `assets/make_audio.py`, rerun it (numpy, ffmpeg), `stylua src`, upload the changed sheets again.
 
 ## Audit (before this change)
 - Every game sound was a Roblox built-in: `bass.wav`, `kerplunk.wav`, `swordslash.wav`, `swordlunge.wav`,

@@ -6,7 +6,7 @@ Writes: assets/audio/game/*.wav (one per variation, for listening), assets/audio
 assets/audio/preview.html, assets/audio/manifest.csv and src/shared/Audio/SoundBank.luau.
 Clips are packed into four sheets because Roblox limits audio uploads per month; the game plays slices of them.
 """
-import csv, os, subprocess, wave
+import csv, os, re, subprocess, wave
 import numpy as np
 
 SR = 44100
@@ -477,6 +477,13 @@ def main():
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-c:a", "flac",
                         os.path.join(audio, "sheets", "sb_%s.flac" % sheet)], check=True)
         os.remove(tmp)
+
+    # record ids already uploaded (a sheet that changes afterwards has to be uploaded again)
+    ids_file = open(os.path.join(ROOT, "src", "shared", "Cosmetics", "AssetIds.luau")).read()
+    for row in rows:
+        found = re.search(r'\b%s = "(rbxassetid://\d+)"' % row[2], ids_file)
+        if found:
+            row[8], row[9] = found.group(1), "uploaded"
 
     with open(os.path.join(audio, "manifest.csv"), "w", newline="") as f:
         w = csv.writer(f)

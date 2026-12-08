@@ -1,143 +1,143 @@
 file,clip,sheet,group,seconds,usage,method,licence,roblox_asset_id,status
-m1_swing_01,m1_swing,combat,Combat,0.14,every M1 swing,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_swing_02,m1_swing,combat,Combat,0.14,every M1 swing,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_swing_03,m1_swing,combat,Combat,0.14,every M1 swing,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_swing_04,m1_swing,combat,Combat,0.14,every M1 swing,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_swing_heavy_01,m1_swing_heavy,combat,Combat,0.22,"4th swing, heavy swings",synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_swing_heavy_02,m1_swing_heavy,combat,Combat,0.22,"4th swing, heavy swings",synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_swing_heavy_03,m1_swing_heavy,combat,Combat,0.22,"4th swing, heavy swings",synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_hit_1_01,m1_hit_1,combat,Combat,0.30,1st punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_hit_1_02,m1_hit_1,combat,Combat,0.30,1st punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_hit_1_03,m1_hit_1,combat,Combat,0.30,1st punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_hit_1_04,m1_hit_1,combat,Combat,0.30,1st punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_hit_2_01,m1_hit_2,combat,Combat,0.30,2nd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_hit_2_02,m1_hit_2,combat,Combat,0.30,2nd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_hit_2_03,m1_hit_2,combat,Combat,0.30,2nd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_hit_2_04,m1_hit_2,combat,Combat,0.30,2nd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_hit_3_01,m1_hit_3,combat,Combat,0.30,3rd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_hit_3_02,m1_hit_3,combat,Combat,0.30,3rd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_hit_3_03,m1_hit_3,combat,Combat,0.30,3rd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_hit_3_04,m1_hit_3,combat,Combat,0.30,3rd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_finisher_01,m1_finisher,combat,Combat,0.91,4th punch / heavy hit lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_finisher_02,m1_finisher,combat,Combat,0.91,4th punch / heavy hit lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-m1_finisher_03,m1_finisher,combat,Combat,0.91,4th punch / heavy hit lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-hit_light_01,hit_light,combat,Combat,0.30,light ability hits,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-hit_light_02,hit_light,combat,Combat,0.30,light ability hits,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-hit_light_03,hit_light,combat,Combat,0.30,light ability hits,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-uppercut_01,uppercut,combat,Combat,0.91,uppercut lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-uppercut_02,uppercut,combat,Combat,0.91,uppercut lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-downslam_01,downslam,combat,Combat,1.03,downslam lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-downslam_02,downslam,combat,Combat,1.03,downslam lands,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-block_01,block,combat,Combat,0.16,attack blocked,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-block_02,block,combat,Combat,0.16,attack blocked,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-block_03,block,combat,Combat,0.16,attack blocked,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-block_04,block,combat,Combat,0.16,attack blocked,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-guard_break_01,guard_break,combat,Combat,0.76,guard broken,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-guard_break_02,guard_break,combat,Combat,0.76,guard broken,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-clash_01,clash,combat,Combat,0.91,both punches collide,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-clash_02,clash,combat,Combat,0.91,both punches collide,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-knockout_01,knockout,combat,Combat,0.91,fighter defeated,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-ground_slam_01,ground_slam,combat,Environment,1.00,craters and heavy ground impacts,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-ground_slam_02,ground_slam,combat,Environment,1.00,craters and heavy ground impacts,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-ground_slam_03,ground_slam,combat,Environment,1.00,craters and heavy ground impacts,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-debris_01,debris,combat,Environment,0.49,rubble,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-debris_02,debris,combat,Environment,0.48,rubble,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-debris_03,debris,combat,Environment,0.50,rubble,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-dash_forward_01,dash_forward,movement,Movement,0.24,forward Q dash,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-dash_forward_02,dash_forward,movement,Movement,0.24,forward Q dash,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-dash_forward_03,dash_forward,movement,Movement,0.24,forward Q dash,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-dash_back_01,dash_back,movement,Movement,0.24,back dash,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-dash_back_02,dash_back,movement,Movement,0.24,back dash,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-dash_back_03,dash_back,movement,Movement,0.24,back dash,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-dash_side_01,dash_side,movement,Movement,0.18,side dash,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-dash_side_02,dash_side,movement,Movement,0.18,side dash,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-dash_side_03,dash_side,movement,Movement,0.18,side dash,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-jump_01,jump,movement,Movement,0.16,double jump,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-jump_02,jump,movement,Movement,0.16,double jump,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-jump_03,jump,movement,Movement,0.16,double jump,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-land_01,land,movement,Movement,0.33,landing,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-land_02,land,movement,Movement,0.33,landing,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-land_03,land,movement,Movement,0.33,landing,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-land_heavy_01,land_heavy,movement,Movement,0.33,long fall landing,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-land_heavy_02,land_heavy,movement,Movement,0.33,long fall landing,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-ui_click_01,ui_click,movement,UI,0.07,buttons,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-ui_click_02,ui_click,movement,UI,0.07,buttons,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-ui_ult_ready_01,ui_ult_ready,movement,UI,0.65,ultimate meter full,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-ui_ready_01,ui_ready,movement,UI,0.16,ability off cooldown,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-speed_charge_01,speed_charge,abilities,Abilities,0.60,Speed wind-ups,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-speed_charge_02,speed_charge,abilities,Abilities,0.60,Speed wind-ups,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-speed_boom_01,speed_boom,abilities,Abilities,0.91,Speed explosive hits,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-speed_boom_02,speed_boom,abilities,Abilities,0.91,Speed explosive hits,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-speed_whoosh_01,speed_whoosh,abilities,Abilities,0.35,Speed rushes,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-speed_whoosh_02,speed_whoosh,abilities,Abilities,0.35,Speed rushes,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-speed_whoosh_03,speed_whoosh,abilities,Abilities,0.35,Speed rushes,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-zap_01,zap,abilities,Abilities,0.35,lightning,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-zap_02,zap,abilities,Abilities,0.34,lightning,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-zap_03,zap,abilities,Abilities,0.35,lightning,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-heavy_punch_01,heavy_punch,abilities,Abilities,0.36,CaseOh punches,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-heavy_punch_02,heavy_punch,abilities,Abilities,0.36,CaseOh punches,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-heavy_punch_03,heavy_punch,abilities,Abilities,0.36,CaseOh punches,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-heavy_boom_01,heavy_boom,abilities,Abilities,1.00,CaseOh slams,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-heavy_boom_02,heavy_boom,abilities,Abilities,1.00,CaseOh slams,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-heavy_step_01,heavy_step,abilities,Movement,0.33,CaseOh footsteps,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-heavy_step_02,heavy_step,abilities,Movement,0.33,CaseOh footsteps,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-heavy_step_03,heavy_step,abilities,Movement,0.33,CaseOh footsteps,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-heavy_step_04,heavy_step,abilities,Movement,0.33,CaseOh footsteps,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-grab_01,grab,abilities,Abilities,0.43,grabs,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-gun_shot_01,gun_shot,abilities,Abilities,0.18,minigun rounds,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-gun_shot_02,gun_shot,abilities,Abilities,0.18,minigun rounds,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-gun_shot_03,gun_shot,abilities,Abilities,0.18,minigun rounds,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-gun_shot_04,gun_shot,abilities,Abilities,0.18,minigun rounds,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-gun_shot_05,gun_shot,abilities,Abilities,0.18,minigun rounds,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-gun_spin_01,gun_spin,abilities,Abilities,1.20,minigun spin-up loop,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-moo_01,moo,abilities,Abilities,0.88,the cow,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-gulp_01,gulp,abilities,Abilities,0.25,midnight snack,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-burp_01,burp,abilities,Abilities,0.44,midnight snack end,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-splash_01,splash,abilities,Abilities,0.45,water,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-splash_02,splash,abilities,Abilities,0.45,water,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-splash_03,splash,abilities,Abilities,0.45,water,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-bubbles_01,bubbles,abilities,Abilities,0.68,toxin,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-bubbles_02,bubbles,abilities,Abilities,0.65,toxin,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-gas_01,gas,abilities,Abilities,0.86,gas release,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-gas_02,gas,abilities,Abilities,0.87,gas release,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-roar_01,roar,abilities,Abilities,1.28,monster,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-roar_02,roar,abilities,Abilities,1.29,monster,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-pulse_01,pulse,abilities,Abilities,0.35,bass pulses,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-pulse_02,pulse,abilities,Abilities,0.35,bass pulses,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-pulse_03,pulse,abilities,Abilities,0.35,bass pulses,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-button1_01,button1,abilities,Abilities,0.16,soundboard 1,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-button2_01,button2,abilities,Abilities,0.16,soundboard 2,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-button3_01,button3,abilities,Abilities,0.16,soundboard 3,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-button4_01,button4,abilities,Abilities,0.16,soundboard 4,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-glass_01,glass,abilities,Environment,0.46,shatters,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-glass_02,glass,abilities,Environment,0.46,shatters,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-chair_break_01,chair_break,abilities,Abilities,0.71,chair breaks,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-chair_break_02,chair_break,abilities,Abilities,0.71,chair breaks,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-beat_01,beat,abilities,Abilities,0.50,dance steps,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-sword_swing_01,sword_swing,abilities,Abilities,0.38,sword swings,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-sword_swing_02,sword_swing,abilities,Abilities,0.38,sword swings,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-sword_swing_03,sword_swing,abilities,Abilities,0.38,sword swings,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-sword_hit_01,sword_hit,abilities,Abilities,0.35,sword hits,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-sword_hit_02,sword_hit,abilities,Abilities,0.35,sword hits,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-firework_01,firework,abilities,Abilities,0.90,fireworks,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-firework_02,firework,abilities,Abilities,0.90,fireworks,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-firework_03,firework,abilities,Abilities,0.90,fireworks,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-horn_01,horn,abilities,Abilities,0.78,stage / clip fanfare,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-keys_01,keys,abilities,Abilities,0.46,Joe key rattle,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-keys_02,keys,abilities,Abilities,0.46,Joe key rattle,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-keys_03,keys,abilities,Abilities,0.44,Joe key rattle,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-key_hit_01,key_hit,abilities,Abilities,0.30,key impacts,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-key_hit_02,key_hit,abilities,Abilities,0.30,key impacts,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-key_hit_03,key_hit,abilities,Abilities,0.30,key impacts,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-lock_01,lock,abilities,Abilities,0.29,locking,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-lock_02,lock,abilities,Abilities,0.29,locking,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-door_01,door,abilities,Abilities,0.60,Joe doors,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-door_02,door,abilities,Abilities,0.60,Joe doors,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-shadow_01,shadow,abilities,Abilities,0.68,shadow movement,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-shadow_02,shadow,abilities,Abilities,0.69,shadow movement,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-tension_01,tension,abilities,Abilities,1.77,dread / static,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-ult_build_01,ult_build,cinematic,Cinematics,4.00,ultimate build-up,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-ult_pop_01,ult_pop,cinematic,Cinematics,1.80,ultimate release,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-ult_pop_02,ult_pop,cinematic,Cinematics,1.80,ultimate release,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-alarm_01,alarm,cinematic,Cinematics,1.24,warning,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
-monster_build_01,monster_build,cinematic,Cinematics,2.50,Cuffem transformation,synthesized by assets/make_audio.py,"original work, no third-party material",,not uploaded
+m1_swing_01,m1_swing,combat,Combat,0.14,every M1 swing,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_swing_02,m1_swing,combat,Combat,0.14,every M1 swing,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_swing_03,m1_swing,combat,Combat,0.14,every M1 swing,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_swing_04,m1_swing,combat,Combat,0.14,every M1 swing,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_swing_heavy_01,m1_swing_heavy,combat,Combat,0.22,"4th swing, heavy swings",synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_swing_heavy_02,m1_swing_heavy,combat,Combat,0.22,"4th swing, heavy swings",synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_swing_heavy_03,m1_swing_heavy,combat,Combat,0.22,"4th swing, heavy swings",synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_hit_1_01,m1_hit_1,combat,Combat,0.30,1st punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_hit_1_02,m1_hit_1,combat,Combat,0.30,1st punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_hit_1_03,m1_hit_1,combat,Combat,0.30,1st punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_hit_1_04,m1_hit_1,combat,Combat,0.30,1st punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_hit_2_01,m1_hit_2,combat,Combat,0.30,2nd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_hit_2_02,m1_hit_2,combat,Combat,0.30,2nd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_hit_2_03,m1_hit_2,combat,Combat,0.30,2nd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_hit_2_04,m1_hit_2,combat,Combat,0.30,2nd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_hit_3_01,m1_hit_3,combat,Combat,0.30,3rd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_hit_3_02,m1_hit_3,combat,Combat,0.30,3rd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_hit_3_03,m1_hit_3,combat,Combat,0.30,3rd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_hit_3_04,m1_hit_3,combat,Combat,0.30,3rd punch lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_finisher_01,m1_finisher,combat,Combat,0.91,4th punch / heavy hit lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_finisher_02,m1_finisher,combat,Combat,0.91,4th punch / heavy hit lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+m1_finisher_03,m1_finisher,combat,Combat,0.91,4th punch / heavy hit lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+hit_light_01,hit_light,combat,Combat,0.30,light ability hits,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+hit_light_02,hit_light,combat,Combat,0.30,light ability hits,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+hit_light_03,hit_light,combat,Combat,0.30,light ability hits,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+uppercut_01,uppercut,combat,Combat,0.91,uppercut lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+uppercut_02,uppercut,combat,Combat,0.91,uppercut lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+downslam_01,downslam,combat,Combat,1.03,downslam lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+downslam_02,downslam,combat,Combat,1.03,downslam lands,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+block_01,block,combat,Combat,0.16,attack blocked,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+block_02,block,combat,Combat,0.16,attack blocked,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+block_03,block,combat,Combat,0.16,attack blocked,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+block_04,block,combat,Combat,0.16,attack blocked,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+guard_break_01,guard_break,combat,Combat,0.76,guard broken,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+guard_break_02,guard_break,combat,Combat,0.76,guard broken,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+clash_01,clash,combat,Combat,0.91,both punches collide,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+clash_02,clash,combat,Combat,0.91,both punches collide,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+knockout_01,knockout,combat,Combat,0.91,fighter defeated,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+ground_slam_01,ground_slam,combat,Environment,1.00,craters and heavy ground impacts,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+ground_slam_02,ground_slam,combat,Environment,1.00,craters and heavy ground impacts,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+ground_slam_03,ground_slam,combat,Environment,1.00,craters and heavy ground impacts,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+debris_01,debris,combat,Environment,0.49,rubble,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+debris_02,debris,combat,Environment,0.48,rubble,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+debris_03,debris,combat,Environment,0.50,rubble,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://104766847247245,uploaded
+dash_forward_01,dash_forward,movement,Movement,0.24,forward Q dash,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+dash_forward_02,dash_forward,movement,Movement,0.24,forward Q dash,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+dash_forward_03,dash_forward,movement,Movement,0.24,forward Q dash,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+dash_back_01,dash_back,movement,Movement,0.24,back dash,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+dash_back_02,dash_back,movement,Movement,0.24,back dash,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+dash_back_03,dash_back,movement,Movement,0.24,back dash,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+dash_side_01,dash_side,movement,Movement,0.18,side dash,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+dash_side_02,dash_side,movement,Movement,0.18,side dash,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+dash_side_03,dash_side,movement,Movement,0.18,side dash,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+jump_01,jump,movement,Movement,0.16,double jump,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+jump_02,jump,movement,Movement,0.16,double jump,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+jump_03,jump,movement,Movement,0.16,double jump,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+land_01,land,movement,Movement,0.33,landing,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+land_02,land,movement,Movement,0.33,landing,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+land_03,land,movement,Movement,0.33,landing,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+land_heavy_01,land_heavy,movement,Movement,0.33,long fall landing,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+land_heavy_02,land_heavy,movement,Movement,0.33,long fall landing,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+ui_click_01,ui_click,movement,UI,0.07,buttons,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+ui_click_02,ui_click,movement,UI,0.07,buttons,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+ui_ult_ready_01,ui_ult_ready,movement,UI,0.65,ultimate meter full,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+ui_ready_01,ui_ready,movement,UI,0.16,ability off cooldown,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://105135890480735,uploaded
+speed_charge_01,speed_charge,abilities,Abilities,0.60,Speed wind-ups,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+speed_charge_02,speed_charge,abilities,Abilities,0.60,Speed wind-ups,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+speed_boom_01,speed_boom,abilities,Abilities,0.91,Speed explosive hits,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+speed_boom_02,speed_boom,abilities,Abilities,0.91,Speed explosive hits,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+speed_whoosh_01,speed_whoosh,abilities,Abilities,0.35,Speed rushes,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+speed_whoosh_02,speed_whoosh,abilities,Abilities,0.35,Speed rushes,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+speed_whoosh_03,speed_whoosh,abilities,Abilities,0.35,Speed rushes,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+zap_01,zap,abilities,Abilities,0.35,lightning,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+zap_02,zap,abilities,Abilities,0.34,lightning,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+zap_03,zap,abilities,Abilities,0.35,lightning,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+heavy_punch_01,heavy_punch,abilities,Abilities,0.36,CaseOh punches,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+heavy_punch_02,heavy_punch,abilities,Abilities,0.36,CaseOh punches,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+heavy_punch_03,heavy_punch,abilities,Abilities,0.36,CaseOh punches,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+heavy_boom_01,heavy_boom,abilities,Abilities,1.00,CaseOh slams,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+heavy_boom_02,heavy_boom,abilities,Abilities,1.00,CaseOh slams,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+heavy_step_01,heavy_step,abilities,Movement,0.33,CaseOh footsteps,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+heavy_step_02,heavy_step,abilities,Movement,0.33,CaseOh footsteps,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+heavy_step_03,heavy_step,abilities,Movement,0.33,CaseOh footsteps,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+heavy_step_04,heavy_step,abilities,Movement,0.33,CaseOh footsteps,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+grab_01,grab,abilities,Abilities,0.43,grabs,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+gun_shot_01,gun_shot,abilities,Abilities,0.18,minigun rounds,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+gun_shot_02,gun_shot,abilities,Abilities,0.18,minigun rounds,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+gun_shot_03,gun_shot,abilities,Abilities,0.18,minigun rounds,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+gun_shot_04,gun_shot,abilities,Abilities,0.18,minigun rounds,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+gun_shot_05,gun_shot,abilities,Abilities,0.18,minigun rounds,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+gun_spin_01,gun_spin,abilities,Abilities,1.20,minigun spin-up loop,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+moo_01,moo,abilities,Abilities,0.88,the cow,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+gulp_01,gulp,abilities,Abilities,0.25,midnight snack,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+burp_01,burp,abilities,Abilities,0.44,midnight snack end,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+splash_01,splash,abilities,Abilities,0.45,water,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+splash_02,splash,abilities,Abilities,0.45,water,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+splash_03,splash,abilities,Abilities,0.45,water,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+bubbles_01,bubbles,abilities,Abilities,0.68,toxin,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+bubbles_02,bubbles,abilities,Abilities,0.65,toxin,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+gas_01,gas,abilities,Abilities,0.86,gas release,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+gas_02,gas,abilities,Abilities,0.87,gas release,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+roar_01,roar,abilities,Abilities,1.28,monster,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+roar_02,roar,abilities,Abilities,1.29,monster,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+pulse_01,pulse,abilities,Abilities,0.35,bass pulses,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+pulse_02,pulse,abilities,Abilities,0.35,bass pulses,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+pulse_03,pulse,abilities,Abilities,0.35,bass pulses,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+button1_01,button1,abilities,Abilities,0.16,soundboard 1,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+button2_01,button2,abilities,Abilities,0.16,soundboard 2,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+button3_01,button3,abilities,Abilities,0.16,soundboard 3,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+button4_01,button4,abilities,Abilities,0.16,soundboard 4,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+glass_01,glass,abilities,Environment,0.46,shatters,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+glass_02,glass,abilities,Environment,0.46,shatters,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+chair_break_01,chair_break,abilities,Abilities,0.71,chair breaks,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+chair_break_02,chair_break,abilities,Abilities,0.71,chair breaks,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+beat_01,beat,abilities,Abilities,0.50,dance steps,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+sword_swing_01,sword_swing,abilities,Abilities,0.38,sword swings,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+sword_swing_02,sword_swing,abilities,Abilities,0.38,sword swings,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+sword_swing_03,sword_swing,abilities,Abilities,0.38,sword swings,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+sword_hit_01,sword_hit,abilities,Abilities,0.35,sword hits,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+sword_hit_02,sword_hit,abilities,Abilities,0.35,sword hits,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+firework_01,firework,abilities,Abilities,0.90,fireworks,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+firework_02,firework,abilities,Abilities,0.90,fireworks,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+firework_03,firework,abilities,Abilities,0.90,fireworks,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+horn_01,horn,abilities,Abilities,0.78,stage / clip fanfare,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+keys_01,keys,abilities,Abilities,0.46,Joe key rattle,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+keys_02,keys,abilities,Abilities,0.46,Joe key rattle,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+keys_03,keys,abilities,Abilities,0.44,Joe key rattle,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+key_hit_01,key_hit,abilities,Abilities,0.30,key impacts,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+key_hit_02,key_hit,abilities,Abilities,0.30,key impacts,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+key_hit_03,key_hit,abilities,Abilities,0.30,key impacts,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+lock_01,lock,abilities,Abilities,0.29,locking,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+lock_02,lock,abilities,Abilities,0.29,locking,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+door_01,door,abilities,Abilities,0.60,Joe doors,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+door_02,door,abilities,Abilities,0.60,Joe doors,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+shadow_01,shadow,abilities,Abilities,0.68,shadow movement,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+shadow_02,shadow,abilities,Abilities,0.69,shadow movement,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+tension_01,tension,abilities,Abilities,1.77,dread / static,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://108440490305718,uploaded
+ult_build_01,ult_build,cinematic,Cinematics,4.00,ultimate build-up,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://119025553918632,uploaded
+ult_pop_01,ult_pop,cinematic,Cinematics,1.80,ultimate release,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://119025553918632,uploaded
+ult_pop_02,ult_pop,cinematic,Cinematics,1.80,ultimate release,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://119025553918632,uploaded
+alarm_01,alarm,cinematic,Cinematics,1.24,warning,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://119025553918632,uploaded
+monster_build_01,monster_build,cinematic,Cinematics,2.50,Cuffem transformation,synthesized by assets/make_audio.py,"original work, no third-party material",rbxassetid://119025553918632,uploaded
