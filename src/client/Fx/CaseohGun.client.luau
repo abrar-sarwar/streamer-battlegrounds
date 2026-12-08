@@ -645,11 +645,11 @@ local function stepFx(now: number)
 			local dir = (e.B - e.A).Unit
 			local travel = (e.B - e.A).Magnitude * u
 			-- a brass slug with a copper nose and a short thin wake behind it
-			local length, width, back = 2, 0.72, 0
+			local length, width, back = 3.4, 1.3, 0
 			if e.Kind == "tip" then
-				length, width, back = 0.8, 0.5, -1.35
+				length, width, back = 1.4, 0.9, -2.35
 			elseif e.Kind == "streak" then
-				length, width, back = 5, 0.16, 3.5
+				length, width, back = 8, 0.3, 5.8
 			end
 			local pos = e.A + dir * (travel - back * e.Scale)
 			if e.Kind == "streak" then

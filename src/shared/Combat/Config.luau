@@ -195,20 +195,20 @@ local Config = {
 			ReloadTime = 1.4,
 			Phase2Time = 5,
 			BarrageTime = 10.5, -- total firing time (Phase1Time + Phase2Time)
-			BulletsPerTick = 5,
-			Spread = 17, -- degrees (half-angle, yaw; pitch uses 60% of it)
+			BulletsPerTick = 8,
+			Spread = 28, -- degrees (half-angle, yaw; pitch uses 60% of it)
 			BulletRange = 170,
-			BulletRadius = 4.6, -- hit radius around a victim's centre
+			BulletRadius = 5.5, -- hit radius around a victim's centre
 			BulletSpeed = 380, -- client tracer speed (cosmetic)
-			TargetHits = 16, -- phase 1: per-victim budget is split in this many hits
+			TargetHits = 10, -- phase 1: per-victim budget is split in this many hits
 			HitInterval = 0.33, -- a victim cannot take two barrage hits closer together than this
 			Big = {
-				BulletsPerTick = 4,
-				Spread = 24,
+				BulletsPerTick = 6,
+				Spread = 38,
 				BulletRange = 190,
-				BulletRadius = 8.5,
-				TargetHits = 15, -- phase 2: 65 / 15 = 4.3 base per hit (phase 1 is 2.2 per hit)
-				Scale = 2.8, -- tracer size multiplier (cosmetic)
+				BulletRadius = 10,
+				TargetHits = 10, -- phase 2: 65 / 10 = 6.5 base per hit (phase 1 is 3.5 per hit)
+				Scale = 2.1, -- bullet size multiplier (cosmetic)
 			},
 			FinaleRadius = 40,
 			FinaleKnockback = 70,
