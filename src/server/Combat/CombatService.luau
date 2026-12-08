@@ -866,7 +866,7 @@ local function resolveM1(ent: Entity, idx: number, variant: string, seq: number)
 	end
 end
 
-function CombatService.TryM1(ent: Entity, upHeld: boolean?, pitch: number?): boolean
+function CombatService.TryM1(ent: Entity, upHeld: boolean?, _pitch: number?): boolean
 	local t = now()
 	if not ent.Alive then
 		return false
@@ -893,8 +893,7 @@ function CombatService.TryM1(ent: Entity, upHeld: boolean?, pitch: number?): boo
 		if airborne then
 			variant = "Downslam"
 		elseif upHeld then
-			-- jump held while looking down is the aerial slam even if the jump has not reached the server yet
-			variant = if (pitch or ent.LookPitch) <= -15 then "Downslam" else "Uppercut"
+			variant = "Uppercut" -- jump held on the ground; the downslam is the airborne version
 		end
 	end
 	ent.Buffered = false

@@ -2,7 +2,10 @@
 -- Input: sends intent only. ContextActionService gives keyboard, mouse, touch buttons and gamepad from one binding.
 local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared").Combat.Config)
 
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
 local Action = Remotes:WaitForChild("Action") :: RemoteEvent
@@ -26,6 +29,11 @@ local function onM1(_, state: Enum.UserInputState)
 		m1Held = true
 		task.spawn(function()
 			while m1Held do
+				-- mid-combo: DoubleJump.client keeps jumping off until this passes
+				Players.LocalPlayer:SetAttribute(
+					"PunchingUntil",
+					os.clock() + Config.M1.ComboTimeout
+				)
 				Action:FireServer("M1", nil, upHeld(), lookPitch())
 				task.wait(0.07)
 			end

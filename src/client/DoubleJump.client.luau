@@ -1,8 +1,10 @@
 --!strict
--- One extra jump in mid-air. The owner simulates its own character, so this is done on the client; it is only
+-- Jump rules: no jumping while punching or otherwise busy (so holding jump on the 4th hit gives the uppercut),
+-- and one extra jump in mid-air. The owner simulates its own character, so this is done on the client; it is only
 -- allowed while the server says the fighter is free (Idle), never during stun, attacks or casts.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Combat.Config)
@@ -12,6 +14,20 @@ local HitFx = require(script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitF
 local used = false
 local airSince = 0
 local lastRequest = 0
+
+local function fighting(character: Model): boolean
+	local state = character:GetAttribute("State")
+	return os.clock() < ((player:GetAttribute("PunchingUntil") :: number?) or 0)
+		or (state ~= nil and state ~= "Idle")
+end
+
+RunService.Heartbeat:Connect(function()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if character and humanoid then
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, not fighting(character))
+	end
+end)
 
 local function bind(character: Model)
 	local humanoid = character:WaitForChild("Humanoid") :: Humanoid
@@ -42,11 +58,7 @@ UserInputService.JumpRequest:Connect(function()
 	local state = humanoid:GetState()
 	local airborne = state == Enum.HumanoidStateType.Freefall
 		or state == Enum.HumanoidStateType.Jumping
-	if
-		not airborne
-		or os.clock() - airSince < 0.12
-		or character:GetAttribute("State") ~= "Idle"
-	then
+	if not airborne or os.clock() - airSince < 0.12 or fighting(character) then
 		return
 	end
 	used = true
