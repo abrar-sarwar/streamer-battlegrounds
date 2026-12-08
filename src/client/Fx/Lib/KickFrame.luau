@@ -30,28 +30,6 @@ function KickFrame.Play(contact: Vector3, striker: Model, ball: BasePart?, secon
 	if not cam or player:GetAttribute("ReducedFlashing") == true then
 		return
 	end
-	-- cut to a side-on view of the strike for the length of the frame, so the foot and ball are both visible
-	local restore: (() -> ())? = nil
-	local root = striker:FindFirstChild("HumanoidRootPart")
-	if root and root:IsA("BasePart") and cam.CameraType == Enum.CameraType.Custom then
-		local focus = root.Position:Lerp(contact, 0.6)
-		local offset = root.CFrame.RightVector * 10 + Vector3.new(0, 0.8, 0)
-		local params = RaycastParams.new()
-		params.FilterType = Enum.RaycastFilterType.Exclude
-		params.FilterDescendantsInstances = { striker }
-		params.RespectCanCollide = true
-		local wall = Workspace:Raycast(focus, offset, params)
-		local eye = if wall then focus:Lerp(wall.Position, 0.85) else focus + offset
-		local before = cam.CFrame
-		cam.CameraType = Enum.CameraType.Scriptable
-		cam.CFrame = CFrame.lookAt(eye, focus)
-		player:SetAttribute("CinematicCamera", true)
-		restore = function()
-			player:SetAttribute("CinematicCamera", false)
-			cam.CFrame = before
-			cam.CameraType = Enum.CameraType.Custom
-		end
-	end
 	local view = cam.ViewportSize
 	local screen = cam:WorldToViewportPoint(contact)
 	-- if the contact is behind or off screen, burst from the middle instead
@@ -131,9 +109,7 @@ function KickFrame.Play(contact: Vector3, striker: Model, ball: BasePart?, secon
 		taper.Parent = spike
 		spike.Parent = gui
 	end
-	disc(view.Y * 0.11, RED, 4)
-	disc(view.Y * 0.085, HOT, 5)
-	disc(view.Y * 0.06, Color3.new(1, 1, 1), 6)
+	disc(view.Y * 0.045, Color3.new(1, 1, 1), 4)
 
 	local marks = { cutout(striker, INK, Color3.fromRGB(70, 165, 255)) }
 	if ball and ball.Parent then
@@ -152,9 +128,6 @@ function KickFrame.Play(contact: Vector3, striker: Model, ball: BasePart?, secon
 			cc:Destroy()
 			for _, h in marks do
 				h:Destroy()
-			end
-			if restore then
-				restore()
 			end
 		end
 	end)

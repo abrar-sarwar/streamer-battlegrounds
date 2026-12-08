@@ -44,39 +44,33 @@ function Lightning.Bolt(from: Vector3, to: Vector3, width: number, jitter: numbe
 	end
 end
 
--- Bolts wrapping `anchor` for `seconds`: arcs around the body plus strikes into the ground.
-function Lightning.Aura(anchor: BasePart, seconds: number, radius: number, groundDrop: number)
+-- A few arcs wrapping `anchor` for up to `seconds`. Returns a function that switches it off early.
+function Lightning.Aura(anchor: BasePart, seconds: number, radius: number): () -> ()
+	local on = true
 	local scale = (Players.LocalPlayer:GetAttribute("FxScale") :: number?) or 1
 	local light = Instance.new("PointLight")
 	light.Color = BLUE
-	light.Brightness = 1.5
+	light.Brightness = 0.8
 	light.Range = radius * 3
 	light.Parent = anchor
 	Debris:AddItem(light, seconds)
 	task.spawn(function()
 		local started = os.clock()
-		while os.clock() - started < seconds and anchor.Parent do
+		while on and os.clock() - started < seconds and anchor.Parent do
 			local grow = 0.5 + 0.5 * math.min(1, (os.clock() - started) / seconds)
 			local at = anchor.Position
-			for _ = 1, math.max(2, math.floor(11 * grow * scale)) do
-				local a = rng:NextUnitVector() * radius * (0.6 + 0.4 * grow)
-				local b = a + rng:NextUnitVector() * radius * 1.3 + Vector3.new(0, radius * 0.35, 0)
-				Lightning.Bolt(at + a, at + b, 0.26 * grow, radius * 0.17)
+			for _ = 1, math.max(1, math.floor(4 * grow * scale)) do
+				local a = rng:NextUnitVector() * radius
+				local b = a + rng:NextUnitVector() * radius * 0.8
+				Lightning.Bolt(at + a, at + b, 0.14 * grow, radius * 0.12)
 			end
-			if groundDrop > 0 then
-				local angle = rng:NextNumber(0, math.pi * 2)
-				local reach = rng:NextNumber(radius, radius * 2.2) * grow
-				local foot = at - Vector3.new(0, groundDrop, 0)
-				Lightning.Bolt(
-					foot,
-					foot + Vector3.new(math.cos(angle) * reach, 0.1, math.sin(angle) * reach),
-					0.18,
-					0.7
-				)
-			end
-			task.wait(0.045)
+			task.wait(0.07)
 		end
 	end)
+	return function()
+		on = false
+		light:Destroy()
+	end
 end
 
 return Lightning

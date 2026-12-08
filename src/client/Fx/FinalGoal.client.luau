@@ -98,20 +98,39 @@ end
 local BLUE = Color3.fromRGB(60, 150, 255)
 local RED = Color3.fromRGB(255, 45, 45)
 
--- Blue charge on the kicker: outline plus lightning around the body.
+-- Switches a kicker's charge off; set while one is running.
+local discharge: { [Model]: { () -> () } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function addDischarge(model: Model, off: () -> ())
+	local list = discharge[model] or {}
+	discharge[model] = list
+	table.insert(list, off)
+end
+
+local function endCharge(model: Model)
+	for _, off in discharge[model] or {} do
+		off()
+	end
+	discharge[model] = nil
+end
+
+-- Blue charge on the kicker: outline plus a little lightning around the body.
 local function charge(model: Model, root: BasePart, seconds: number)
-	Lightning.Aura(root, seconds, 5, 2.8)
+	addDischarge(model, Lightning.Aura(root, seconds, 3.2))
 	local h = Instance.new("Highlight")
 	h.Name = "FinalGoalCharge"
 	h.DepthMode = Enum.HighlightDepthMode.Occluded
 	h.FillColor = BLUE
-	h.FillTransparency = 0.85
+	h.FillTransparency = 0.88
 	h.OutlineColor = Color3.fromRGB(180, 225, 255)
 	h.Parent = model
 	Debris:AddItem(h, seconds)
+	addDischarge(model, function()
+		h:Destroy()
+	end)
 end
 
--- The struck ball (a server part) drags a red trail and keeps crackling until it is gone.
+-- The struck ball (a server part) drags a short tail of lightning until it is gone.
 local function dressBall(origin: Vector3): BasePart?
 	local ball: BasePart? = nil
 	for _, child in Workspace:GetChildren() do
@@ -127,18 +146,33 @@ local function dressBall(origin: Vector3): BasePart?
 		return nil
 	end
 	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-	a0.Position, a1.Position = Vector3.new(0, 1.2, 0), Vector3.new(0, -1.2, 0)
+	a0.Position, a1.Position = Vector3.new(0, 0.6, 0), Vector3.new(0, -0.6, 0)
 	a0.Parent, a1.Parent = ball, ball
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1 = a0, a1
-	trail.Color = ColorSequence.new(Color3.fromRGB(255, 160, 60), RED)
-	trail.Transparency = NumberSequence.new(0, 1)
-	trail.WidthScale = NumberSequence.new(1.4, 0)
-	trail.Lifetime = 0.35
+	trail.Color = ColorSequence.new(Color3.fromRGB(150, 220, 255), BLUE)
+	trail.Transparency = NumberSequence.new(0.2, 1)
+	trail.WidthScale = NumberSequence.new(1, 0)
+	trail.Lifetime = 0.1
 	trail.LightEmission = 1
 	trail.FaceCamera = true
 	trail.Parent = ball
-	Lightning.Aura(ball, 1, 2.2, 0)
+	local struck = ball :: BasePart
+	task.spawn(function()
+		local last = struck.Position
+		while struck.Parent do
+			task.wait(0.04)
+			local at = struck.Position
+			local moved = at - last
+			last = at
+			if moved.Magnitude > 0.1 then
+				local back = -moved.Unit
+				for _ = 1, 2 do
+					Lightning.Bolt(at, at + back * 6, 0.18, 0.6)
+				end
+			end
+		end
+	end)
 	return ball
 end
 
@@ -166,22 +200,22 @@ stages.Kick = function(model, root)
 	play(model, "FinalGoalKick")
 	local foot = model:FindFirstChild("RightFoot")
 	if foot and foot:IsA("BasePart") then
-		Lightning.Aura(foot, 0.35, 2.2, 0)
+		addDischarge(model, Lightning.Aura(foot, 0.35, 1.4))
 	end
 	sound("rbxasset://sounds/swordslash.wav", root, 0.5, 0.7)
 end
 
--- Foot meets ball: a split-second impact frame for the kicker, then the ball flies with its trail.
+-- Foot meets ball: the charge goes out, the kicker gets a split-second impact frame on their own camera,
+-- and the ball flies with its lightning tail.
 stages.Launch = function(model, root, origin)
 	local o = origin :: Vector3
+	endCharge(model)
 	HitFx.Dust(o - Vector3.new(0, 1.2, 0), 1.2)
 	sound("rbxasset://sounds/bass.wav", root, 1, 1.1)
 	hitstop(model, "FinalGoalKick", 0.22)
 	local ball = dressBall(o)
 	if model == player.Character then
-		KickFrame.Play(o, model, ball, 0.22)
-		ImpactFrame.Shake(5)
-		ImpactFrame.FovPunch(16, 0.5)
+		KickFrame.Play(o, model, ball, 0.18)
 	elseif nearMe(o, 40) then
 		ImpactFrame.Shake(1.6)
 	end
@@ -198,7 +232,7 @@ stages.Impact = function(model, root, pos, normal, n)
 		return
 	end
 	HitFx.Crater(p - Vector3.new(0, 1.5, 0), 1.6)
-	for _ = 1, 10 do
+	for _ = 1, 4 do
 		Lightning.Bolt(p, p + Random.new():NextUnitVector() * 9, 0.35, 1.4)
 	end
 	if nearMe(p, 45) then
@@ -208,6 +242,7 @@ stages.Impact = function(model, root, pos, normal, n)
 end
 
 stages.End = function(model)
+	endCharge(model)
 	stop(model, "FinalGoalDrop")
 	stop(model, "FinalGoalKick")
 end
