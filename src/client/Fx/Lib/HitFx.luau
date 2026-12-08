@@ -12,6 +12,8 @@ local HitFx = {}
 
 local rng = Random.new()
 local WHITE = Color3.new(1, 1, 1)
+local SPARK = Color3.fromRGB(255, 196, 60)
+local EMBER = Color3.fromRGB(255, 122, 30)
 local OUT = Enum.EasingDirection.Out
 
 local function fxScale(): number
@@ -80,7 +82,7 @@ function HitFx.Impact(pos: Vector3, dir: Vector3?, strength: number, color: Colo
 			d,
 			(if long then 3.4 else 1.5) * (0.6 + 0.5 * k),
 			(if long then 0.22 else 0.14) * (0.7 + 0.3 * k),
-			color or WHITE,
+			color or (if long then EMBER else SPARK),
 			0.1 + 0.05 * k
 		)
 	end
@@ -91,7 +93,7 @@ function HitFx.Impact(pos: Vector3, dir: Vector3?, strength: number, color: Colo
 				rng:NextNumber(-0.1, 0.35),
 				rng:NextNumber(-0.25, 0.25)
 			)).Unit
-			needle(pos, d, 4 + 2 * k, 0.25, color or WHITE, 0.2)
+			needle(pos, d, 4 + 2 * k, 0.25, color or EMBER, 0.2)
 		end
 	end
 end

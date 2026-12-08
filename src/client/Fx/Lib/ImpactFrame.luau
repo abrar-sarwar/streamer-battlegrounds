@@ -1,5 +1,5 @@
 --!strict
--- Local-only screen punch effects: impact frames (black/white), camera shake,
+-- Local-only screen punch effects: a short colour punch, camera shake,
 -- FOV punch. Everything self-cleans. Shake goes through the player attribute "ShakeAdd", which
 -- Presentation.client.luau folds into its bounded camera shake.
 local Lighting = game:GetService("Lighting")
@@ -32,48 +32,31 @@ function ImpactFrame.FovPunch(amount: number, seconds: number)
 		:Play()
 end
 
-local BLACK = Color3.new(0, 0, 0)
-local WHITE = Color3.new(1, 1, 1)
-
-local function silhouette(focus: Instance?): Highlight?
-	if not focus or not focus.Parent then
-		return nil
-	end
-	local h = Instance.new("Highlight")
-	h.Name = "ImpactFocus"
-	h.Adornee = focus
-	h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-	h.FillTransparency = 0
-	h.OutlineTransparency = 0
-	h.Parent = focus
-	return h
-end
-
 local active = false
 
--- Anime-style impact frame: the world drops to hard black and white for a few frames with the focus fighter cut
--- out in the opposite tone, then snaps back. No tint, vignette or screen ring. Skipped with Reduced Flashing.
-local function frames(steps: { { number } }, focus: Instance?)
+-- Impact punch: a very short contrast and saturation kick with a coloured outline on the focus fighter. The
+-- picture keeps its colour and the fighter stays visible. Skipped with Reduced Flashing.
+local function frames(seconds: number, focus: Instance?)
 	if active or player:GetAttribute("ReducedFlashing") == true then
 		return
 	end
 	active = true
 	local cc = Instance.new("ColorCorrectionEffect")
 	cc.Name = "ImpactCC"
-	cc.Saturation = -1
+	cc.Contrast = 0.35
+	cc.Saturation = 0.25
 	cc.Parent = Lighting
-	local hl = silhouette(focus)
-	task.spawn(function()
-		for _, step in steps do -- { seconds, world brightness }
-			local light = step[2] > 0
-			cc.Brightness = step[2]
-			cc.Contrast = 3
-			if hl then
-				hl.FillColor = if light then BLACK else WHITE
-				hl.OutlineColor = if light then WHITE else BLACK
-			end
-			task.wait(step[1])
-		end
+	local hl: Highlight? = nil
+	if focus and focus.Parent then
+		local h = Instance.new("Highlight")
+		h.Name = "ImpactFocus"
+		h.Adornee = focus
+		h.FillTransparency = 1
+		h.OutlineColor = Color3.fromRGB(255, 170, 40)
+		h.Parent = focus
+		hl = h
+	end
+	task.delay(seconds, function()
 		if hl then
 			hl:Destroy()
 		end
@@ -85,7 +68,7 @@ end
 -- Heavy version (ability finishers). tint is unused, kept for call compatibility.
 function ImpactFrame.Flash(seconds: number?, _tint: Color3?, focus: Instance?)
 	local total = math.min(seconds or 0.34, 0.5)
-	frames({ { total * 0.22, 0.35 }, { total * 0.22, -0.35 }, { total * 0.12, 0.2 } }, focus)
+	frames(total * 0.45, focus)
 	ImpactFrame.Shake(5)
 	ImpactFrame.FovPunch(9, 0.3)
 end
@@ -93,7 +76,7 @@ end
 -- Light version for ordinary finishers. strength ~0.5 .. 2.
 function ImpactFrame.Hit(strength: number?, focus: Instance?)
 	local k = math.clamp(strength or 1, 0.4, 2)
-	frames({ { 0.045, 0.3 }, { 0.035 + 0.015 * k, -0.3 } }, focus)
+	frames(0.06 + 0.02 * k, focus)
 	ImpactFrame.Shake(2 + 1.6 * k)
 	ImpactFrame.FovPunch(4 + 4 * k, 0.28)
 end

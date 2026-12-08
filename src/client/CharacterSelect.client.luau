@@ -53,12 +53,12 @@ button.Size = UDim2.fromOffset(190, 36)
 button.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 button.BackgroundTransparency = 0.15
 button.AutoButtonColor = true
-button.FontFace = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
-button.TextSize = 14
+button.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.ExtraBold)
+button.TextSize = 17
 button.TextColor3 = Color3.new(1, 1, 1)
 button.Parent = gui
 local stroke = Instance.new("UIStroke")
-stroke.Color = Color3.fromRGB(150, 150, 150)
+stroke.Color = Color3.fromRGB(255, 190, 40)
 stroke.Thickness = 1.5
 stroke.Parent = button
 
@@ -161,7 +161,7 @@ local function lockedCard(order: number): Card
 	text.Size = UDim2.new(1, 0, 0, 20)
 	text.BackgroundTransparency = 1
 	text.Font = Enum.Font.GothamBlack
-	text.TextSize = 11
+	text.TextSize = 14
 	text.TextColor3 = Color3.fromRGB(225, 70, 70)
 	text.Text = "YOU DON'T HAVE THE KEYS."
 	text.ZIndex = 2
@@ -177,8 +177,8 @@ for order, id in Roster do
 	row.LayoutOrder = order
 	row.Size = UDim2.new(1, 0, 0, 52)
 	row.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-	row.FontFace = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
-	row.TextSize = 12
+	row.FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.ExtraBold)
+	row.TextSize = 15
 	row.RichText = true
 	row.TextColor3 = Color3.new(1, 1, 1)
 	row.Text =

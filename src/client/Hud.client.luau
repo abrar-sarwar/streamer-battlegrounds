@@ -45,7 +45,12 @@ local function new<T>(class: string, props: { [string]: any }, parent: Instance?
 end
 
 local function healthColor(f: number): Color3
-	return if f <= 0.3 then Color3.fromRGB(215, 45, 45) else Color3.fromRGB(240, 240, 240)
+	local red, yellow, green =
+		Color3.fromRGB(235, 50, 50), Color3.fromRGB(250, 200, 40), Color3.fromRGB(60, 220, 95)
+	if f > 0.5 then
+		return yellow:Lerp(green, (f - 0.5) / 0.5)
+	end
+	return red:Lerp(yellow, f / 0.5)
 end
 
 local gui = new("ScreenGui", {
@@ -60,7 +65,7 @@ local gui = new("ScreenGui", {
 local scale = new("UIScale", {}, gui) :: UIScale
 local function rescale()
 	local v = workspace.CurrentCamera.ViewportSize
-	scale.Scale = math.clamp(math.min(v.X / 1280, v.Y / 720), 0.6, 1.4)
+	scale.Scale = math.clamp(math.min(v.X / 1280, v.Y / 720) * 1.3, 0.75, 1.9)
 end
 rescale()
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
@@ -74,7 +79,7 @@ local root = new("Frame", {
 }, gui) :: Frame
 
 local PANEL = Color3.fromRGB(0, 0, 0)
-local GOLD = Color3.fromRGB(236, 236, 236) -- neutral accent; red means awakened
+local GOLD = Color3.fromRGB(255, 190, 40)
 local HOT = Color3.fromRGB(255, 92, 72)
 
 local function bar(name: string, y: number, w: number, h: number): Frame
@@ -101,10 +106,13 @@ end
 local function label(props: { [string]: any }, parent: Instance): TextLabel
 	local t = new("TextLabel", {
 		BackgroundTransparency = 1,
-		FontFace = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold),
+		FontFace = Font.new(
+			"rbxasset://fonts/families/BuilderSans.json",
+			Enum.FontWeight.ExtraBold
+		),
 		TextColor3 = Color3.new(1, 1, 1),
-		TextSize = 13,
-		TextStrokeTransparency = 0.6,
+		TextSize = 16,
+		TextStrokeTransparency = 0.2,
 		ZIndex = 6,
 	}, parent) :: any
 	for k, v in props do
@@ -138,7 +146,7 @@ local prompt = label({
 local promptScale = new("UIScale", {}, prompt) :: UIScale
 
 local healthBack = bar("Health", 26, 360, 12)
-local healthTrail = fill(healthBack, Color3.fromRGB(190, 35, 35), 2)
+local healthTrail = fill(healthBack, Color3.fromRGB(255, 255, 255), 2)
 local healthFill = fill(healthBack, healthColor(1), 3)
 
 -- Ability slots
@@ -176,7 +184,7 @@ for i = 1, 4 do
 		TextScaled = true,
 		Text = "",
 	}, f)
-	new("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 8 }, name)
+	new("UITextSizeConstraint", { MaxTextSize = 17, MinTextSize = 11 }, name)
 	local left = label({
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -5, 0, 4),
@@ -201,8 +209,8 @@ end
 local hint = label({
 	Position = UDim2.fromOffset(0, 107),
 	Size = UDim2.new(1, 0, 0, 14),
-	TextSize = 11,
-	TextColor3 = Color3.fromRGB(190, 190, 198),
+	TextSize = 12,
+	TextColor3 = Color3.fromRGB(220, 220, 228),
 	Text = "M1 attack    F block    Q dash (+ A/S/D)    SPACE on 4th hit: uppercut / downslam",
 	Visible = UserInputService.KeyboardEnabled,
 }, root)

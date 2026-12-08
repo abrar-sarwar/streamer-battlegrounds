@@ -86,9 +86,12 @@ local function textButton(props: { [string]: any }, parent: Instance): TextButto
 		BackgroundColor3 = Color3.fromRGB(10, 10, 10),
 		BackgroundTransparency = 0.25,
 		BorderSizePixel = 0,
-		FontFace = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold),
+		FontFace = Font.new(
+			"rbxasset://fonts/families/BuilderSans.json",
+			Enum.FontWeight.ExtraBold
+		),
 		TextColor3 = Color3.new(1, 1, 1),
-		TextSize = 13,
+		TextSize = 16,
 	}, parent)
 	for k, v in props do
 		(b :: any)[k] = v
@@ -124,7 +127,7 @@ for i, item in Settings.Items do
 		Size = UDim2.new(1, -112, 1, 0),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.Gotham,
-		TextSize = 13,
+		TextSize = 16,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Color3.fromRGB(215, 215, 222),
 		Text = item.Label,
@@ -133,8 +136,11 @@ for i, item in Settings.Items do
 		Position = UDim2.new(1, -80, 0, 0),
 		Size = UDim2.fromOffset(48, 30),
 		BackgroundTransparency = 1,
-		FontFace = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold),
-		TextSize = 12,
+		FontFace = Font.new(
+			"rbxasset://fonts/families/BuilderSans.json",
+			Enum.FontWeight.ExtraBold
+		),
+		TextSize = 15,
 		TextColor3 = Color3.new(1, 1, 1),
 		Text = "",
 	}, row)
