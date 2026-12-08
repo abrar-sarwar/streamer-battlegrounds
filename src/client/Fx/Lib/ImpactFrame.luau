@@ -7,8 +7,6 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
-local HitFx = require(script.Parent:WaitForChild("HitFx"))
-
 local player = Players.LocalPlayer
 local ImpactFrame = {} :: any
 
@@ -101,6 +99,8 @@ local function frames(
 		return
 	end
 	if pos then
+		-- required here, not at the top: HitFx -> DebrisPool -> ImpactFrame would be a cycle
+		local HitFx = require(script.Parent:WaitForChild("HitFx")) :: any
 		HitFx.Burst(pos, color, strength)
 	end
 	local cam = Workspace.CurrentCamera
