@@ -164,6 +164,7 @@ type Run = {
 	SpinBase: CFrame?,
 	SpinConn: RBXScriptConnection?,
 	Light: PointLight?,
+	Muzzle: Attachment?,
 	Charge: Sound?,
 	Conn: RBXScriptConnection?,
 	Died: RBXScriptConnection?,
@@ -260,6 +261,62 @@ local function newPart(
 	return p
 end
 
+-- Muzzle blast layers (built-in textures only): a very short bright core, fast sparks, then slower smoke.
+local function muzzleEmitters(muzzle: Attachment)
+	local function emitter(name: string, texture: string, props: { [string]: any })
+		local e = Instance.new("ParticleEmitter")
+		e.Name = name
+		e.Texture = "rbxasset://textures/particles/" .. texture
+		e.Enabled = false
+		e.Rotation = NumberRange.new(0, 360)
+		for key, value in props do
+			(e :: any)[key] = value
+		end
+		e.Parent = muzzle
+	end
+	local function curve(a: number, b: number): NumberSequence
+		return NumberSequence.new(a, b)
+	end
+	emitter("Core", "explosion01_core_main.dds", {
+		Color = ColorSequence.new(FLASH_HOT, FLASH),
+		LightEmission = 1,
+		Brightness = 3,
+		Lifetime = NumberRange.new(0.04, 0.07),
+		Speed = NumberRange.new(2, 6),
+		Size = curve(1.6, 0.4),
+		LockedToPart = true,
+	})
+	emitter("Sparks", "fire_sparks_main.dds", {
+		Color = ColorSequence.new(FLASH),
+		LightEmission = 1,
+		Brightness = 4,
+		Lifetime = NumberRange.new(0.08, 0.2),
+		Speed = NumberRange.new(18, 38),
+		SpreadAngle = Vector2.new(22, 22),
+		EmissionDirection = Enum.NormalId.Front,
+		Drag = 6,
+		Size = curve(0.6, 0),
+	})
+	emitter("Smoke", "smoke_main.dds", {
+		Color = ColorSequence.new(SMOKE),
+		Lifetime = NumberRange.new(0.4, 0.8),
+		Speed = NumberRange.new(2, 6),
+		SpreadAngle = Vector2.new(30, 30),
+		EmissionDirection = Enum.NormalId.Front,
+		Acceleration = Vector3.new(0, 3, 0),
+		Drag = 3,
+		Size = curve(0.6, 2.4),
+		Transparency = curve(0.7, 1),
+	})
+end
+
+local function emit(run: Run, name: string, count: number)
+	local e = run.Muzzle and run.Muzzle:FindFirstChild(name)
+	if e and e:IsA("ParticleEmitter") then
+		e:Emit(count)
+	end
+end
+
 -- Six-barrel minigun built from the same part list as the Blender mesh (assets/blender/caseoh_minigun.py).
 local function buildWeapon(run: Run, root: BasePart)
 	local weapon = Instance.new("Model")
@@ -314,6 +371,8 @@ local function buildWeapon(run: Run, root: BasePart)
 	light.Range = 12
 	light.Shadows = false
 	light.Parent = muzzle
+	muzzleEmitters(muzzle)
+	run.Muzzle = muzzle
 
 	weapon.Parent = run.Model
 	local hum = run.Model:FindFirstChildOfClass("Humanoid")
@@ -664,6 +723,11 @@ local function burst(model: Model, origin: Vector3, base: Vector3, seed: number,
 	if f then
 		f.Scale = scale
 	end
+	if run then
+		emit(run, "Core", 2)
+		emit(run, "Sparks", 4)
+		emit(run, "Smoke", 1)
+	end
 	local handle = if run then run.Handle else nil
 	if handle then
 		local side = handle.CFrame.RightVector * (6 + math.random() * 4)
@@ -811,6 +875,7 @@ stages.Reload = function(model, root, seconds)
 		if run.Light then
 			run.Light.Brightness = 0
 		end
+		emit(run, "Smoke", 10)
 	end
 	playSound("GunFire", root, 0.9, 0.5)
 	task.delay(secs * 0.6, function()
