@@ -98,6 +98,83 @@ function HitFx.Impact(pos: Vector3, dir: Vector3?, strength: number, color: Colo
 	end
 end
 
+-- Layered hit burst (built-in textures): bright core, glow, expanding ring, flying streaks and a smoke puff.
+function HitFx.Burst(pos: Vector3, color: Color3, strength: number)
+	local k = math.clamp(strength, 0.5, 2.5)
+	local anchor = part(Vector3.one * 0.2, CFrame.new(pos), color, Enum.Material.SmoothPlastic)
+	anchor.Transparency = 1
+	anchor.Parent = Workspace
+	Debris:AddItem(anchor, 1.2)
+	local at = Instance.new("Attachment")
+	at.Parent = anchor
+	local hot = color:Lerp(WHITE, 0.65)
+	local function layer(texture: string, count: number, props: { [string]: any })
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/" .. texture
+		e.Enabled = false
+		e.Rotation = NumberRange.new(0, 360)
+		e.LightEmission = 1
+		for key, value in props do
+			(e :: any)[key] = value
+		end
+		e.Parent = at
+		e:Emit(math.max(1, math.floor(count * fxScale())))
+	end
+	local function swell(peak: number): NumberSequence
+		return NumberSequence.new({
+			NumberSequenceKeypoint.new(0, peak * 0.2),
+			NumberSequenceKeypoint.new(0.25, peak),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+	end
+	layer("explosion01_core_main.dds", 3, {
+		Color = ColorSequence.new(hot, color),
+		Brightness = 3,
+		Lifetime = NumberRange.new(0.07, 0.12),
+		Speed = NumberRange.new(0),
+		Size = swell(3.5 * k),
+		ZOffset = 2,
+	})
+	layer("explosion01_implosion_main.dds", 1, {
+		Color = ColorSequence.new(color),
+		Lifetime = NumberRange.new(0.22),
+		Speed = NumberRange.new(0),
+		Size = swell(8 * k),
+		Transparency = NumberSequence.new(0.35, 1),
+	})
+	layer("explosion01_shockwave_main.dds", 1, {
+		Color = ColorSequence.new(hot, color),
+		Brightness = 2,
+		Lifetime = NumberRange.new(0.24),
+		Speed = NumberRange.new(0),
+		Size = NumberSequence.new(1, 11 * k),
+		Transparency = NumberSequence.new(0, 1),
+	})
+	layer("fire_sparks_main.dds", 18 * k, {
+		Color = ColorSequence.new(hot, color),
+		Brightness = 4,
+		Lifetime = NumberRange.new(0.12, 0.35),
+		Speed = NumberRange.new(20 * k, 50 * k),
+		SpreadAngle = Vector2.new(180, 180),
+		Drag = 6,
+		Size = swell(1.1 * k),
+		Orientation = Enum.ParticleOrientation.VelocityParallel,
+		Squash = NumberSequence.new(1.4),
+		Rotation = NumberRange.new(0),
+	})
+	layer("smoke_main.dds", 6 * k, {
+		Color = ColorSequence.new(Color3.fromRGB(70, 64, 60)),
+		LightEmission = 0,
+		Lifetime = NumberRange.new(0.35, 0.7),
+		Speed = NumberRange.new(8, 16),
+		SpreadAngle = Vector2.new(180, 180),
+		Drag = 5,
+		Size = NumberSequence.new(1.2 * k, 3.5 * k),
+		Transparency = NumberSequence.new(0.65, 1),
+		ZOffset = -1,
+	})
+end
+
 -- Floor under a point, so dust and rubble match whatever the fighter is standing on.
 local function floorAt(pos: Vector3): (Vector3, Color3, Enum.Material)
 	local params = RaycastParams.new()

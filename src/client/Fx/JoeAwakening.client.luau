@@ -19,6 +19,7 @@ local Config = require(Shared:WaitForChild("Combat"):WaitForChild("Config") :: M
 local Lib = script.Parent:WaitForChild("Lib")
 local Keys = require(Lib:WaitForChild("JoeKeys") :: ModuleScript) :: any
 local ImpactFrame = require(Lib:WaitForChild("ImpactFrame") :: ModuleScript) :: any
+ImpactFrame = ImpactFrame.For("joe")
 local Fx = ReplicatedStorage:WaitForChild("CombatRemotes"):WaitForChild("Fx") :: RemoteEvent
 
 local player = Players.LocalPlayer

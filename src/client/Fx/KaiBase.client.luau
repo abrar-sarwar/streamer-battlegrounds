@@ -19,6 +19,7 @@ local DebrisPool =
 	require(script.Parent:WaitForChild("Lib"):WaitForChild("DebrisPool") :: ModuleScript) :: any
 local ImpactFrame =
 	require(script.Parent:WaitForChild("Lib"):WaitForChild("ImpactFrame") :: ModuleScript) :: any
+ImpactFrame = ImpactFrame.For("kai_cenat")
 
 local player = Players.LocalPlayer
 local rng = Random.new()
@@ -482,6 +483,7 @@ handlers.thats_lapis = function(model, phase, ...)
 		KaiFx.Burst(p + Vector3.new(0, 2, 0), BLUE, 18, 34, 0.9, 0.6)
 		KaiFx.Ring(p, 7, BLUE, 0.4)
 		KaiFx.Sound("LapisShatter", p, 1.1, 1, 2)
+		ImpactFrame.At(p + Vector3.new(0, 2, 0), 45, 1.3)
 		KaiFx.Shake(p, 1.4, 70)
 		for i, item in s.Items do -- the block shatters: remove it
 			if item.Name == "KaiLapis" then
@@ -603,6 +605,9 @@ handlers.broken_chair = function(model, phase, ...)
 		KaiFx.Burst(p, GOLD, 10, 26, 0.7, 0.4)
 		KaiFx.Sound("ChairBreak", p, 1.2, 1, 2)
 		KaiFx.Shake(p, if hit == true then 1.6 else 0.9, 80)
+		if hit == true then
+			ImpactFrame.At(p, 45, 1.4)
+		end
 		if hit == true and kind == "hit" then
 			KaiFx.Flash(GOLD, 0.12, 0.15)
 		end

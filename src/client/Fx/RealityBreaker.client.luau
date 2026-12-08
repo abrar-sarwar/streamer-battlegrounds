@@ -14,6 +14,7 @@ local Clips = require(
 local Fx = ReplicatedStorage:WaitForChild("CombatRemotes"):WaitForChild("Fx") :: RemoteEvent
 local RubberArm = require(script.Parent.Lib.RubberArm)
 local ImpactFrame = require(script.Parent.Lib.ImpactFrame)
+ImpactFrame = ImpactFrame.For("ishow_speed")
 local player = Players.LocalPlayer
 
 local WHITE = Color3.fromRGB(255, 255, 255)

@@ -17,6 +17,7 @@ local Config = require(Shared.Combat.Config)
 local Lib = script.Parent:WaitForChild("Lib")
 local DebrisPool = require(Lib:WaitForChild("DebrisPool") :: ModuleScript) :: any
 local ImpactFrame = require(Lib:WaitForChild("ImpactFrame") :: ModuleScript) :: any
+ImpactFrame = ImpactFrame.For("joe")
 local JoeKeys = require(Lib:WaitForChild("JoeKeys") :: ModuleScript) :: any
 local ShipScene = require(Lib:WaitForChild("ShipScene") :: ModuleScript) :: any
 local Fx = ReplicatedStorage:WaitForChild("CombatRemotes"):WaitForChild("Fx") :: RemoteEvent

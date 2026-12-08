@@ -22,6 +22,7 @@ local DebrisPool =
 	require(script.Parent:WaitForChild("Lib"):WaitForChild("DebrisPool") :: ModuleScript) :: any
 local ImpactFrame =
 	require(script.Parent:WaitForChild("Lib"):WaitForChild("ImpactFrame") :: ModuleScript) :: any
+ImpactFrame = ImpactFrame.For("cuffem")
 
 local C = Config.Cuffem
 local GREEN, DARK, YELLOW, TEAL, BASS =

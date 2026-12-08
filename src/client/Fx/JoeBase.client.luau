@@ -15,6 +15,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clips = require(Shared.Animation.Clips)
 local DebrisPool = require(script.Parent.Lib.DebrisPool)
 local ImpactFrame = require(script.Parent.Lib.ImpactFrame)
+ImpactFrame = ImpactFrame.For("joe")
 local JoeKeys = require(script.Parent.Lib.JoeKeys)
 local Fx = ReplicatedStorage:WaitForChild("CombatRemotes"):WaitForChild("Fx") :: RemoteEvent
 

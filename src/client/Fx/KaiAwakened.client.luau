@@ -20,6 +20,7 @@ local Lib = script.Parent:WaitForChild("Lib")
 local KaiFx = require(Lib:WaitForChild("KaiFx") :: ModuleScript) :: any
 local DebrisPool = require(Lib:WaitForChild("DebrisPool") :: ModuleScript) :: any
 local ImpactFrame = require(Lib:WaitForChild("ImpactFrame") :: ModuleScript) :: any
+ImpactFrame = ImpactFrame.For("kai_cenat")
 
 local player = Players.LocalPlayer
 local rng = Random.new()
@@ -380,6 +381,7 @@ handlers.hundred_hour_marathon = function(model, phase, ...)
 			_ = n
 		end
 		KaiFx.Sound("SlamBig", p, 1.3, 0.9, 3)
+		ImpactFrame.At(p + Vector3.new(0, 2, 0), 70, 1.8)
 		KaiFx.Shake(p, 3, 110)
 		KaiFx.Flash(GOLD, 0.12, 0.2)
 	elseif phase == "Unequip" then
@@ -961,6 +963,7 @@ handlers.chat_clip_that = function(model, phase, ...)
 		local p = pos :: Vector3
 		-- impact frame: purple/gold flash, silhouettes outlined, the two fighters' clips hold for a beat (local only)
 		KaiFx.Sound("ClipImpact", p, 1.5, 1, 3)
+		ImpactFrame.At(p, 70, 2)
 		if root then
 			KaiFx.Sound("VoiceChatClipThat", root, 1, 1, 3)
 		end

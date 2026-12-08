@@ -17,6 +17,7 @@ local Config = require(Shared.Combat.Config)
 local Audio = require(Shared.Cosmetics.CaseohAudio)
 local GunParts = require(script.Parent.Lib.MinigunModel)
 local ImpactFrame = require(script.Parent.Lib.ImpactFrame)
+ImpactFrame = ImpactFrame.For("caseoh")
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
 local Fx = Remotes:WaitForChild("Fx") :: RemoteEvent
 
@@ -42,9 +43,6 @@ local EJECT = Vector3.new(0.5, 0.15, 0.2)
 -- ───────────── helpers ─────────────
 local function reducedShake(): boolean
 	return Config.CaseOh.ReducedShake == true or player:GetAttribute("ReducedShake") == true
-end
-local function reducedFlash(): boolean
-	return Config.CaseOh.ReducedFlashing == true or player:GetAttribute("ReducedFlashing") == true
 end
 local function myRoot(): BasePart?
 	local c = player.Character
@@ -747,29 +745,6 @@ local function burst(model: Model, origin: Vector3, base: Vector3, seed: number,
 	end
 end
 
-local function screenFlash(strong: boolean)
-	local pg = player:FindFirstChildOfClass("PlayerGui")
-	if not pg then
-		return
-	end
-	local gui = Instance.new("ScreenGui")
-	gui.Name = "CaseohGunFlash"
-	gui.IgnoreGuiInset = true
-	gui.ResetOnSpawn = false
-	gui.DisplayOrder = 80
-	local f = Instance.new("Frame")
-	f.Size = UDim2.fromScale(1, 1)
-	f.BorderSizePixel = 0
-	f.BackgroundColor3 = if strong then FLASH_HOT else FLASH
-	f.BackgroundTransparency = if strong then 0.35 else 0.9 -- reduced flashing: a soft tint instead of a flash
-	f.Parent = gui
-	gui.Parent = pg
-	TweenService
-		:Create(f, TweenInfo.new(if strong then 0.3 else 0.5), { BackgroundTransparency = 1 })
-		:Play()
-	Debris:AddItem(gui, 0.7)
-end
-
 -- ───────────── stages ─────────────
 local stages: { [string]: (model: Model, root: BasePart, a: any, b: any, c: any, d: any, e: any) -> () } =
 	{}
@@ -847,6 +822,7 @@ stages.Barrage = function(model, root, seconds, big)
 	local at = pos or root.Position
 	playSound("GunFire", root, 1, 1)
 	shake(at, 4)
+	ImpactFrame.At(at, 30, 1.2)
 	if model == player.Character then
 		ImpactFrame.FovPunch(if reducedShake() then 2 else 8, 0.4)
 	end
@@ -940,7 +916,7 @@ stages.Finale = function(_model, _root, origin, radius)
 	local o = origin :: Vector3
 	local r = radius :: number
 	if distanceTo(o) < r + 80 then
-		screenFlash(not reducedFlash())
+		ImpactFrame.At(o + Vector3.new(0, 2, 0), r + 20, 2)
 		shake(o, 5)
 		for k = 1, 3 do
 			local ring = effectPart(

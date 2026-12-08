@@ -24,6 +24,7 @@ local CaseAudio = require(Cosmetics:WaitForChild("CaseohAudio") :: ModuleScript)
 local Lib = script.Parent:WaitForChild("Lib")
 local Keys = require(Lib:WaitForChild("JoeKeys") :: ModuleScript) :: any
 local ImpactFrame = require(Lib:WaitForChild("ImpactFrame") :: ModuleScript) :: any
+ImpactFrame = ImpactFrame.For("caseoh")
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
 local Fx = Remotes:WaitForChild("Fx") :: RemoteEvent
 local Clash = Remotes:WaitForChild("Clash") :: RemoteEvent

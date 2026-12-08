@@ -26,6 +26,7 @@ local Audio =
 	require(Shared:WaitForChild("Cosmetics"):WaitForChild("CaseohAudio") :: ModuleScript) :: any
 local ImpactFrame =
 	require(script.Parent:WaitForChild("Lib"):WaitForChild("ImpactFrame") :: ModuleScript) :: any
+ImpactFrame = ImpactFrame.For("caseoh")
 local Vision =
 	require(script.Parent:WaitForChild("Lib"):WaitForChild("CaseohVision") :: ModuleScript) :: any
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")

@@ -21,6 +21,7 @@ local CuffemFx = require(Lib:WaitForChild("CuffemFx") :: ModuleScript) :: any
 local Look = require(Lib:WaitForChild("CuffemLook") :: ModuleScript) :: any
 local DebrisPool = require(Lib:WaitForChild("DebrisPool") :: ModuleScript) :: any
 local ImpactFrame = require(Lib:WaitForChild("ImpactFrame") :: ModuleScript) :: any
+ImpactFrame = ImpactFrame.For("cuffem")
 
 local player = Players.LocalPlayer
 local C = Config.Cuffem

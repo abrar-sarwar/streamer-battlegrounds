@@ -17,6 +17,7 @@ local WHITE = Color3.fromRGB(255, 255, 255)
 local GOLD = Color3.fromRGB(255, 215, 90)
 local RubberArm = require(script.Parent.Lib.RubberArm)
 local ImpactFrame = require(script.Parent.Lib.ImpactFrame)
+ImpactFrame = ImpactFrame.For("ishow_speed")
 
 local ID = "around_the_world"
 local ALL = { "AtwWindup", "AtwOrbit", "AtwStrike", "AtwSlam", "AtwLaunch" }

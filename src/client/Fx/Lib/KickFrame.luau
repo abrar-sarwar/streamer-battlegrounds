@@ -6,6 +6,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local HitFx = require(script.Parent:WaitForChild("HitFx"))
+
 local player = Players.LocalPlayer
 local KickFrame = {}
 
@@ -30,6 +32,7 @@ function KickFrame.Play(contact: Vector3, striker: Model, ball: BasePart?, secon
 	if not cam or player:GetAttribute("ReducedFlashing") == true then
 		return
 	end
+	HitFx.Burst(contact, Color3.fromRGB(50, 140, 255), 1.6)
 	local view = cam.ViewportSize
 	local screen = cam:WorldToViewportPoint(contact)
 	-- if the contact is behind or off screen, burst from the middle instead
