@@ -50,16 +50,15 @@ end
 local button = Instance.new("TextButton")
 button.Position = UDim2.fromOffset(112, 8)
 button.Size = UDim2.fromOffset(190, 36)
-button.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
+button.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 button.BackgroundTransparency = 0.15
 button.AutoButtonColor = true
-button.Font = Enum.Font.GothamBold
+button.FontFace = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
 button.TextSize = 14
 button.TextColor3 = Color3.new(1, 1, 1)
 button.Parent = gui
-Instance.new("UICorner", button).CornerRadius = UDim.new(0, 8)
 local stroke = Instance.new("UIStroke")
-stroke.Color = Color3.fromRGB(255, 200, 80)
+stroke.Color = Color3.fromRGB(150, 150, 150)
 stroke.Thickness = 1.5
 stroke.Parent = button
 
@@ -67,11 +66,10 @@ local list = Instance.new("Frame")
 list.Position = UDim2.fromOffset(112, 48)
 list.Size = UDim2.fromOffset(250, 0)
 list.AutomaticSize = Enum.AutomaticSize.Y
-list.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+list.BackgroundColor3 = Color3.fromRGB(10, 10, 10)
 list.BackgroundTransparency = 0.1
 list.Visible = false
 list.Parent = gui
-Instance.new("UICorner", list).CornerRadius = UDim.new(0, 8)
 local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0, 4)
 layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -178,8 +176,8 @@ for order, id in Roster do
 	local row = Instance.new("TextButton")
 	row.LayoutOrder = order
 	row.Size = UDim2.new(1, 0, 0, 52)
-	row.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
-	row.Font = Enum.Font.GothamBold
+	row.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+	row.FontFace = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
 	row.TextSize = 12
 	row.RichText = true
 	row.TextColor3 = Color3.new(1, 1, 1)
@@ -187,7 +185,6 @@ for order, id in Roster do
 		`<b>{info.name}</b>  <font transparency="0.3">{info.role}</font>\n<font size="11" transparency="0.25">{STYLE[id] or ""}</font>`
 	row.TextWrapped = true
 	row.Parent = list
-	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
 	rows[id] = row
 	if RESTRICTED[id] then
 		cards[id] = lockedCard(order)
@@ -212,8 +209,8 @@ local function refresh()
 			cards[rowId].Frame.Visible = not open
 		end
 		row.BackgroundColor3 = if rowId == id
-			then Color3.fromRGB(110, 80, 20)
-			else Color3.fromRGB(40, 40, 50)
+			then Color3.fromRGB(120, 30, 30)
+			else Color3.fromRGB(30, 30, 30)
 	end
 end
 

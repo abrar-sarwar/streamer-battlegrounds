@@ -83,17 +83,16 @@ local gui = new("ScreenGui", {
 
 local function textButton(props: { [string]: any }, parent: Instance): TextButton
 	local b = new("TextButton", {
-		BackgroundColor3 = Color3.fromRGB(20, 20, 24),
+		BackgroundColor3 = Color3.fromRGB(10, 10, 10),
 		BackgroundTransparency = 0.25,
 		BorderSizePixel = 0,
-		Font = Enum.Font.GothamBold,
+		FontFace = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold),
 		TextColor3 = Color3.new(1, 1, 1),
 		TextSize = 13,
 	}, parent)
 	for k, v in props do
 		(b :: any)[k] = v
 	end
-	new("UICorner", { CornerRadius = UDim.new(0, 6) }, b)
 	return b
 end
 
@@ -108,13 +107,12 @@ local panel = new("CanvasGroup", {
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -8, 0, 44),
 	Size = UDim2.fromOffset(260, #Settings.Items * 32 + 12),
-	BackgroundColor3 = Color3.fromRGB(16, 16, 20),
+	BackgroundColor3 = Color3.fromRGB(10, 10, 10),
 	BackgroundTransparency = 0.1,
 	BorderSizePixel = 0,
 	GroupTransparency = 1,
 	Visible = false,
 }, gui)
-new("UICorner", { CornerRadius = UDim.new(0, 8) }, panel)
 
 for i, item in Settings.Items do
 	local row = new("Frame", {
@@ -135,7 +133,7 @@ for i, item in Settings.Items do
 		Position = UDim2.new(1, -80, 0, 0),
 		Size = UDim2.fromOffset(48, 30),
 		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBold,
+		FontFace = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold),
 		TextSize = 12,
 		TextColor3 = Color3.new(1, 1, 1),
 		Text = "",

@@ -19,6 +19,7 @@ local DashMath = require(Shared.Combat.DashMath)
 local Lib = script.Parent:WaitForChild("Fx"):WaitForChild("Lib")
 local DashFx = require(Lib:WaitForChild("DashFx"))
 local DashController = require(Lib:WaitForChild("DashController"))
+local HitFx = require(Lib:WaitForChild("HitFx"))
 
 local player = Players.LocalPlayer
 local devState = { Markers = false }
@@ -122,92 +123,7 @@ local function hitstop(models: { Model }, seconds: number)
 end
 
 -- ───────────── effects (cheap, self-cleaning) ─────────────
-local function burst(pos: Vector3, strength: number, color: Color3)
-	local p = Instance.new("Part")
-	p.Shape = Enum.PartType.Ball
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.Material = Enum.Material.Neon
-	p.Color = color
-	p.Size = Vector3.one * 1
-	p.Position = pos
-	p.Transparency = 0.2
-	p.Parent = Workspace
-	local info = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	TweenService:Create(p, info, { Size = Vector3.one * (3 + 4 * strength), Transparency = 1 })
-		:Play()
-	Debris:AddItem(p, 0.25)
-
-	-- Impact flash: a hot white-yellow core that snaps big then vanishes, plus a short spark spray (bounded count).
-	local core = Instance.new("Part")
-	core.Shape = Enum.PartType.Ball
-	core.Anchored = true
-	core.CanCollide = false
-	core.CanQuery = false
-	core.CanTouch = false
-	core.CastShadow = false
-	core.Material = Enum.Material.Neon
-	core.Color = Color3.fromRGB(255, 252, 200)
-	core.Size = Vector3.one * 0.8
-	core.Position = pos
-	core.Transparency = 0
-	core.Parent = Workspace
-	TweenService
-		:Create(core, TweenInfo.new(0.09, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-			Size = Vector3.one * (2.6 + 3.2 * strength),
-			Transparency = 1,
-		})
-		:Play()
-	Debris:AddItem(core, 0.12)
-	local sparks = math.floor(
-		(if strength >= 1 then 8 else 5) * ((player:GetAttribute("FxScale") :: number?) or 1)
-	)
-	for i = 1, sparks do
-		local a = (i / sparks) * math.pi * 2 + math.random() * 0.6
-		local dir = Vector3.new(math.cos(a), (math.random() - 0.3) * 0.8, math.sin(a)).Unit
-		local sp = Instance.new("Part")
-		sp.Anchored = true
-		sp.CanCollide = false
-		sp.CanQuery = false
-		sp.CanTouch = false
-		sp.CastShadow = false
-		sp.Material = Enum.Material.Neon
-		sp.Color = if i % 2 == 0 then Color3.fromRGB(255, 255, 255) else color
-		local len = 0.9 + strength * 0.8
-		sp.Size = Vector3.new(0.12, 0.12, len)
-		sp.CFrame = CFrame.lookAt(pos + dir * 0.6, pos + dir * 2)
-		sp.Parent = Workspace
-		TweenService
-			:Create(sp, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				CFrame = CFrame.lookAt(pos + dir * (2.4 + strength * 1.6), pos + dir * 5),
-				Size = Vector3.new(0.04, 0.04, len * 1.6),
-				Transparency = 1,
-			})
-			:Play()
-		Debris:AddItem(sp, 0.2)
-	end
-end
-
-local function dust(pos: Vector3, scale: number)
-	local p = Instance.new("Part")
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.Material = Enum.Material.SmoothPlastic
-	p.Color = Color3.fromRGB(200, 200, 205)
-	p.Shape = Enum.PartType.Ball
-	p.Size = Vector3.one * 1.5
-	p.Position = pos
-	p.Transparency = 0.5
-	p.Parent = Workspace
-	TweenService
-		:Create(p, TweenInfo.new(0.35), { Size = Vector3.one * (4 * scale), Transparency = 1 })
-		:Play()
-	Debris:AddItem(p, 0.4)
-end
+local dust = HitFx.Dust
 
 local function sound(id: string, parent: Instance, volume: number?, pitch: number?)
 	local s = Instance.new("Sound")
@@ -287,6 +203,12 @@ handlers.M1 = function(model: Model, idx: number, variant: string)
 		clip = variant
 	end
 	play(model, clip)
+	-- the strike leaves a trail: right, left, right, then the finisher
+	HitFx.Swing(
+		model,
+		if idx == 2 then "LeftHand" else "RightHand",
+		if idx == 4 then 0.35 else 0.18
+	)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if root then
 		sound(SFX.Swing, root, 0.5, 0.9 + idx * 0.05)
@@ -306,12 +228,11 @@ handlers.Hit = function(
 		or string.find(kind, "primal_bark", 1, true) == 1
 		or string.find(kind, "the_final_goal", 1, true) == 1
 		or string.find(kind, "backflip_breaker", 1, true) == 1
-	burst(
+	HitFx.Impact(
 		pos + Vector3.new(0, 1, 0),
+		dir,
 		strength,
-		if heavy and not abilityHit
-			then Color3.fromRGB(255, 190, 60)
-			else Color3.fromRGB(255, 255, 255)
+		if heavy and not abilityHit then Color3.fromRGB(255, 232, 170) else nil
 	)
 	local root = victim:FindFirstChild("HumanoidRootPart")
 	if root then
@@ -362,103 +283,15 @@ handlers.Hit = function(
 end
 
 handlers.Crater = function(model: Model, pos: Vector3, strength: number)
-	-- Mini crater under a slammed victim: dark depression disc, radial cracks, flying rocks that settle on the
-	-- rim, a dust ring. Self-cleaning (folder is removed ~3s after) and bounded (<= 36 parts incl. dust).
-	local folder = Instance.new("Folder")
-	folder.Name = "Crater"
-	folder.Parent = Workspace
-	Debris:AddItem(folder, 3.4)
-	local solid: { BasePart } = {}
-	local function part(size: Vector3, cf: CFrame, color: Color3, shape: Enum.PartType?): Part
-		local p = Instance.new("Part")
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.Material = Enum.Material.Slate
-		p.Color = color
-		p.Size = size
-		p.CFrame = cf
-		if shape then
-			p.Shape = shape
-		end
-		p:SetAttribute("CraterPart", true)
-		p.Parent = folder
-		table.insert(solid, p)
-		return p
-	end
-	local base = CFrame.new(pos + Vector3.new(0, 0.06, 0))
-	local radius = 4.2 + 0.8 * math.min(strength, 2)
-	part(
-		Vector3.new(0.12, radius * 2, radius * 2),
-		base * CFrame.Angles(0, 0, math.rad(90)),
-		Color3.fromRGB(45, 40, 38),
-		Enum.PartType.Cylinder
-	)
-	part(
-		Vector3.new(0.14, radius * 1.1, radius * 1.1),
-		base * CFrame.new(0, 0.02, 0) * CFrame.Angles(0, 0, math.rad(90)),
-		Color3.fromRGB(22, 20, 20),
-		Enum.PartType.Cylinder
-	)
-	local rng = Random.new()
-	for i = 1, 10 do
-		local a = (i / 10) * math.pi * 2 + (rng:NextNumber() - 0.5) * 0.4
-		local len = radius * (0.9 + rng:NextNumber() * 0.9)
-		local cf = base
-			* CFrame.Angles(0, a, 0)
-			* CFrame.new(0, 0.04, -len / 2 - 0.4)
-			* CFrame.Angles(0, (rng:NextNumber() - 0.5) * 0.35, 0)
-		part(Vector3.new(0.3, 0.12, len), cf, Color3.fromRGB(14, 12, 12))
-	end
-	for i = 1, 12 do
-		local a = (i / 12) * math.pi * 2 + rng:NextNumber()
-		local s = 0.5 + rng:NextNumber() * 0.7
-		local rock = part(
-			Vector3.new(s, s, s),
-			CFrame.new(pos + Vector3.new(math.cos(a) * 1.5, 0.8, math.sin(a) * 1.5))
-				* CFrame.Angles(rng:NextNumber() * 6, rng:NextNumber() * 6, 0),
-			Color3.fromRGB(70, 64, 60)
-		)
-		rock.Anchored = false
-		rock.CanCollide = true
-		rock.AssemblyLinearVelocity = Vector3.new(
-			math.cos(a) * (9 + rng:NextNumber() * 8),
-			12 + rng:NextNumber() * 8,
-			math.sin(a) * (9 + rng:NextNumber() * 8)
-		)
-		task.delay(0.5, function()
-			if rock.Parent then
-				rock.AssemblyLinearVelocity = Vector3.zero
-				rock.Anchored = true
-				rock.CanCollide = false
-			end
-		end)
-	end
-	for i = 1, 6 do
-		local a = (i / 6) * math.pi * 2
-		dust(pos + Vector3.new(math.cos(a) * radius * 0.8, 0.8, math.sin(a) * radius * 0.8), 1.1)
-	end
-	ring(pos + Vector3.new(0, 0.2, 0), radius * 1.6, Color3.fromRGB(230, 230, 235))
+	HitFx.Crater(pos, strength)
 	local me = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if involvesMe(model) or (me and (me.Position - pos).Magnitude < 40) then
-		shakeMag = math.max(shakeMag, 2.2)
+		shakeMag = math.max(shakeMag, 2.4)
 	end
-	task.delay(2.4, function()
-		for _, p in solid do
-			if p.Parent then
-				TweenService:Create(
-					p,
-					TweenInfo.new(0.7),
-					{ Transparency = 1, Position = p.Position - Vector3.new(0, 0.3, 0) }
-				):Play()
-			end
-		end
-	end)
 end
 
 handlers.Block = function(model: Model, pos: Vector3, strength: number)
-	burst(pos + Vector3.new(0, 1.5, 0), 0.3, Color3.fromRGB(120, 180, 255))
+	HitFx.Impact(pos + Vector3.new(0, 1.5, 0), nil, 0.3, Color3.fromRGB(150, 200, 255))
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if root then
 		sound(SFX.Block, root, 0.7, 0.8)
@@ -469,7 +302,8 @@ handlers.Block = function(model: Model, pos: Vector3, strength: number)
 end
 
 handlers.GuardBreak = function(model: Model, pos: Vector3)
-	burst(pos + Vector3.new(0, 1.5, 0), 1.5, Color3.fromRGB(255, 120, 80))
+	HitFx.Impact(pos + Vector3.new(0, 1.5, 0), nil, 1.8, Color3.fromRGB(255, 120, 80))
+	HitFx.Shockwave(pos - Vector3.new(0, 2.5, 0), 7)
 	stop(model, "Block")
 	play(model, "Stagger")
 	hitstop({ model }, 0.12)
@@ -539,23 +373,7 @@ end
 
 -- ───────────── ability presentation ─────────────
 function ring(pos: Vector3, radius: number, color: Color3)
-	local p = Instance.new("Part")
-	p.Shape = Enum.PartType.Cylinder
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanQuery = false
-	p.CanTouch = false
-	p.Material = Enum.Material.Neon
-	p.Color = color
-	p.Size = Vector3.new(0.4, 2, 2)
-	p.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.pi / 2)
-	p.Transparency = 0.2
-	p.Parent = Workspace
-	TweenService:Create(p, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.new(0.2, radius * 2, radius * 2),
-		Transparency = 1,
-	}):Play()
-	Debris:AddItem(p, 0.4)
+	HitFx.Shockwave(pos, radius, color)
 end
 
 local R15_PARTS = {

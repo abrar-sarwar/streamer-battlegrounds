@@ -45,12 +45,7 @@ local function new<T>(class: string, props: { [string]: any }, parent: Instance?
 end
 
 local function healthColor(f: number): Color3
-	local red, yellow, green =
-		Color3.fromRGB(225, 55, 55), Color3.fromRGB(240, 200, 60), Color3.fromRGB(70, 210, 100)
-	if f > 0.5 then
-		return yellow:Lerp(green, (f - 0.5) / 0.5)
-	end
-	return red:Lerp(yellow, f / 0.5)
+	return if f <= 0.3 then Color3.fromRGB(215, 45, 45) else Color3.fromRGB(240, 240, 240)
 end
 
 local gui = new("ScreenGui", {
@@ -78,8 +73,8 @@ local root = new("Frame", {
 	BackgroundTransparency = 1,
 }, gui) :: Frame
 
-local PANEL = Color3.fromRGB(16, 16, 20)
-local GOLD = Color3.fromRGB(255, 196, 72)
+local PANEL = Color3.fromRGB(0, 0, 0)
+local GOLD = Color3.fromRGB(236, 236, 236) -- neutral accent; red means awakened
 local HOT = Color3.fromRGB(255, 92, 72)
 
 local function bar(name: string, y: number, w: number, h: number): Frame
@@ -92,7 +87,6 @@ local function bar(name: string, y: number, w: number, h: number): Frame
 		BackgroundTransparency = 0.25,
 		BorderSizePixel = 0,
 	}, root) :: Frame
-	new("UICorner", { CornerRadius = UDim.new(0, 3) }, f)
 	return f
 end
 local function fill(parent: Frame, color: Color3, z: number): Frame
@@ -102,15 +96,14 @@ local function fill(parent: Frame, color: Color3, z: number): Frame
 		BorderSizePixel = 0,
 		ZIndex = z,
 	}, parent) :: Frame
-	new("UICorner", { CornerRadius = UDim.new(0, 3) }, f)
 	return f
 end
 local function label(props: { [string]: any }, parent: Instance): TextLabel
 	local t = new("TextLabel", {
 		BackgroundTransparency = 1,
-		Font = Enum.Font.GothamBold,
+		FontFace = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold),
 		TextColor3 = Color3.new(1, 1, 1),
-		TextSize = 11,
+		TextSize = 13,
 		TextStrokeTransparency = 0.6,
 		ZIndex = 6,
 	}, parent) :: any
@@ -139,16 +132,13 @@ local prompt = label({
 	TextColor3 = Color3.fromRGB(28, 18, 0),
 	TextStrokeTransparency = 1,
 	TextSize = 13,
-	Font = Enum.Font.GothamBlack,
-	Text = "PRESS G  -  AWAKEN",
+	Text = "[G]  AWAKEN",
 	Visible = false,
 }, root)
-new("UICorner", { CornerRadius = UDim.new(0, 5) }, prompt)
 local promptScale = new("UIScale", {}, prompt) :: UIScale
 
 local healthBack = bar("Health", 26, 360, 12)
-local healthTrail = fill(healthBack, Color3.fromRGB(255, 255, 255), 2)
-healthTrail.BackgroundTransparency = 0.4
+local healthTrail = fill(healthBack, Color3.fromRGB(190, 35, 35), 2)
 local healthFill = fill(healthBack, healthColor(1), 3)
 
 -- Ability slots
@@ -157,13 +147,13 @@ local slots: { { Frame: Frame, Name: TextLabel, Cool: Frame, Key: TextLabel, Acc
 for i = 1, 4 do
 	local f = new("Frame", {
 		Position = UDim2.fromOffset((i - 1) * 91, 45),
-		Size = UDim2.fromOffset(87, 64),
+		Size = UDim2.fromOffset(87, 58),
 		BackgroundColor3 = PANEL,
 		BackgroundTransparency = 0.25,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, root) :: Frame
-	new("UICorner", { CornerRadius = UDim.new(0, 6) }, f)
+	new("UIStroke", { Color = Color3.new(1, 1, 1), Transparency = 0.72, Thickness = 1 }, f)
 	local accent = new("Frame", {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.fromScale(0, 1),
@@ -207,16 +197,18 @@ for i = 1, 4 do
 	slots[i] = { Frame = f, Name = name, Cool = cool, Key = key, Accent = accent, Left = left }
 end
 
--- Keyboard hint (desktop only)
-label({
-	Position = UDim2.fromOffset(0, 112),
+-- Keyboard hint (desktop only), shown briefly so it does not clutter the screen
+local hint = label({
+	Position = UDim2.fromOffset(0, 107),
 	Size = UDim2.new(1, 0, 0, 14),
-	Font = Enum.Font.Gotham,
-	TextSize = 10,
+	TextSize = 11,
 	TextColor3 = Color3.fromRGB(190, 190, 198),
 	Text = "M1 attack    F block    Q dash (+ A/S/D)    SPACE on 4th hit: uppercut / downslam",
 	Visible = UserInputService.KeyboardEnabled,
 }, root)
+task.delay(20, function()
+	hint.Visible = false
+end)
 
 local readyCue = new("Sound", {
 	SoundId = "rbxasset://sounds/electronicpingshort.wav",
