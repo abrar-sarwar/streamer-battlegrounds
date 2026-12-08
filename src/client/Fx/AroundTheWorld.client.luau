@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+local SoundKit =
+	require(script.Parent:WaitForChild("Lib"):WaitForChild("SoundKit") :: ModuleScript) :: any
 
 local Clips = require(
 	ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Animation"):WaitForChild("Clips")
@@ -147,6 +149,7 @@ local function sound(id: string, parent: Instance, volume: number, pitch: number
 	s.Volume = volume
 	s.PlaybackSpeed = pitch
 	s.Parent = parent
+	SoundKit.Apply(s, "speed", id, volume)
 	s:Play()
 	Debris:AddItem(s, 2)
 end

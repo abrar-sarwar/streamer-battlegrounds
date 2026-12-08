@@ -9,6 +9,9 @@ local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Combat.Config)
 local player = Players.LocalPlayer
+local SoundKit = require(
+	script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("SoundKit") :: ModuleScript
+) :: any
 local HitFx = require(script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("HitFx"))
 
 local used = false
@@ -79,6 +82,7 @@ UserInputService.JumpRequest:Connect(function()
 		return
 	end
 	used = true
+	SoundKit.Play("jump", root)
 	local v = root.AssemblyLinearVelocity
 	root.AssemblyLinearVelocity = Vector3.new(v.X, Config.DoubleJump.Speed, v.Z)
 	HitFx.Shockwave(root.Position - Vector3.new(0, 2.8, 0), 5)

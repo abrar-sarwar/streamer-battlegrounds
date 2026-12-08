@@ -3,9 +3,9 @@
 -- after warm-up. Reads the local player's "FxScale" setting (0..1) to thin or disable the lines.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+local SoundKit = require(script.Parent:WaitForChild("SoundKit") :: ModuleScript) :: any
 
 local player = Players.LocalPlayer
 local DashFx = {}
@@ -107,18 +107,12 @@ function DashFx.Dust(pos: Vector3, dir: Vector3, count: number)
 end
 
 local function wind(root: BasePart, pitch: number)
-	local s = Instance.new("Sound")
-	s.SoundId = "rbxasset://sounds/swordlunge.wav" -- built-in placeholder until a licensed whoosh is chosen
-	s.Volume = 0.4
-	s.PlaybackSpeed = pitch
-	s.RollOffMaxDistance = 90
-	s.SoundGroup = SoundService:FindFirstChild("SFX") :: SoundGroup?
-	s.PlayOnRemove = false
-	s.Parent = root
-	s.Ended:Once(function()
-		s:Destroy()
-	end)
-	s:Play()
+	local v = root.CFrame:VectorToObjectSpace(root.AssemblyLinearVelocity)
+	local clip = if math.abs(v.X) > math.abs(v.Z)
+		then "dash_side"
+		elseif v.Z > 1 then "dash_back"
+		else "dash_forward"
+	SoundKit.Play(clip, root, 1, math.clamp(pitch, 0.9, 1.1))
 end
 
 -- Emits lines for `duration` seconds while `alive` stays true.

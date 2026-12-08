@@ -10,6 +10,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+local SoundKit =
+	require(script.Parent:WaitForChild("Lib"):WaitForChild("SoundKit") :: ModuleScript) :: any
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clips = require(Shared.Animation.Clips)
@@ -91,6 +93,7 @@ local function playSound(
 	s.RollOffMaxDistance = 160
 	s.Looped = looped == true
 	s.Parent = parent
+	SoundKit.Apply(s, "caseoh", name, vol)
 	s:Play()
 	if not looped then
 		Debris:AddItem(s, 4)

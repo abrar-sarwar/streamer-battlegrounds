@@ -218,10 +218,9 @@ task.delay(20, function()
 	hint.Visible = false
 end)
 
-local readyCue = new("Sound", {
-	SoundId = "rbxasset://sounds/electronicpingshort.wav",
-	Volume = 0.5,
-}, gui) :: Sound
+local SoundKit = require(
+	script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("SoundKit") :: ModuleScript
+) :: any
 local wasFull, wasAwakened = false, false
 
 -- Cooldown tracking (timing comes from the server; this is display only).
@@ -292,7 +291,7 @@ RunService.RenderStepped:Connect(function()
 	local full = uf >= 0.999 and not awakened and c:GetAttribute("State") ~= "Awakening"
 	prompt.Visible = full
 	if full and not wasFull then
-		readyCue:Play()
+		SoundKit.Play("ui_ult_ready")
 	end
 	wasFull = full
 	local still = player:GetAttribute("ReducedFlashing") == true

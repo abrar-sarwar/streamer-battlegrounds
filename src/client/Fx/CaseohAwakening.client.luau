@@ -18,6 +18,8 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+local SoundKit =
+	require(script.Parent:WaitForChild("Lib"):WaitForChild("SoundKit") :: ModuleScript) :: any
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clips = require(Shared:WaitForChild("Animation"):WaitForChild("Clips") :: ModuleScript) :: any
@@ -222,6 +224,7 @@ local function makeSound(
 	s.RollOffMinDistance = 14
 	s.RollOffMaxDistance = NEAR
 	s.Parent = parent
+	SoundKit.Apply(s, "caseoh", name, volMul)
 	s:Play()
 	return s, e.Volume
 end

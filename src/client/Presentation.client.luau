@@ -7,6 +7,9 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local CollectionService = game:GetService("CollectionService")
 local Workspace = game:GetService("Workspace")
+local SoundKit = require(
+	script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("SoundKit") :: ModuleScript
+) :: any
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clips = require(Shared.Animation.Clips)
@@ -125,25 +128,6 @@ end
 -- ───────────── effects (cheap, self-cleaning) ─────────────
 local dust = HitFx.Dust
 
-local function sound(id: string, parent: Instance, volume: number?, pitch: number?)
-	local s = Instance.new("Sound")
-	s.SoundId = id
-	s.Volume = volume or 0.6
-	s.PlaybackSpeed = pitch or 1
-	s.RollOffMaxDistance = 120
-	s.Parent = parent
-	s:Play()
-	Debris:AddItem(s, 2)
-end
--- Temporary built-in placeholders until licensed sounds are chosen (lihfolk-sfx).
-local SFX = {
-	Swing = "rbxasset://sounds/swordslash.wav",
-	Hit = "rbxasset://sounds/kerplunk.wav",
-	Heavy = "rbxasset://sounds/bass.wav",
-	Block = "rbxasset://sounds/clickfast.wav",
-	Dash = "rbxasset://sounds/swordlunge.wav",
-}
-
 -- Camera feedback: bounded, only for events involving the local player.
 local shakeMag = 0
 local SHAKE_CAP = 2.6
@@ -211,7 +195,7 @@ handlers.M1 = function(model: Model, idx: number, variant: string)
 	)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if root then
-		sound(SFX.Swing, root, 0.5, 0.9 + idx * 0.05)
+		SoundKit.Play(if idx == 4 then "m1_swing_heavy" else "m1_swing", root)
 	end
 end
 
@@ -236,7 +220,16 @@ handlers.Hit = function(
 	)
 	local root = victim:FindFirstChild("HumanoidRootPart")
 	if root then
-		sound(if heavy then SFX.Heavy else SFX.Hit, root, 0.7, if heavy then 1 else 1.2)
+		local clip = if kind == "Uppercut"
+			then "uppercut"
+			elseif kind == "Downslam" then "downslam"
+			elseif kind == "M1_4" then "m1_finisher"
+			elseif kind == "M1_1" then "m1_hit_1"
+			elseif kind == "M1_2" then "m1_hit_2"
+			elseif kind == "M1_3" then "m1_hit_3"
+			elseif heavy then "m1_finisher"
+			else "hit_light"
+		SoundKit.Play(clip, root)
 	end
 	stop(victim, "Block")
 	play(victim, if heavy then "Stagger" else "Flinch")
@@ -283,6 +276,7 @@ handlers.Hit = function(
 end
 
 handlers.Crater = function(model: Model, pos: Vector3, strength: number)
+	SoundKit.Play("ground_slam", pos)
 	HitFx.Crater(pos, strength)
 	local me = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if involvesMe(model) or (me and (me.Position - pos).Magnitude < 40) then
@@ -294,7 +288,7 @@ handlers.Block = function(model: Model, pos: Vector3, strength: number)
 	HitFx.Impact(pos + Vector3.new(0, 1.5, 0), nil, 0.3, Color3.fromRGB(150, 200, 255))
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if root then
-		sound(SFX.Block, root, 0.7, 0.8)
+		SoundKit.Play("block", root)
 	end
 	if involvesMe(model) then
 		shakeMag = math.max(shakeMag, 0.1 * (1 + strength))
@@ -311,8 +305,7 @@ handlers.Trade = function(a: Model, b: Model, pos: Vector3)
 	HitFx.Shockwave(pos - Vector3.new(0, 2.5, 0), 9)
 	local root = a:FindFirstChild("HumanoidRootPart")
 	if root then
-		sound(SFX.Heavy, root, 0.9, 1.2)
-		sound(SFX.Block, root, 0.9, 0.7)
+		SoundKit.Play("clash", root)
 	end
 	if involvesMe(a, b) then
 		ImpactFrame.Hit(1.6, if a == player.Character then b else a)
@@ -320,6 +313,10 @@ handlers.Trade = function(a: Model, b: Model, pos: Vector3)
 end
 
 handlers.GuardBreak = function(model: Model, pos: Vector3)
+	local guardRoot = model:FindFirstChild("HumanoidRootPart")
+	if guardRoot then
+		SoundKit.Play("guard_break", guardRoot)
+	end
 	HitFx.Impact(pos + Vector3.new(0, 1.5, 0), nil, 1.8, Color3.fromRGB(255, 120, 80))
 	HitFx.Shockwave(pos - Vector3.new(0, 2.5, 0), 7)
 	stop(model, "Block")
@@ -454,7 +451,7 @@ abilityFx.speed_blitz = function(model, stage)
 		stopAllActions(model)
 		play(model, "BlitzSet", 1, 0.1)
 		dust(floorPos, 1.0)
-		sound(SFX.Dash, root, 0.5, 0.7)
+		SoundKit.Play("speed_charge", root)
 		task.delay(0.43, function() -- rock back: loading
 			dust(root.Position - Vector3.new(0, 2.8, 0), 1.3)
 		end)
@@ -463,7 +460,7 @@ abilityFx.speed_blitz = function(model, stage)
 		play(model, "BlitzRun", 1, 0.08)
 		dust(floorPos, 2.2)
 		sprintDust(0.6)
-		sound(SFX.Dash, root, 0.9, 1.3)
+		SoundKit.Play("speed_whoosh", root)
 		task.spawn(function()
 			for _ = 1, 4 do
 				ghost(model, Color3.fromRGB(205, 225, 255))
@@ -472,35 +469,35 @@ abilityFx.speed_blitz = function(model, stage)
 		end)
 	elseif stage == "Trip" then
 		play(model, "BlitzTrip", 1, 0.04)
-		sound(SFX.Swing, root, 0.7, 1.1)
+		SoundKit.Play("m1_swing", root)
 	elseif stage == "Turn" then
 		stop(model, "BlitzTrip")
 		stop(model, "BlitzRun")
 		play(model, "BlitzTurn", 1, 0.05)
 		dust(floorPos, 2.4)
 		sprintDust(0.25)
-		sound(SFX.Dash, root, 0.7, 0.8)
+		SoundKit.Play("speed_whoosh", root, 0.8)
 	elseif stage == "Return" then
 		stop(model, "BlitzTurn")
 		play(model, "BlitzRun", 1, 0.06)
 		dust(floorPos, 1.8)
 		sprintDust(0.45)
-		sound(SFX.Dash, root, 0.8, 1.2)
+		SoundKit.Play("speed_whoosh", root)
 	elseif stage == "Punch" then
 		stop(model, "BlitzRun")
 		play(model, "BlitzPunchHeavy", 1, 0.04)
-		sound(SFX.Swing, root, 0.8, 0.7)
+		SoundKit.Play("m1_swing_heavy", root)
 	elseif stage == "Sui" then
 		stop(model, "BlitzRun")
 		play(model, "BlitzSui", 1, 0.05)
 		dust(floorPos, 2.2)
-		sound(SFX.Dash, root, 0.7, 0.8)
+		SoundKit.Play("speed_whoosh", root, 0.8)
 	elseif stage == "SuiLand" then
 		-- landing: ground ring, dust and the "SIUUU" text pop above his head
 		local ground = root.Position - Vector3.new(0, 2.8, 0)
 		ring(ground, 10, Color3.fromRGB(240, 240, 245))
 		dust(ground, 2.4)
-		sound("rbxasset://sounds/bass.wav", root, 0.9, 1.4)
+		SoundKit.Play("speed_boom", root)
 		if involvesMe(model) then
 			shakeMag = math.max(shakeMag, 1.0)
 		end
@@ -585,7 +582,7 @@ abilityFx.primal_bark = function(model, stage, n)
 		local i = n or 1
 		stop(model, "BarkLean")
 		play(model, if i == 3 then "BarkFinal" else "BarkShout", 1, 0.03)
-		sound("rbxasset://sounds/bass.wav", root, 0.5 + 0.2 * i, 0.9 + 0.2 * i)
+		SoundKit.Play("pulse", root, 0.7 + 0.2 * i, 0.9 + 0.15 * i)
 		local gold, red = Color3.fromRGB(235, 240, 255), Color3.fromRGB(255, 255, 255)
 		if i < 3 then
 			soundRing(head, look, 5 + 2 * i, if i == 1 then gold else red, 0.35)

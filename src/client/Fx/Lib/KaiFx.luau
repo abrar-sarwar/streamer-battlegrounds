@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+local SoundKit = require(script.Parent:WaitForChild("SoundKit") :: ModuleScript) :: any
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clips = require(Shared:WaitForChild("Animation"):WaitForChild("Clips") :: ModuleScript) :: any
@@ -169,6 +170,7 @@ function KaiFx.Sound(
 	s.RollOffMinDistance = 20
 	s.RollOffMaxDistance = 150
 	s.Parent = parent
+	SoundKit.Apply(s, "kai", SoundKit.KeyOf("kai", entry), volMul)
 	s:Play()
 	Debris:AddItem(s, life or 4)
 	if holder then

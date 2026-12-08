@@ -16,3 +16,4 @@ jobs:
       - run: rojo build -o build.rbxl
       - run: lune run tests/config.test.luau
       - run: lune run tests/joe.test.luau
+      - run: lune run tests/audio.test.luau

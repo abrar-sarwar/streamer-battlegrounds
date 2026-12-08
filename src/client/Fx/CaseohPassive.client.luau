@@ -7,6 +7,8 @@
 -- fighting the Animator/Motor6D owners); see report.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local SoundKit =
+	require(script.Parent:WaitForChild("Lib"):WaitForChild("SoundKit") :: ModuleScript) :: any
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -308,6 +310,7 @@ local function step(s: State)
 		snd.Volume = entry.Volume * STEP_VOL[idx]
 		snd.PlaybackSpeed = entry.Pitch * STEP_PITCH[idx] * (0.95 + math.random() * 0.1)
 		snd.TimePosition = 0
+		SoundKit.Apply(snd, "caseoh", if tier >= 1 then "FootstepHeavy" else "Footstep")
 		snd:Play()
 	end
 	local e = s.Emitter

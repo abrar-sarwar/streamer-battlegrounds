@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+local SoundKit = require(script.Parent:WaitForChild("SoundKit") :: ModuleScript) :: any
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Combat.Config)
@@ -434,6 +435,7 @@ function DebrisPool.Sound(
 	s.RollOffMaxDistance = 160
 	s.RollOffMinDistance = 20
 	s.Parent = parent
+	SoundKit.Apply(s, "caseoh", SoundKit.KeyOf("caseoh", entry), volumeMul)
 	s:Play()
 	local l = life or 4
 	Debris:AddItem(s, l)

@@ -16,6 +16,27 @@ local onOff = { "OFF", "ON" }
 
 Settings.Items = {
 	{
+		Key = "MasterVolume",
+		Label = "Master volume",
+		Default = 1,
+		Steps = percent,
+		Names = percentNames,
+	},
+	{
+		Key = "CombatVolume",
+		Label = "Combat sounds",
+		Default = 1,
+		Steps = percent,
+		Names = percentNames,
+	},
+	{
+		Key = "UiVolume",
+		Label = "Menu sounds",
+		Default = 0.75,
+		Steps = percent,
+		Names = percentNames,
+	},
+	{
 		Key = "SfxVolume",
 		Label = "Sound effects",
 		Default = 1,

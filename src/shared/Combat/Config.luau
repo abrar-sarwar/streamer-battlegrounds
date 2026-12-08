@@ -190,14 +190,14 @@ local Config = {
 			-- way he is facing (he can keep turning, so he really aims). Each tick fires BulletsPerTick bullets inside a
 			-- Spread-degree cone; the server resolves them as hitscan from the same seed the clients draw them with.
 			-- Two phases: Phase1Time of normal ammo, a ReloadTime pause where he stops and says RELOAD, then Phase2Time of
-			-- BIG ammo (bigger cone, bigger hit radius, much bigger tracers). Ability Hits = { phase 1 budget, phase 2 budget }.
+			-- BIG ammo (slightly wider cone, bigger hit radius, much bigger tracers). Ability Hits = { phase 1 budget, phase 2 budget }.
 			Phase1Time = 5.5,
 			ReloadTime = 1.4,
 			Phase2Time = 5,
 			BarrageTime = 10.5, -- total firing time (Phase1Time + Phase2Time)
 			BulletsPerTick = 14,
-			Spread = 75, -- degrees (half-angle, yaw): sprays the whole room
-			PitchSpread = 12, -- degrees up and down, kept flat so the wide spray does not go into floor or sky
+			Spread = 10, -- degrees (half-angle, yaw): a thick stream out of the barrel, not a fan
+			PitchSpread = 5, -- degrees up and down
 			BulletRange = 170,
 			BulletRadius = 5.5, -- hit radius around a victim's centre
 			BulletSpeed = 380, -- client tracer speed (cosmetic)
@@ -205,7 +205,7 @@ local Config = {
 			HitInterval = 0.33, -- a victim cannot take two barrage hits closer together than this
 			Big = {
 				BulletsPerTick = 12,
-				Spread = 90,
+				Spread = 14,
 				BulletRange = 190,
 				BulletRadius = 10,
 				TargetHits = 10, -- phase 2: 65 / 10 = 6.5 base per hit (phase 1 is 3.5 per hit)

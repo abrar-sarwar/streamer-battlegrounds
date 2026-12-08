@@ -5,6 +5,7 @@ local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
+local SoundKit = require(script.Parent:WaitForChild("SoundKit") :: ModuleScript) :: any
 
 local Audio = require(
 	ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Cosmetics"):WaitForChild("JoeAudio")
@@ -126,6 +127,7 @@ function JoeKeys.Sound(name: string, at: Vector3?, volumeScale: number?)
 		s.Parent = SoundService
 		Debris:AddItem(s, 4)
 	end
+	SoundKit.Apply(s, "joe", name, volumeScale)
 	s:Play()
 end
 

@@ -9,6 +9,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+local SoundKit =
+	require(script.Parent:WaitForChild("Lib"):WaitForChild("SoundKit") :: ModuleScript) :: any
 
 local Lib = script.Parent:WaitForChild("Lib")
 local ImpactFrame = require(Lib:WaitForChild("ImpactFrame") :: ModuleScript) :: any
@@ -241,6 +243,7 @@ local function pop(model: Model, root: BasePart, style: Style, id: string)
 	local pos = root.Position
 	local feet = pos - Vector3.new(0, 2.8, 0)
 	ImpactFrame.For(id).At(pos, 110, 2)
+	SoundKit.Play("ult_pop", pos)
 	HitFx.Burst(pos, style.Color, 2.5)
 	HitFx.Burst(feet + Vector3.new(0, 1, 0), style.Second, 2)
 	HitFx.Crater(feet, 2)
@@ -301,6 +304,18 @@ local function transform(model: Model)
 	local token = (running[model] or 0) + 1
 	running[model] = token
 	local build = aura(root, style, 1)
+	local length = if id == "cuffem" then 2.5 else 4 -- the riser's peak lands on the pop
+	task.delay(math.max(0, popTime - length), function()
+		if running[model] == token and model:GetAttribute("State") == "Awakening" then
+			local rise =
+				SoundKit.Play(if id == "cuffem" then "monster_build" else "ult_build", root)
+			if rise then
+				model:GetAttributeChangedSignal("State"):Once(function()
+					rise:Destroy() -- interrupted, or the transformation is over
+				end)
+			end
+		end
+	end)
 	task.spawn(function()
 		local started = os.clock()
 		local tick = 0

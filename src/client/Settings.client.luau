@@ -15,13 +15,12 @@ local playerGui = player:WaitForChild("PlayerGui")
 
 local values = Settings.Sanitize(nil)
 
-local function group(name: string): SoundGroup
-	local g = Instance.new("SoundGroup")
-	g.Name = name
-	g.Parent = SoundService
-	return g
-end
-local sfx, music, voice = group("SFX"), group("Music"), group("Voice")
+local SoundKit = require(
+	script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("SoundKit") :: ModuleScript
+) :: any
+local master, sfx = SoundKit.Group("Master"), SoundKit.Group("SFX")
+local music, voice = SoundKit.Group("Music"), SoundKit.Group("Voice")
+local combat, ui = SoundKit.Group("Combat"), SoundKit.Group("UI")
 
 -- Sounds are created all over the effect scripts: route each one by what it is.
 local function route(inst: Instance)
@@ -53,6 +52,9 @@ local function apply()
 		player:SetAttribute("FxScale", math.min(values.FxScale, 0.25))
 	end
 	player:SetAttribute("ReducedFlashing", values.ReducedFlash == 1)
+	master.Volume = values.MasterVolume
+	combat.Volume = values.CombatVolume
+	ui.Volume = values.UiVolume
 	sfx.Volume = values.SfxVolume
 	music.Volume = values.MusicVolume
 	voice.Volume = values.VoiceVolume
