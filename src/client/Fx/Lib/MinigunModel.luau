@@ -150,7 +150,7 @@ local parts: { Spec } = {
 	p(
 		false,
 		Vector3.new(0.34, 0.1, 0.12),
-		Vector3.new(-0.55, 0.35, 0.3),
+		Vector3.new(-0.55, 0.35, 0.9),
 		Color3.fromRGB(128, 132, 138),
 		Enum.Material.Metal,
 		false
@@ -158,7 +158,7 @@ local parts: { Spec } = {
 	p(
 		true,
 		Vector3.new(0.22, 0.22, 0.6),
-		Vector3.new(-0.68, 0.35, 0.3),
+		Vector3.new(-0.68, 0.35, 0.9),
 		Color3.fromRGB(24, 24, 27),
 		Enum.Material.SmoothPlastic,
 		false

@@ -182,7 +182,7 @@ local Config = {
 		},
 		-- Awakened moveset -------------------------------------------------------------------------------
 		Gun = {
-			Reveal = 0.9,
+			Reveal = 1.5, -- pulling the minigun off his back
 			Charge = 2.8, -- the buildup is the point of the move
 			AimLock = 0.9, -- aim is frozen for the last N seconds of the charge
 			Release = 0.22,

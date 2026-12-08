@@ -68,6 +68,21 @@ return function(h: { [string]: any }): { [string]: any }
 		LAL = { 95, 0, 0 },
 	}
 
+	-- Heavy gunner: feet wide, knees bent, right side drawn back and leaning away from the weight of the minigun.
+	-- The arms are driven to the gun's grips by IK; these angles are only what they blend from.
+	local HEAVY: { [string]: any } = {
+		py = -0.55,
+		hip = { 0, -14, 0 },
+		R = { 1.15, 0, 18 },
+		L = { -1.1, 0, 18 },
+		T = { 9, -16, 4 },
+		Hp = -4,
+		RA = { 15, 0, 28 },
+		RAL = { 70, 0, 0 },
+		LA = { 55, 0, 22 },
+		LAL = { 45, 0, 0 },
+	}
+
 	-- Merge override tables (later wins).
 	local function X(...: { [string]: any }): { [string]: any }
 		local out: { [string]: any } = {}
@@ -1603,49 +1618,43 @@ return function(h: { [string]: any }): { [string]: any }
 	})
 
 	-- ───────────────────────── awakened moves ─────────────────────────
-	-- I Got A Gun. Reveal: slow reach to the hip, draw, turn into the aim, plant, weapon arm out.
-	clips.GunReveal = clip(0.9, {
+	-- I Got A Gun. Reveal (Config Reveal seconds, matches the gun's DRAW keys): reach over the shoulder, haul the
+	-- minigun off his back, swing it round, then sink into the stance as it lands.
+	clips.GunReveal = clip(1.5, {
 		K(0, AWAKE, "Windup"),
 		K(
-			0.22,
-			X(AWAKE, {
-				py = -0.46,
-				hip = { 0, -8, 0 },
-				T = { -12, -16, 0 },
-				Hp = 12,
-				RA = { -8, 0, 38 },
-				RAL = { 42, 0, 0 },
-				LA = { 60, 0, -8 },
-			})
-		),
-		K(
-			0.4,
-			X(AWAKE, {
-				py = -0.46,
-				hip = { 0, -2, 0 },
-				T = { -12, -6, 0 },
-				RA = { 24, 0, 28 },
-				RAL = { 108, 0, 0 },
-			}),
+			0.27,
+			X(
+				AWAKE,
+				{ py = -0.5, T = { -18, -22, 0 }, Hp = 12, RA = { 165, 0, 20 }, RAL = { 90, 0, 0 } }
+			),
 			"Grab"
 		),
-		K(0.68, X(AIM, { RA = { 70, 0, 0 }, RAL = { 40, 0, 0 }, py = -0.44 })),
-		K(0.9, X(AIM, { pF = 0.14 }), "End"),
+		K(
+			0.63,
+			X(HEAVY, { py = -0.25, T = { 4, -48, -8 }, RA = { 110, 0, 55 }, LA = { 80, 0, 30 } })
+		),
+		K(
+			0.96,
+			X(
+				HEAVY,
+				{ py = -0.3, T = { 16, -10, 0 }, Hp = -10, RA = { 90, 0, 20 }, LA = { 95, 0, 10 } }
+			)
+		),
+		K(1.2, X(HEAVY, { py = -0.85, T = { -12, -16, 4 }, Hp = 10 })),
+		K(1.5, HEAVY, "End"),
 	})
 
-	-- Charge: an aiming loop; the tremor swells through each second (bounded so the loop stays seamless).
+	-- Charge: the braced stance, shaking harder through each second (bounded so the loop stays seamless).
 	clips.GunCharge = clip(
 		1.0,
 		loop(1.0, 16, function(p)
 			local ph = TAU * p
 			local swell = 0.6 + 0.4 * sin(pi * p) ^ 2
 			local t1, t2 = sin(ph * 7), sin(ph * 11 + 0.8)
-			return X(AIM, {
-				py = AIM.py - 0.02 * swell * t1,
-				T = { -10 + 0.8 * swell * t2, 26, 0.6 * swell * t1 },
-				RA = { 88 + 1.8 * swell * t1, 0, -4 + 1.2 * swell * t2 },
-				RAL = { 6, 0, 0 },
-				LA = { 62 + 1.2 * swell * t2, 0, -14 },
+			return X(HEAVY, {
+				py = HEAVY.py - 0.03 * swell * t1,
+				T = { 9 + 1.4 * swell * t2, -16, 4 + 1 * swell * t1 },
 			})
 		end),
 		true

@@ -16,6 +16,7 @@ local Clips = require(Shared.Animation.Clips)
 local Config = require(Shared.Combat.Config)
 local Audio = require(Shared.Cosmetics.CaseohAudio)
 local GunParts = require(script.Parent.Lib.MinigunModel)
+local HitFx = require(script.Parent.Lib.HitFx)
 local ImpactFrame = require(script.Parent.Lib.ImpactFrame)
 ImpactFrame = ImpactFrame.For("caseoh")
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
@@ -33,12 +34,23 @@ local COPPER = Color3.fromRGB(200, 110, 60)
 local SMOKE = Color3.fromRGB(150, 145, 140)
 -- The gun is carried by the body, not by a moving hand: HOLD is its place in HumanoidRootPart space (right hip,
 -- barrel forward) and both arms reach to its grips with IK.
-local HOLD = CFrame.new(0.35, -0.5, -1.48)
-local HOLD_HIDDEN = CFrame.new(1.8, -1.2, 0.6) * CFrame.Angles(math.rad(-55), 0, 0)
-local RIGHT_GRIP = Vector3.new(0, -0.1, 1.97) -- spade grip at the back
-local LEFT_GRIP = Vector3.new(-0.68, 0.35, 0.3) -- side foregrip
-local MUZZLE = Vector3.new(0, 0, -4.05)
-local EJECT = Vector3.new(0.5, 0.15, 0.2)
+local SCALE = 1.5 -- the model is built this much larger than its part list: a huge gun
+local HOLD = CFrame.new(0.8, -0.6, -2.4)
+local RIGHT_GRIP = Vector3.new(0, -0.1, 1.97) * SCALE -- spade grip at the back
+local LEFT_GRIP = Vector3.new(-0.68, 0.35, 0.9) * SCALE -- side foregrip
+local MUZZLE = Vector3.new(0, 0, -4.05) * SCALE
+local EJECT = Vector3.new(0.5, 0.15, 0.2) * SCALE
+-- Pull-out: off his back, swung out to the side, heaved up in front, then dropped into the hip hold.
+-- { fraction of Config Reveal, gun CFrame in HumanoidRootPart space }
+local DRAW: { { any } } = {
+	{ 0, CFrame.new(0.4, 0.6, 2) * CFrame.Angles(math.rad(95), 0, math.rad(20)) },
+	{ 0.18, CFrame.new(0.8, 1.6, 2) * CFrame.Angles(math.rad(100), 0, 0) },
+	{ 0.42, CFrame.new(3.2, 1.8, 0) * CFrame.Angles(math.rad(65), math.rad(-35), math.rad(-25)) },
+	{ 0.64, CFrame.new(1.6, 1.4, -2.6) * CFrame.Angles(math.rad(28), math.rad(-8), 0) },
+	{ 0.8, HOLD * CFrame.new(0, -0.55, 0.2) * CFrame.Angles(math.rad(-12), 0, 0) },
+	{ 0.9, HOLD * CFrame.new(0, 0.1, 0) * CFrame.Angles(math.rad(3), 0, 0) },
+	{ 1, HOLD },
+}
 
 -- ───────────── helpers ─────────────
 local function reducedShake(): boolean
@@ -336,14 +348,15 @@ local function buildWeapon(run: Run, root: BasePart)
 		p.Parent = weapon
 		return p, w
 	end
-	local handle, weld = anchorPart("Handle", HOLD_HIDDEN, root)
-	local spinBase = CFrame.new(0, 0, -2.35)
+	local handle, weld = anchorPart("Handle", DRAW[1][2], root)
+	local spinBase = CFrame.new(Vector3.new(0, 0, -2.35) * SCALE)
 	local spin, spinWeld = anchorPart("Spin", spinBase, handle)
 	for _, spec in GunParts do
-		local size, turn = spec.Size, CFrame.identity
+		local size, turn = spec.Size * SCALE, CFrame.identity
 		if spec.Cylinder then -- Roblox cylinders lie along X; the model's lie along Z
 			size, turn =
-				Vector3.new(spec.Size.Z, spec.Size.X, spec.Size.Y), CFrame.Angles(0, math.pi / 2, 0)
+				Vector3.new(spec.Size.Z, spec.Size.X, spec.Size.Y) * SCALE,
+				CFrame.Angles(0, math.pi / 2, 0)
 		end
 		local p = newPart(
 			size,
@@ -352,9 +365,9 @@ local function buildWeapon(run: Run, root: BasePart)
 			if spec.Cylinder then Enum.PartType.Cylinder else Enum.PartType.Block
 		)
 		if spec.Spins then
-			weldPart(weapon, spin, p, CFrame.new(spec.Offset - spinBase.Position) * turn)
+			weldPart(weapon, spin, p, CFrame.new(spec.Offset * SCALE - spinBase.Position) * turn)
 		else
-			weldPart(weapon, handle, p, CFrame.new(spec.Offset) * turn)
+			weldPart(weapon, handle, p, CFrame.new(spec.Offset * SCALE) * turn)
 		end
 	end
 	run.Spin = spinWeld
@@ -398,18 +411,41 @@ local function buildWeapon(run: Run, root: BasePart)
 			ik.Parent = hum
 			table.insert(run.Objects, ik)
 			table.insert(run.Objects, pole)
-			TweenService:Create(ik, TweenInfo.new(cfg.Reveal), { Weight = 1 }):Play()
+			TweenService:Create(ik, TweenInfo.new(0.2), { Weight = 1 }):Play()
 		end
 	end
 	run.Weapon = weapon
 	run.Handle = handle
 	run.Weld = weld
 	run.Light = light
-	TweenService:Create(
-		weld,
-		TweenInfo.new(cfg.Reveal, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{ C0 = HOLD }
-	):Play()
+	local started = os.clock()
+	local landed = false
+	local conn: RBXScriptConnection
+	conn = RunService.RenderStepped:Connect(function()
+		if runs[run.Model] ~= run or not weld.Parent then
+			conn:Disconnect()
+			return
+		end
+		local u = math.min((os.clock() - started) / cfg.Reveal, 1)
+		for k = 2, #DRAW do
+			local from, to = DRAW[k - 1], DRAW[k]
+			if u <= to[1] then
+				local t = (u - from[1]) / (to[1] - from[1])
+				weld.C0 = (from[2] :: CFrame):Lerp(to[2], t * t * (3 - 2 * t))
+				break
+			end
+		end
+		if u >= 0.8 and not landed then -- the weight hits his arms
+			landed = true
+			playSound("GunFire", handle, 0.8, 0.45)
+			HitFx.Dust(root.Position - Vector3.new(0, 2.8, 0), 1.4)
+			shake(root.Position, 2.2)
+		end
+		if u >= 1 then
+			weld.C0 = HOLD
+			conn:Disconnect()
+		end
+	end)
 end
 
 local function startRun(model: Model): Run?
@@ -609,11 +645,11 @@ local function stepFx(now: number)
 			local dir = (e.B - e.A).Unit
 			local travel = (e.B - e.A).Magnitude * u
 			-- a brass slug with a copper nose and a short thin wake behind it
-			local length, width, back = 0.9, 0.32, 0
+			local length, width, back = 2, 0.72, 0
 			if e.Kind == "tip" then
-				length, width, back = 0.35, 0.22, -0.6
+				length, width, back = 0.8, 0.5, -1.35
 			elseif e.Kind == "streak" then
-				length, width, back = 3, 0.07, 2
+				length, width, back = 5, 0.16, 3.5
 			end
 			local pos = e.A + dir * (travel - back * e.Scale)
 			if e.Kind == "streak" then
@@ -628,7 +664,7 @@ local function stepFx(now: number)
 		elseif e.Kind == "casing" then
 			local t = u * e.Dur
 			local pos = e.A + e.B * t + Vector3.new(0, -40 * t * t, 0)
-			p.Size = Vector3.new(0.4, 0.14, 0.14) * e.Scale
+			p.Size = Vector3.new(1, 0.36, 0.36) * e.Scale
 			p.CFrame = CFrame.new(pos) * CFrame.Angles(t * 17, t * 11, t * 23)
 			p.Transparency = 0
 		elseif e.Kind == "flash" then
@@ -731,7 +767,7 @@ local function burst(model: Model, origin: Vector3, base: Vector3, seed: number,
 		local side = handle.CFrame.RightVector * (6 + math.random() * 4)
 		local out = side + Vector3.new(0, 7 + math.random() * 4, 0)
 		local port = handle.CFrame:PointToWorldSpace(EJECT)
-		spawnFx("casing", port, out, 0.55, BRASS, Enum.PartType.Cylinder, false)
+		spawnFx("casing", port, out, 0.8, BRASS, Enum.PartType.Cylinder, false)
 	end
 	if run and run.Light then
 		run.Light.Brightness = 2 + math.random() * 2
