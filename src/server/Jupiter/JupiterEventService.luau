@@ -837,6 +837,13 @@ end
 
 -- ───────────────────────────── lifecycle ─────────────────────────────
 
+-- Studio dev panel entry: runs one "/jupiter ..." command line as `player` (DevTools only connects in Studio).
+function JupiterEventService.RunDev(player: Player, line: string)
+	if RunService:IsStudio() and type(line) == "string" and #line < 60 then
+		onChatted(player, line)
+	end
+end
+
 function JupiterEventService.Start()
 	if started then
 		return

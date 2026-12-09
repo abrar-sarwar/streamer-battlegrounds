@@ -21,6 +21,8 @@ local Cine =
 	require(script.Parent:WaitForChild("Lib"):WaitForChild("JupiterCine") :: ModuleScript) :: any
 local JoeLook =
 	require(script.Parent:WaitForChild("Lib"):WaitForChild("JoeLook") :: ModuleScript) :: any
+local JoeKeys =
+	require(script.Parent:WaitForChild("Lib"):WaitForChild("JoeKeys") :: ModuleScript) :: any -- Joe's key sounds
 local folder = ReplicatedStorage:WaitForChild("JupiterRemotes")
 local fx = folder:WaitForChild("Fx") :: RemoteEvent
 local event = folder:WaitForChild("Event") :: RemoteEvent
@@ -417,16 +419,20 @@ fx.OnClientEvent:Connect(function(kind: string, cue: any, a: any, b: any, c: any
 		say(a, b, c)
 	elseif cue == "KeysFall" then
 		burst(a, GOLD, 90, 30, 3)
+		JoeKeys.Sound("KeyRattle", a, 1.2)
 	elseif cue == "Letter" then
 		burst(b, GOLD, 40, 25, 2)
+		JoeKeys.Sound("KeyImpact", b, 0.8)
 	elseif cue == "Silence" then
 		tint(Color3.fromRGB(150, 150, 160), -0.25, 2)
 	elseif cue == "KeyLanded" then
 		burst(a, GOLD, 40, 30, 2)
+		JoeKeys.Sound("KeyImpact", a, 1.2)
 		white.BackgroundTransparency = 0.85
 		TweenService:Create(white, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
 	elseif cue == "JoeAppears" then
 		if typeof(a) == "Instance" and a:IsA("Model") then
+			JoeKeys.Sound("KeyBoom", a:GetPivot().Position, 1)
 			joeAppears(a)
 		end
 	elseif cue == "Distort" then

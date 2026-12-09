@@ -107,6 +107,8 @@ function Props.key(
 		Enum.Material.Metal,
 		o
 	)
+	m:SetAttribute("KeyScale", scale)
+	CollectionService:AddTag(m, "JupiterKey") -- clients dress these with Joe's key model (JupiterKeys.client)
 	m.Parent = parent
 	return m
 end

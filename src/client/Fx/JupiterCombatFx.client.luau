@@ -12,6 +12,8 @@ local Debris = game:GetService("Debris")
 local folder = ReplicatedStorage:WaitForChild("JupiterRemotes")
 local fx = folder:WaitForChild("Fx") :: RemoteEvent
 local player = Players.LocalPlayer
+local JoeKeys =
+	require(script.Parent:WaitForChild("Lib"):WaitForChild("JoeKeys") :: ModuleScript) :: any -- the bolts are Joe's keys
 
 local MAX_TELEGRAPHS = 28
 local MAX_BOLTS = 24
@@ -115,7 +117,15 @@ local function telegraph(
 end
 
 -- ───────────── projectiles ─────────────
-type Bolt = { Part: Part, Origin: Vector3, Dir: Vector3, Speed: number, Born: number, Life: number }
+type Bolt = {
+	Part: Part,
+	Origin: Vector3,
+	Dir: Vector3,
+	Speed: number,
+	Born: number,
+	Life: number,
+	Key: Model?,
+}
 local bolts: { [number]: Bolt } = {}
 local boltCount = 0
 
@@ -125,6 +135,9 @@ local function projectile(id: number, origin: Vector3, dir: Vector3, speed: numb
 	end
 	boltCount += 1
 	local p = part({ Size = Vector3.new(1.1, 1.1, 5), Color = GOLD })
+	p.Transparency = 1 -- carries the trail; the visible bolt is Joe's key riding on it
+	local key = JoeKeys.GetStatic(2.2, root) :: Model
+	JoeKeys.Sound("KeyLaunch", origin, 0.7)
 	local a0 = Instance.new("Attachment")
 	a0.Position = Vector3.new(0, 0, -2.5)
 	a0.Parent = p
@@ -145,6 +158,7 @@ local function projectile(id: number, origin: Vector3, dir: Vector3, speed: numb
 		Speed = speed,
 		Born = Workspace:GetServerTimeNow(),
 		Life = life,
+		Key = key,
 	}
 end
 
@@ -153,14 +167,22 @@ RunService.RenderStepped:Connect(function()
 	for id, b in bolts do
 		local age = t - b.Born
 		if age >= b.Life then
+			JoeKeys.Sound("KeyImpact", b.Part.Position, 0.5)
 			b.Part:Destroy()
+			if b.Key then
+				JoeKeys.Release(b.Key)
+			end
 			bolts[id] = nil
 			boltCount -= 1
 		else
-			b.Part.CFrame = CFrame.lookAt(
+			local cf = CFrame.lookAt(
 				b.Origin + b.Dir * (b.Speed * math.max(0, age)),
 				b.Origin + b.Dir * (b.Speed * age + 1)
 			)
+			b.Part.CFrame = cf
+			if b.Key then
+				b.Key:PivotTo(cf)
+			end
 		end
 	end
 end)

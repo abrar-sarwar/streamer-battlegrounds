@@ -16,8 +16,10 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Jupiter"):WaitForChild("JupiterEventConfig"))
 local BossRules = require(Shared:WaitForChild("Jupiter"):WaitForChild("BossRules"))
-local Cine =
-	require(script.Parent:WaitForChild("Lib"):WaitForChild("JupiterCine") :: ModuleScript) :: any
+local Lib = script.Parent:WaitForChild("Lib")
+local Cine = require(Lib:WaitForChild("JupiterCine") :: ModuleScript) :: any
+-- every key here is Joe's key, with his sounds
+local JoeKeys = require(Lib:WaitForChild("JoeKeys") :: ModuleScript) :: any
 local folder = ReplicatedStorage:WaitForChild("JupiterRemotes")
 local fx = folder:WaitForChild("Fx") :: RemoteEvent
 local player = Players.LocalPlayer
@@ -327,21 +329,9 @@ local function crater(pos: Vector3, radius: number)
 	TweenService:Create(l, TweenInfo.new(0.5), { Brightness = 0 }):Play()
 end
 
-local function keyShape(parent: Instance, cf: CFrame, scale: number): Part
-	local shaft = part({ Size = Vector3.new(0.9, 0.9, 9) * scale, CFrame = cf })
-	shaft.Parent = parent
-	local bow = part({
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.7, 4, 4) * scale,
-		CFrame = cf * CFrame.new(0, 0, -5.5 * scale) * CFrame.Angles(0, math.rad(90), 0),
-	})
-	bow.Parent = parent
-	local w = Instance.new("WeldConstraint")
-	w.Part0, w.Part1 = shaft, bow
-	w.Parent = bow
-	shaft.Anchored, bow.Anchored = true, true
-	w:Destroy()
-	return shaft
+-- Joe's key hangs tip-down, turning about the vertical axis (its tip is -Z, so lie it down -90 degrees about X)
+local function keyPose(at: Vector3, spin: number): CFrame
+	return CFrame.new(at) * CFrame.Angles(0, spin, 0) * CFrame.Angles(math.rad(-90), 0, 0)
 end
 
 -- keys gather high above, hover rotating, then strike one after another (times match the server's impacts)
@@ -353,14 +343,14 @@ local function keyRain(points: { Vector3 }, interval: number, kind: string)
 	local keys: { { Model: Model, Pos: Vector3, Spin: number } } = {}
 	for i = 1, count do
 		local p = points[i]
-		local m = Instance.new("Model")
+		local m = JoeKeys.GetStatic(scale * 4.1, root) :: Model
 		m.Name = "RainKey"
-		m.Parent = root
 		local hover = p + Vector3.new(0, 150 + (i % 5) * 12, 0)
-		local pivot = CFrame.new(hover) * CFrame.Angles(math.rad(90), 0, 0)
-		keyShape(m, pivot, scale)
-		m.PrimaryPart = m:FindFirstChildOfClass("Part")
+		m:PivotTo(keyPose(hover, 0))
 		table.insert(keys, { Model = m, Pos = p, Spin = math.random() * 6 })
+	end
+	if points[1] then
+		JoeKeys.Sound("KeyRattle", points[1] + Vector3.new(0, 40, 0), 1) -- the keys gather overhead
 	end
 	task.spawn(function()
 		-- gather: rotate in place until it is each key's turn to fall
@@ -369,10 +359,7 @@ local function keyRain(points: { Vector3 }, interval: number, kind: string)
 				if k.Model.Parent then
 					local p = k.Pos
 					local hover = p + Vector3.new(0, 150 + (i % 5) * 12, 0)
-					k.Model:PivotTo(
-						CFrame.new(hover)
-							* CFrame.Angles(math.rad(90), 0, (os.clock() - t0) * 3 + k.Spin)
-					)
+					k.Model:PivotTo(keyPose(hover, (os.clock() - t0) * 3 + k.Spin))
 				end
 			end
 			task.wait(1 / 30)
@@ -384,12 +371,11 @@ local function keyRain(points: { Vector3 }, interval: number, kind: string)
 				end
 				local from = k.Model:GetPivot().Position
 				for s = 1, 6 do
-					k.Model:PivotTo(
-						CFrame.new(from:Lerp(k.Pos, s / 6)) * CFrame.Angles(math.rad(90), 0, 0)
-					)
+					k.Model:PivotTo(keyPose(from:Lerp(k.Pos, s / 6), k.Spin))
 					task.wait(0.03)
 				end
-				k.Model:Destroy()
+				JoeKeys.Release(k.Model)
+				JoeKeys.Sound("KeyImpact", k.Pos, if kind == "orbital" then 1.4 else 0.9)
 				if kind == "orbital" then
 					crater(k.Pos, 18)
 				else
