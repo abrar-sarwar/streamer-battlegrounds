@@ -277,7 +277,7 @@ local function getTemplate(def: Def, elite: boolean): Model?
 	end
 	model.Name = def.Name
 	dress(model, def, elite)
-	model:ScaleTo(def.Scale)
+	-- scaled after parenting (clones): ScaleTo on an unparented model is applied a second time on parenting
 	templates[key] = model
 	return model
 end
@@ -330,6 +330,7 @@ function KeyInfectedService.Spawn(
 	local model = template:Clone()
 	model:PivotTo(CFrame.new(pos + Vector3.new(0, -7, 0)))
 	model.Parent = ensureFolder()
+	model:ScaleTo(def.Scale)
 	local hum = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.RequiresNeck = false
@@ -970,6 +971,7 @@ function KeyInfectedService.SpawnFrozen(variant: string, pos: Vector3, lookAt: V
 	end
 	model:PivotTo(CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z)))
 	model.Parent = ensureFolder()
+	model:ScaleTo(def.Scale)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") and d.Name == "HumanoidRootPart" then
 			d.Anchored = true

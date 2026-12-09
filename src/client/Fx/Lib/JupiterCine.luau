@@ -30,7 +30,31 @@ function Cine.IsActive(): boolean
 	return active
 end
 
-local function hideCharacter(_: boolean) end
+-- the dev/test panels draw over cinematics: hide them for the shot and put them back after
+local HIDE = { "DevPanel", "CharacterSelect", "SettingsMenu", "CombatHud", "Chat" }
+local hidden: { ScreenGui } = {}
+local function hideCharacter(on: boolean)
+	if on then
+		local pg = player:FindFirstChildOfClass("PlayerGui")
+		if not pg then
+			return
+		end
+		for _, name in HIDE do
+			local g = pg:FindFirstChild(name)
+			if g and g:IsA("ScreenGui") and g.Enabled then
+				g.Enabled = false
+				table.insert(hidden, g)
+			end
+		end
+	else
+		for _, g in hidden do
+			if g.Parent then
+				g.Enabled = true
+			end
+		end
+		table.clear(hidden)
+	end
+end
 
 function Cine.End()
 	if conn then
@@ -73,6 +97,7 @@ function Cine.Shot(fn: ShotFn, maxSeconds: number?, blend: number?)
 		savedSubject = cam.CameraSubject
 		cam.CameraType = Enum.CameraType.Scriptable
 		lastCf = cam.CFrame
+		hideCharacter(true)
 	end
 	shotFn = fn
 	shotStart = os.clock()

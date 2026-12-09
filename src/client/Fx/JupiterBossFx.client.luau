@@ -682,7 +682,9 @@ local function intro(startServerTime: number, seconds: number)
 			local p = if head
 				then head.Position
 				else boss:GetPivot().Position + Vector3.new(0, 28, 0)
-			return CFrame.lookAt(p + Vector3.new(10, 2, -22), p), 40
+			local look = boss:GetPivot().LookVector
+			look = Vector3.new(look.X, 0, look.Z).Unit
+			return CFrame.lookAt(p + look * 78 + Vector3.new(14, 4, 0), p), 34
 		end
 		local p = if boss then boss:GetPivot().Position else cathedral
 		return CFrame.lookAt(p + Vector3.new(-40, 22, 150), p + Vector3.new(0, 18, 0)), 66

@@ -79,8 +79,10 @@ end
 -- ───────────── model ─────────────
 
 local function weld(body: BasePart, instance: Instance)
-	for _, d in instance:GetDescendants() do
-		if d:IsA("BasePart") then
+	local parts = instance:GetDescendants()
+	table.insert(parts, instance) -- the instance itself too (GetDescendants excludes it)
+	for _, d in parts do
+		if d:IsA("BasePart") and d ~= body then
 			d.Anchored = false
 			d.Massless = true
 			d.CanCollide = false
@@ -138,6 +140,7 @@ local function spinner(
 		{ Transparency = 1, Deco = true }
 	)
 	hub.Massless = true
+	hub.Anchored = false -- an anchored hub would pin the whole boss assembly in place
 	local mo = Instance.new("Motor6D")
 	mo.Name = name .. "Motor"
 	mo.Part0 = body
@@ -324,17 +327,24 @@ local function buildModel(): Model?
 	end
 	-- the supernatural ring of keys behind his back + two orbit rings of keys
 	local ring = spinner(m, torso, "KeyRingHub", CFrame.new(0, 0.6, 3.4), "Z", 18)
-	local halo = Props.part(
-		m,
-		"RingHalo",
-		Vector3.new(0.35, 10, 10),
-		ring.CFrame * CFrame.Angles(0, math.rad(90), 0),
-		Props.GOLD,
-		nil,
-		{ Shape = Enum.PartType.Cylinder, Neon = true, Deco = true }
-	)
-	halo.Transparency = 0.3
-	weld(ring, halo)
+	for i = 1, 28 do
+		-- a thin ring of glowing segments (a solid disc read as a giant gold dartboard)
+		local a = (i / 28) * math.pi * 2
+		local seg = Props.part(
+			m,
+			"RingHalo",
+			Vector3.new(0.3, 0.3, 2.1),
+			ring.CFrame
+				* CFrame.new(math.cos(a) * 5.1, math.sin(a) * 5.1, 0)
+				* CFrame.Angles(0, 0, a),
+			Props.GOLD,
+			nil,
+			{ Neon = true, Deco = true }
+		)
+		local at = Vector3.new(math.cos(a) * 5.1, math.sin(a) * 5.1, 0)
+		seg.CFrame = ring.CFrame * CFrame.lookAt(at, at + Vector3.new(-math.sin(a), math.cos(a), 0))
+		weld(ring, seg)
+	end
 	for i = 1, 14 do
 		local a = (i / 14) * math.pi * 2
 		local k = Props.key(
@@ -397,8 +407,7 @@ local function buildModel(): Model?
 	dust.Speed = NumberRange.new(1, 3)
 	dust.LightEmission = 1
 	dust.Parent = torso
-	m:ScaleTo(B.Scale)
-	return m
+	return m -- scaled in Spawn once parented (ScaleTo on an unparented model is applied twice)
 end
 
 -- ───────────── poses (Motor6D.Transform) ─────────────
@@ -1174,8 +1183,9 @@ function MateoBossService.Spawn(participants: number): boolean
 	end
 	model = m
 	local back = World.ArenaCenter + Vector3.new(0, 0, -250)
-	m:PivotTo(CFrame.new(back + Vector3.new(0, 16, 0)) * CFrame.Angles(0, 0, 0))
+	m:PivotTo(CFrame.new(back + Vector3.new(0, 16, 0)) * CFrame.Angles(0, math.pi, 0)) -- faces the arena (+Z)
 	m.Parent = Workspace
+	m:ScaleTo(B.Scale)
 	local hum = m:FindFirstChildOfClass("Humanoid") :: Humanoid
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.RequiresNeck = false

@@ -540,6 +540,15 @@ local function run(id: number)
 	}
 	local sctx: Story.Context = { Running = ctx.Running, Participants = participantList }
 	reviveAll()
+	-- the fight is at the Cathedral, 900+ studs from the landing: bring everyone to the arena rim first
+	local slot = 0
+	for p, info in participants do
+		slot += 1
+		if rootOf(p) and not spectators[p] then
+			moveTo(p, World.ArenaEntryCFrame(slot))
+		end
+		info.Index = slot
+	end
 	Story.Hold(sctx, true) -- everyone is safe (Protected) during the entrance
 	local entered = Boss.Entrance(bctx)
 	Story.Hold(sctx, false)

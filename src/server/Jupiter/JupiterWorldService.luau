@@ -847,6 +847,14 @@ function JupiterWorldService.LandingCFrame(index: number): CFrame
 	return CFrame.lookAt(pos, O + Vector3.new(0, 5, -200))
 end
 
+-- Where participant `index` stands for the boss entrance: the southern rim of the arena, facing the Cathedral.
+function JupiterWorldService.ArenaEntryCFrame(index: number): CFrame
+	local col = (index - 1) % 6
+	local row = math.floor((index - 1) / 6)
+	local pos = JupiterWorldService.ArenaCenter + Vector3.new((col - 2.5) * 7, 5, 150 + row * 7)
+	return CFrame.lookAt(pos, JupiterWorldService.ArenaCenter + Vector3.new(0, 5, -250))
+end
+
 function JupiterWorldService.FloorY(): number
 	return O.Y - Config.Safety.BoundsFloorBelowOrigin
 end
