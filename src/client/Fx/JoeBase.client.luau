@@ -780,12 +780,7 @@ local function addLook(model: Model, awakened: boolean)
 	local function add(inst: Instance)
 		table.insert(look.Extras, inst)
 	end
-	-- casual look: a plain lowered hood
-	local hood =
-		part(Vector3.new(torso.Size.X * 0.7, 0.55, 0.55), Color3.fromRGB(44, 46, 54), 0, model)
-	hood.Material = Enum.Material.Fabric
-	weld(torso, hood, CFrame.new(0, torso.Size.Y / 2 - 0.1, torso.Size.Z / 2 + 0.15))
-	add(hood)
+	-- the everyday costume (hair, clothes, cape) comes from JoeLook, applied by JoeAwakening
 	if not awakened then
 		return
 	end
