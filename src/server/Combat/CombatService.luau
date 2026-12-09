@@ -62,6 +62,9 @@ export type Entity = {
 	Dev: { NoCooldowns: boolean, PassiveEnabled: boolean },
 	Brain: any?, -- dummy AI state (Dummies.luau)
 	Published: { [string]: any },
+	BaseSpeed: number?, -- walk speed override for server-driven enemies (nil = the player walk speed)
+	HitReach: number?, -- giant targets: horizontal body radius subtracted from the distance in QueryBox (bosses)
+	Heavy: boolean?, -- poise: hits still deal damage but never stun, ragdoll, guard-break-stun or push (bosses, brutes)
 	Protected: boolean, -- exclusive cinematic: no outside hits, pushes, state changes or hitbox contact
 }
 
@@ -258,7 +261,7 @@ end
 local function applySpeed(ent: Entity)
 	local h = ent.Humanoid
 	local s = ent.State
-	local speed = Config.Movement.WalkSpeed
+	local speed = ent.BaseSpeed or Config.Movement.WalkSpeed -- BaseSpeed: server-driven enemies (Jupiter)
 	if
 		not ent.Alive
 		or s == "Stunned"
@@ -608,7 +611,7 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 		fx("Block", target.Model, target.Root.Position + dir * -1.5, strength)
 		return result
 	end
-	if r.GuardBroken then
+	if r.GuardBroken and not target.Heavy then
 		setState(target, "Stunned", Config.Block.BreakStun)
 		fx("GuardBreak", target.Model, target.Root.Position)
 	end
@@ -640,25 +643,29 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 		return result
 	end
 
-	-- Reactions (a guard break already stunned the target).
-	if spec.Ragdoll and spec.Ragdoll > 0 then
-		local granted = ComboGuard.Request(target.Chain, t, spec.Ragdoll)
+	-- Reactions (a guard break already stunned the target). Heavy targets take damage only.
+	local sRagdoll, sHitstun, sVelocity = spec.Ragdoll, spec.Hitstun, spec.Velocity
+	if target.Heavy then
+		sRagdoll, sHitstun, sVelocity = nil, nil, nil
+	end
+	if sRagdoll and sRagdoll > 0 then
+		local granted = ComboGuard.Request(target.Chain, t, sRagdoll)
 		if granted > 0 then
 			setState(target, "Ragdolled", granted)
 		end
 	elseif
-		spec.Hitstun
-		and spec.Hitstun > 0
+		sHitstun
+		and sHitstun > 0
 		and not r.GuardBroken
 		and target.State ~= "Ragdolled" -- a light hit never stands a knocked-down fighter back up
 	then
-		local granted = ComboGuard.Request(target.Chain, t, spec.Hitstun)
+		local granted = ComboGuard.Request(target.Chain, t, sHitstun)
 		if granted > 0 then
 			setState(target, "Stunned", granted)
 		end
 	end
 	local slam = target.State == "Ragdolled"
-		and (spec.Slam == true or (spec.Velocity ~= nil and spec.Velocity.Y < 0))
+		and (spec.Slam == true or (sVelocity ~= nil and sVelocity.Y < 0))
 	if slam then
 		pinVictim(target)
 		if spec.Crater then
@@ -670,8 +677,8 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 				strength
 			)
 		end
-	elseif spec.Velocity then
-		CombatService.Push(target, spec.Velocity, spec.PushTime or 0.25, spec.Brake)
+	elseif sVelocity then
+		CombatService.Push(target, sVelocity, spec.PushTime or 0.25, spec.Brake)
 	end
 	CombatService.Hit:Fire(attacker, target, spec, result)
 	return result
@@ -733,7 +740,11 @@ function CombatService.QueryBox(
 			and not e.Protected
 			and not (exclude and exclude[e])
 		then
-			if (e.Root.Position - ent.Root.Position).Magnitude <= range and lineClear(ent, e) then
+			local off = e.Root.Position - ent.Root.Position
+			local reach = if e.HitReach
+				then math.max(0, Vector3.new(off.X, 0, off.Z).Magnitude - e.HitReach)
+				else off.Magnitude
+			if reach <= range and lineClear(ent, e) then
 				found[e] = true
 				table.insert(list, e)
 			end

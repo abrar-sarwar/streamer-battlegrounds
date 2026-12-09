@@ -147,6 +147,79 @@ local notice = new("TextLabel", {
 	TextStrokeTransparency = 0.5,
 }, gui) :: TextLabel
 
+-- ───────────── wave banner, transmission, counter, spectate ─────────────
+local banner = new("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.fromScale(0.5, 0.2),
+	Size = UDim2.fromOffset(900, 56),
+	BackgroundTransparency = 1,
+	Text = "",
+	TextColor3 = WHITE,
+	TextSize = 48,
+	Font = Enum.Font.GothamBlack,
+	TextTransparency = 1,
+	TextStrokeTransparency = 0.4,
+}, gui) :: TextLabel
+local bannerSub = new("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.fromScale(0.5, 0.2),
+	Size = UDim2.fromOffset(900, 28),
+	BackgroundTransparency = 1,
+	Text = "",
+	TextColor3 = GOLD,
+	TextSize = 22,
+	Font = Enum.Font.GothamBold,
+	TextTransparency = 1,
+}, gui) :: TextLabel
+bannerSub.Position = UDim2.new(0.5, 0, 0.2, 58)
+local transmission = new("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.fromScale(0.5, 0.31),
+	Size = UDim2.fromOffset(900, 24),
+	BackgroundTransparency = 1,
+	Text = "",
+	TextColor3 = BRIGHT_RED,
+	TextSize = 18,
+	Font = Enum.Font.Code,
+	TextTransparency = 1,
+}, gui) :: TextLabel
+local counter = new("TextLabel", {
+	AnchorPoint = Vector2.new(0, 0),
+	Position = UDim2.new(0, 18, 0.4, 0),
+	Size = UDim2.fromOffset(260, 40),
+	BackgroundTransparency = 1,
+	Text = "",
+	TextColor3 = WHITE,
+	TextSize = 15,
+	Font = Enum.Font.Code,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextStrokeTransparency = 0.5,
+	Visible = false,
+}, gui) :: TextLabel
+local spectate = new("TextLabel", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.fromScale(0.5, 0.94),
+	Size = UDim2.fromOffset(900, 30),
+	BackgroundTransparency = 1,
+	Text = "SPECTATING: YOU RETURN WHEN THE WAVE ENDS",
+	TextColor3 = GOLD,
+	TextSize = 20,
+	Font = Enum.Font.GothamBold,
+	TextStrokeTransparency = 0.4,
+	Visible = false,
+}, gui) :: TextLabel
+
+local function flashText(lbl: TextLabel, text: string, seconds: number)
+	lbl.Text = text
+	lbl.TextTransparency = 1
+	TweenService:Create(lbl, TweenInfo.new(0.35), { TextTransparency = 0 }):Play()
+	task.delay(seconds, function()
+		if lbl.Text == text then
+			TweenService:Create(lbl, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
+		end
+	end)
+end
+
 -- ───────────── state ─────────────
 local state = "Idle"
 local endsAt: number? = nil
@@ -229,6 +302,11 @@ local function clearAll()
 	card.Text = ""
 	setJupiterLook(false)
 	onJupiter = false
+	counter.Visible = false
+	spectate.Visible = false
+	banner.TextTransparency = 1
+	bannerSub.TextTransparency = 1
+	transmission.TextTransparency = 1
 end
 
 local function showCard(text: string, seconds: number)
@@ -280,6 +358,20 @@ remote.OnClientEvent:Connect(function(kind: string, a: any, b: any, c: any)
 				notice.Text = ""
 			end
 		end)
+	elseif kind == "Banner" then
+		flashText(banner, tostring(a), 3.2)
+		flashText(bannerSub, tostring(b or ""), 3.2)
+	elseif kind == "Transmission" then
+		flashText(transmission, "[ TRANSMISSION ] " .. tostring(a), 4.5)
+	elseif kind == "Spectate" then
+		spectate.Visible = a == true
+	elseif kind == "Silence" then
+		banner.Text = ""
+		setJupiterLook(true)
+		Lighting.Ambient = Color3.fromRGB(30, 22, 26)
+		Lighting.OutdoorAmbient = Color3.fromRGB(46, 30, 30)
+		Lighting.FogEnd = 500
+		counter.Visible = false
 	elseif kind == "Reset" then
 		clearAll()
 		state = "Idle"
@@ -302,6 +394,14 @@ RunService.RenderStepped:Connect(function()
 			clearAll()
 			state = "Idle"
 		end
+	end
+	local remaining = folder:GetAttribute("Remaining") :: number?
+	local wave = folder:GetAttribute("Wave") :: number?
+	if state == "SurvivalWave" and remaining and wave and wave > 0 and remaining > 0 then
+		counter.Visible = true
+		counter.Text = `WAVE {wave}\nKEY INFECTED REMAINING: {remaining}`
+	elseif counter.Visible then
+		counter.Visible = false
 	end
 	if state ~= "Warning" or not endsAt then
 		return

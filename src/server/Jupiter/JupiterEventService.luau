@@ -20,6 +20,11 @@ local Rules = require(Shared.Jupiter.EventRules)
 local CombatService = require("../Combat/CombatService")
 local Remotes = require("./JupiterRemotes")
 local World = require("./JupiterWorldService")
+local Ship = require("./SpaceshipService")
+local Infected = require("./KeyInfectedService")
+local Waves = require("./SurvivalWaveService")
+local Boss = require("./MateoBossService")
+local Story = require("./StoryService")
 
 type Participant = { Return: CFrame, Index: number }
 
@@ -35,6 +40,12 @@ local pendingOutcome: string? = nil
 local starting = false
 local nextRollAt = 0
 local started = false
+local spectators: { [Player]: boolean } = {}
+local waveRestart: number? = nil
+local skipWaves = false -- developer: go straight to the boss
+local storyPlayed = false -- the ending cinematic ran, so the cinematic return replaces the plain fade
+local fast = false -- developer fast-forward (wave command): travel and waiting steps shrink to ~1 s
+local inShip = false -- participants are seated in the shared ship interior
 
 local R = Remotes.Event
 
@@ -141,6 +152,56 @@ local function eligiblePlayers(): { Player }
 	return list
 end
 
+local function T(seconds: number): number
+	return if fast then math.min(seconds, 1) else seconds
+end
+
+-- Participants who can fight right now (alive, not spectating).
+local function aliveEntities(): { CombatService.Entity }
+	local list = {}
+	for p in participants do
+		local ent = CombatService.ForPlayer(p)
+		if ent and ent.Alive and not spectators[p] and not ent.Protected then
+			table.insert(list, ent)
+		end
+	end
+	return list
+end
+
+local function a_isParticipant(e: CombatService.Entity): boolean
+	return e.Player ~= nil and participants[e.Player] ~= nil
+end
+
+local function reviveAll()
+	for p, info in participants do
+		if spectators[p] then
+			spectators[p] = nil
+			R:FireClient(p, "Spectate", false)
+			release(p)
+			if rootOf(p) then
+				moveTo(p, World.LandingCFrame(info.Index))
+			end
+		end
+		local ent = CombatService.ForPlayer(p)
+		if ent and ent.Alive then
+			CombatService.Heal(ent, ent.MaxHealth) -- revived players come back whole; survivors heal in the wave service
+		end
+	end
+end
+
+local function sendToDeck(player: Player)
+	local root = rootOf(player)
+	if not root then
+		return
+	end
+	moveTo(
+		player,
+		CFrame.new(World.SpectatorDeck + Vector3.new(math.random(-12, 12), 4, math.random(-12, 12)))
+	)
+	hold(player)
+	R:FireClient(player, "Spectate", true)
+end
+
 -- Waits up to `seconds`; returns false as soon as the run is cancelled or a stop was requested.
 local function step(id: number, seconds: number): boolean
 	local t0 = os.clock()
@@ -182,6 +243,9 @@ local function finalize(id: number)
 	runId += 1 -- every pending step of the old run now exits silently
 	local old = participants
 	participants = {}
+	for _, p in Players:GetPlayers() do
+		p:SetAttribute("JupiterParticipant", nil)
+	end
 	for p, info in old do
 		if p.Parent then
 			pcall(function()
@@ -191,7 +255,17 @@ local function finalize(id: number)
 			R:FireClient(p, "World", false)
 		end
 	end
+	table.clear(spectators)
+	waveRestart = nil
+	skipWaves = false
+	storyPlayed = false
+	Boss.Cleanup()
+	Story.Cleanup()
+	fast = false
+	Infected.ClearAll()
 	World.Destroy()
+	Ship.DestroyAll()
+	inShip = false
 	R:FireAllClients("Reset")
 	stopRequested = false
 	skip = false
@@ -223,10 +297,28 @@ local function windDown(id: number)
 	if Machine.PlayersOffEarth(machine) then
 		if outcome == "Defeat" and Machine.Can(machine, "Defeat") then
 			setState("Defeat", nil, { Title = "JUPITER EXPEDITION FAILED" })
-			task.wait(3) -- placeholder for the shorter defeat cinematic (Phase 5)
+			Story.RunDefeat({
+				Running = function()
+					return id == runId
+				end,
+				Participants = participantList,
+			})
 		end
 		if id == runId and setState("ReturningToEarth", nil, { Outcome = outcome }) then
-			sendHome(true)
+			if storyPlayed and outcome == "Victory" then
+				local returns: { [Player]: CFrame } = {}
+				for p, info in participants do
+					returns[p] = info.Return
+				end
+				Story.ReturnToEarth({
+					Running = function()
+						return id == runId
+					end,
+					Participants = participantList,
+				}, returns, Config.Travel.FadeSeconds)
+			else
+				sendHome(true)
+			end
 			task.wait(Config.Travel.FadeSeconds)
 		end
 		if id == runId and outcome == "Victory" and Machine.Can(machine, "SecretKeyActive") then
@@ -246,6 +338,7 @@ local function boardAll(id: number): boolean
 		local root = rootOf(p)
 		if root then
 			participants[p] = { Return = root.CFrame, Index = index }
+			p:SetAttribute("JupiterParticipant", true) -- clients read this to draw the boarding beam
 			hold(p)
 		end
 	end
@@ -256,12 +349,27 @@ local function boardAll(id: number): boolean
 	return id == runId
 end
 
+-- Centre of everyone who could board: the ship hovers above it.
+local function boardingCentroid(): Vector3
+	local sum, n = Vector3.zero, 0
+	for _, p in eligiblePlayers() do
+		local root = rootOf(p)
+		if root then
+			sum += root.Position
+			n += 1
+		end
+	end
+	return if n > 0 then sum / n else Vector3.new(0, 20, 0)
+end
+
 local function run(id: number)
 	local warn_ = Config.Warning
+	-- the shared interior and the ship are built early, off the critical path
+	task.spawn(Ship.BuildInterior)
 	-- WARNING: 30 s, absolute end time shared with every client, milestones for the ship
-	setState("Warning", warn_.Seconds)
-	local endsAt = os.clock() + warn_.Seconds
-	local prev = warn_.Seconds :: number
+	setState("Warning", T(warn_.Seconds))
+	local endsAt = os.clock() + T(warn_.Seconds)
+	local prev = T(warn_.Seconds) :: number
 	while true do
 		if id ~= runId or stopRequested then
 			return windDown(id)
@@ -275,61 +383,181 @@ local function run(id: number)
 			break
 		end
 		for _, t in Rules.CrossedMilestones(prev, left, { warn_.ShipVisibleAt, warn_.EnginesAt }) do
+			if t == warn_.ShipVisibleAt then
+				Ship.BuildExterior(boardingCentroid())
+			end
 			R:FireAllClients(
 				"Milestone",
-				if t == warn_.ShipVisibleAt then "ShipVisible" else "EnginesOn"
+				if t == warn_.ShipVisibleAt then "ShipVisible" else "EnginesOn",
+				serverNow()
 			)
 		end
 		prev = left
 		task.wait(0.1)
 	end
 
-	-- BOARDING: snapshot who is coming, protect them
-	if not setState("Boarding", Config.Travel.BoardingSeconds) then
+	-- BOARDING: snapshot who is coming, protect them; the ship descends and the beam takes them (client sequence)
+	if not Ship.ExteriorPosition() then
+		Ship.BuildExterior(boardingCentroid()) -- the warning was skipped
+	end
+	if not setState("Boarding", T(Config.Travel.BoardingSeconds)) then
 		return windDown(id)
 	end
 	if not boardAll(id) then
 		return windDown(id)
 	end
+	task.spawn(World.Build) -- the planet builds while everyone is in transit
+	local beamFade = math.max(0.3, T(Config.Travel.BoardingSeconds) - Config.Travel.FadeSeconds)
+	if not step(id, beamFade) then
+		return windDown(id)
+	end
 	fireParticipants("Fade", true, Config.Travel.FadeSeconds)
-	if not step(id, Config.Travel.BoardingSeconds) then
+	if not step(id, Config.Travel.FadeSeconds) then
+		return windDown(id)
+	end
+	for _ = 1, 100 do
+		if Ship.IsInteriorBuilt() then
+			break
+		end
+		task.wait(0.1)
+	end
+
+	-- DEPARTURE: everyone is seated in the one shared interior and may walk around; each client renders its own
+	-- window sequence from the server-synced start time (see JupiterCinematics.client.luau)
+	if not setState("Departure", T(Config.Travel.DepartureSeconds)) then
+		return windDown(id)
+	end
+	inShip = true
+	Ship.DestroyExterior()
+	for p, info in participants do
+		moveTo(p, Ship.SeatCFrame(info.Index))
+		release(p)
+		local ent = CombatService.ForPlayer(p)
+		if ent then
+			ent.InvulnUntil =
+				math.max(ent.InvulnUntil, CombatService.Now() + Config.Travel.DepartureSeconds)
+		end
+	end
+	fireParticipants("Fade", false, Config.Travel.FadeSeconds)
+	if
+		not step(id, math.max(0.2, T(Config.Travel.DepartureSeconds) - Config.Travel.FadeSeconds))
+	then
 		return windDown(id)
 	end
 
-	-- DEPARTURE: placeholder; the 20-30 s cinematic is Phase 2
-	if not setState("Departure", Config.Travel.DepartureSeconds) then
+	-- ARRIVAL: the ship has landed; fade through black, place everyone on the pad
+	fireParticipants("Fade", true, Config.Travel.FadeSeconds)
+	if not step(id, Config.Travel.FadeSeconds) then
 		return windDown(id)
 	end
-	World.Build()
-	if not step(id, Config.Travel.DepartureSeconds) then
+	if not World.WaitReady(30) then
+		warn("[Jupiter] world not ready in time: aborting and returning everyone")
+		pendingOutcome = "Aborted"
 		return windDown(id)
 	end
-
-	-- ARRIVAL
 	if not setState("JupiterArrival") then
 		return windDown(id)
+	end
+	inShip = false
+	local wf = World.Folder()
+	if wf then
+		Ship.BuildLanded(wf, World.Origin)
 	end
 	for p, info in participants do
 		moveTo(p, World.LandingCFrame(info.Index))
 		release(p)
 		R:FireClient(p, "World", true)
 	end
+	Ship.DestroyInterior()
 	fireParticipants("Fade", false, Config.Travel.FadeSeconds)
 	if not step(id, Config.Travel.FadeSeconds) then
 		return windDown(id)
 	end
 
 	-- EXPLORATION, then hold (waves/boss are later phases)
-	if not setState("Exploration", Config.Exploration.Seconds) then
+	if not setState("Exploration", T(Config.Exploration.Seconds)) then
 		return windDown(id)
 	end
-	if not step(id, Config.Exploration.Seconds) then
+	if not step(id, T(Config.Exploration.Seconds)) then
 		return windDown(id)
 	end
-	log("Phase 1 ends here: holding until a developer ends the event (or the watchdog fires)")
-	local holding = true
-	while holding do
-		holding = step(id, 1)
+	-- SURVIVAL: four waves with recovery windows; spectators return between waves
+	if not setState("SurvivalWave") then
+		return windDown(id)
+	end
+	local ctx: Waves.Context = {
+		Running = function()
+			return id == runId and not stopRequested
+		end,
+		Alive = aliveEntities,
+		Count = function()
+			local n = 0
+			for _ in participants do
+				n += 1
+			end
+			return n
+		end,
+		Revive = reviveAll,
+		Abort = function()
+			return skipWaves
+		end,
+		Restart = function()
+			local w = waveRestart
+			waveRestart = nil
+			return w
+		end,
+	}
+	local first = waveRestart
+	waveRestart = nil
+	local result = if skipWaves then "Cleared" else Waves.Run(ctx, first)
+	if skipWaves and (result == "Aborted" or result == "Cleared") then
+		result = "Cleared"
+	end
+	if result == "Defeat" then
+		pendingOutcome = "Defeat"
+		return windDown(id)
+	elseif result ~= "Cleared" then
+		return windDown(id)
+	end
+	-- BOSS: the entrance, the fight, then the ending cinematic
+	if not setState("BossIntroduction") then
+		return windDown(id)
+	end
+	local count = 0
+	for _ in participants do
+		count += 1
+	end
+	if not Boss.Spawn(count) then
+		warn("[Jupiter] boss could not be built: aborting and returning everyone")
+		pendingOutcome = "Aborted"
+		return windDown(id)
+	end
+	local bctx: Boss.Context = {
+		Running = ctx.Running,
+		Alive = aliveEntities,
+		Count = ctx.Count,
+		Revive = reviveAll,
+	}
+	local sctx: Story.Context = { Running = ctx.Running, Participants = participantList }
+	reviveAll()
+	Story.Hold(sctx, true) -- everyone is safe (Protected) during the entrance
+	local entered = Boss.Entrance(bctx)
+	Story.Hold(sctx, false)
+	if not entered then
+		return windDown(id)
+	end
+	if not setState("BossCombat") then
+		return windDown(id)
+	end
+	local fight = Boss.Run(bctx)
+	if fight == "Victory" then
+		pendingOutcome = "Victory"
+		if setState("VictoryCinematic") then
+			storyPlayed = Story.RunVictory(sctx)
+		end
+		Story.Hold(sctx, false)
+	elseif fight == "Defeat" then
+		pendingOutcome = "Defeat"
 	end
 	windDown(id)
 end
@@ -511,9 +739,61 @@ local commands: { [string]: (player: Player, arg: string?) -> () } = {
 	status = function(p)
 		reply(p, JupiterEventService.Status())
 	end,
-	wave = later("Phase 3: survival waves"),
-	spawnboss = later("Phase 4: Mateo boss"),
-	bosshealth = later("Phase 4: Mateo boss"),
+	wave = function(p, arg)
+		local n = tonumber(arg or "") or 1
+		n = math.clamp(math.floor(n), 1, 4)
+		if machine.State == "Idle" then
+			fast = true
+			local ok, why = JupiterEventService.StartEvent("dev")
+			if not ok then
+				fast = false
+				return reply(p, "refused: " .. tostring(why))
+			end
+			waveRestart = n
+			return reply(p, "fast-forwarding to wave " .. n)
+		end
+		if machine.State == "SurvivalWave" or Machine.PlayersOffEarth(machine) then
+			waveRestart = n
+			skip = true
+			return reply(p, "jumping to wave " .. n)
+		end
+		reply(p, "travel first: use /jupiter skipwarning, skiptravel")
+	end,
+	spawnboss = function(p)
+		if machine.State == "Idle" then
+			fast = true
+			skipWaves = true
+			local ok, why = JupiterEventService.StartEvent("dev")
+			if not ok then
+				fast = false
+				skipWaves = false
+				return reply(p, "refused: " .. tostring(why))
+			end
+			return reply(p, "fast-forwarding to the boss")
+		end
+		if
+			Machine.PlayersOffEarth(machine)
+			and machine.State ~= "SurvivalWave"
+			and machine.State ~= "Exploration"
+		then
+			return reply(p, "boss already spawned")
+		end
+		skipWaves = true
+		waveRestart = nil
+		if machine.State == "SurvivalWave" then
+			Infected.DissolveAll() -- the wave loop sees skipWaves and hands over to the boss
+		end
+		skip = true
+		reply(p, "jumping to the boss")
+	end,
+	bosshealth = function(p, arg)
+		local n = tonumber(arg or "")
+		if not n or not Boss.Exists() then
+			return reply(p, "no boss, or no number (percent)")
+		end
+		Boss.SetHealthFraction(n / 100)
+		reply(p, "boss health set to " .. n .. "%")
+	end,
 	spawnkey = later("Phase 6: Forgotten Key"),
 	equipmateo = later("Phase 6: playable Mateo"),
 	awakening = later("Phase 6: Mateo awakening"),
@@ -551,9 +831,48 @@ function JupiterEventService.Start()
 		if not Config.Players.DisablePvP then
 			return true
 		end
+		if
+			target.Model:GetAttribute("Boss")
+			and a_isParticipant(attacker)
+			and Boss.IsUnreachable(attacker)
+		then
+			return false -- nobody chips the boss down from a spot he cannot reach
+		end
 		local a, t = attacker.Player, target.Player
 		return not (a and t and participants[a] and participants[t])
 	end
+
+	-- Studio-only test hook: a script (or the MCP) sets Workspace attribute JupiterDevCommand to a command line
+	-- ("/jupiter wave 2") and it runs as the first player. Never connected outside Studio.
+	if RunService:IsStudio() then
+		Workspace:GetAttributeChangedSignal("JupiterDevCommand"):Connect(function()
+			local msg = Workspace:GetAttribute("JupiterDevCommand")
+			if type(msg) == "string" and msg ~= "" then
+				Workspace:SetAttribute("JupiterDevCommand", nil)
+				local p = Players:GetPlayers()[1]
+				if p then
+					onChatted(p, msg)
+				end
+			end
+		end)
+	end
+	Infected.Start()
+	Infected.SetTargetProvider(aliveEntities)
+	CombatService.Died.Event:Connect(function(ent)
+		local p = ent.Player
+		if
+			p
+			and participants[p]
+			and Config.Players.DeathPolicy == "Spectate"
+			and (
+				machine.State == "SurvivalWave"
+				or machine.State == "BossIntroduction"
+				or machine.State == "BossCombat"
+			)
+		then
+			spectators[p] = true
+		end
+	end)
 
 	Players.PlayerAdded:Connect(function(player)
 		-- a late joiner learns the current state (warning countdown) but is never boarded mid-event
@@ -563,14 +882,26 @@ function JupiterEventService.Start()
 		end)
 		player.CharacterAdded:Connect(function(character)
 			local info = participants[player]
+			if info and inShip then
+				character:WaitForChild("HumanoidRootPart", 10)
+				if participants[player] and inShip then
+					moveTo(player, Ship.SeatCFrame(info.Index))
+				end
+				return
+			end
 			if not info or not Machine.PlayersOffEarth(machine) then
 				return
 			end
-			-- participant died or reset on Jupiter: DeathPolicy "RespawnAtLanding"
+			-- participant died or reset on Jupiter: spectate until the next recovery window, or respawn on the pad
 			character:WaitForChild("HumanoidRootPart", 10)
 			if participants[player] and Machine.PlayersOffEarth(machine) then
-				moveTo(player, World.LandingCFrame(info.Index))
-				R:FireClient(player, "World", true)
+				if spectators[player] then
+					task.wait(0.2)
+					sendToDeck(player)
+				else
+					moveTo(player, World.LandingCFrame(info.Index))
+					R:FireClient(player, "World", true)
+				end
 			end
 		end)
 	end)
@@ -582,6 +913,7 @@ function JupiterEventService.Start()
 
 	Players.PlayerRemoving:Connect(function(player)
 		participants[player] = nil
+		spectators[player] = nil
 		if
 			Machine.IsActive(machine)
 			and Machine.PlayersOffEarth(machine)

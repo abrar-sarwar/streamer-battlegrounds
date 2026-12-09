@@ -20,7 +20,13 @@ local JupiterEventConfig = {
 	},
 
 	-- Placeholder durations until the Phase 2 cinematics exist. The brief targets 20-30 s for the real one.
-	Travel = { BoardingSeconds = 2, DepartureSeconds = 6, FadeSeconds = 0.6 },
+	-- Boarding = the beam (ship hovering over Earth), Departure = the flight to Jupiter inside the ship.
+	Travel = { BoardingSeconds = 5, DepartureSeconds = 26, FadeSeconds = 0.8 },
+	Ship = {
+		InteriorOrigin = { X = 0, Y = 6000, Z = 0 }, -- the interior is one shared room, far from Earth and Jupiter
+		HoverHeight = 380, -- studs above the boarding centroid
+		ApproachFrom = 900, -- extra studs above the hover point when the ship first becomes visible
+	},
 	Exploration = { Seconds = 15 }, -- calm before the first hostile activity
 
 	-- Safety nets. Nothing may strand a player or leave a timer running.
@@ -32,9 +38,55 @@ local JupiterEventConfig = {
 		ReturnLift = 4, -- studs above the saved Earth position participants return to
 	},
 
+	Survival = {
+		StartDelay = 5, -- after the exploration calm, before wave 1's announcement
+		IntermissionSeconds = 6, -- announcement before each wave
+		RecoverySeconds = 12, -- between waves: heal and revive
+		RecoveryHealFraction = 0.6,
+		MaxWaveSeconds = 200, -- leftover unreachable enemies dissolve after this
+		SpawnMinDistance = 55, -- enemies never appear closer than this to a participant
+		SpawnBatch = 3,
+		SpawnInterval = 0.5,
+		FrozenWatchers = 8, -- infected left standing, frozen, after the last wave
+	},
+
+	-- Boss Mateo. Damage is on the combat scale (player MaxHealth 100). "Lethal" attacks (see BossRules) are meant to
+	-- one-shot careless players but are always telegraphed and dodgeable or shelterable.
+	Boss = {
+		Name = "MATEO O ALGO",
+		Title = "THE FALSE KEYMASTER",
+		Scale = 5, -- times a standard character
+		WalkSpeed = 15,
+		MeleeReach = 40,
+		Damage = {
+			KeyBarrage = 14,
+			KeyFist = 42,
+			GravitySlam = 55,
+			JudgmentKey = 120,
+			KeyExecution = 70,
+			KeyRain = 65,
+			Lockdown = 140,
+			FinalExpedition = 9999,
+		},
+		ExecutionImpacts = 12, -- base marked points (+2 per extra participant, capped)
+		ExecutionCap = 30,
+		RainImpacts = 9,
+		RainCap = 22,
+		ArmyBase = 4, -- elite infected per portal wave (+1 per extra participant, capped by MaxActiveEnemies)
+		LockdownSeconds = 6,
+		LockdownPull = 14, -- studs/s toward the centre (player walk speed is faster: escape is always possible)
+		LockdownRadius = 32,
+		FinalWarnSeconds = 9,
+		PossessionSeconds = 5,
+		ArenaUnreachableMargin = 70, -- beyond arena radius + this, or this high above the floor: attacks are vetoed
+		MaxHeightAboveFloor = 45,
+		IntroSeconds = 22,
+	},
+
 	Players = {
-		-- "RespawnAtLanding": dead participants respawn on Jupiter. "Spectate" arrives with the survival phase.
-		DeathPolicy = "RespawnAtLanding",
+		-- "Spectate": dead participants watch from the spectator deck and are revived between waves.
+		-- "RespawnAtLanding": they respawn on the pad immediately (used before the survival phase).
+		DeathPolicy = "Spectate",
 		DisablePvP = true, -- ordinary player-versus-player damage is off while the event runs
 	},
 

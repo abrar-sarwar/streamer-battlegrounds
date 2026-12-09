@@ -16,8 +16,16 @@ folder.Name = "JupiterRemotes"
 local event = Instance.new("RemoteEvent")
 event.Name = "Event"
 event.Parent = folder
+-- Second remote: server -> client combat presentation only (telegraphs, projectiles, spawns, boss effects).
+--   "Telegraph"(shape "Circle"|"Line"|"Cone", origin, size, seconds, extra?)  ground warning, client draws it
+--   "Projectile"(id, origin, direction, speed, life, kind)                    client animates, server judges hits
+--   "Spawn"(position) / "Death"(position, variantId)                          emerge / break-apart effects
+--   "Shake"(amount, seconds), "Flash"(seconds), "Boss"(kind, ...)             camera/screen/boss presentation
+local fx = Instance.new("RemoteEvent")
+fx.Name = "Fx"
+fx.Parent = folder
 folder.Parent = ReplicatedStorage
 
 -- The folder also carries the current state as attributes (State, EndsAt) so a client that connects after the
 -- last broadcast (late join, slow load) still reads the truth.
-return { Event = event, Folder = folder }
+return { Event = event, Fx = fx, Folder = folder }
