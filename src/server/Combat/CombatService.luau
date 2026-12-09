@@ -72,6 +72,9 @@ CombatService.DiagHits = 0
 CombatService.CanSelect = nil :: ((player: Player, id: string) -> boolean)? -- restricted characters
 CombatService.TargetBonus = nil :: ((attacker: any, target: any) -> number)? -- per-opponent damage bonus
 CombatService.InterceptAwaken = nil :: ((ent: any) -> boolean)? -- true = the awakening press was taken over
+-- Damage gate (world events): return false to veto a hit between two entities (e.g. no player-versus-player
+-- damage during Jupiter 2011). Only consulted when there is an attacker; environmental damage is never vetoed.
+CombatService.CanDamage = nil :: ((attacker: any, target: any) -> boolean)?
 CombatService.FlatLook = function(root: BasePart): Vector3
 	local l = root.CFrame.LookVector
 	local f = Vector3.new(l.X, 0, l.Z)
@@ -531,6 +534,10 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 		{ Hit = false, Blocked = false, Applied = 0, Killed = false, GuardBroken = false }
 	local t = now()
 	if not target.Alive or target.State == "Dead" or target.Protected then
+		return result
+	end
+	local gate = CombatService.CanDamage
+	if gate and attacker and attacker ~= target and not gate(attacker, target) then
 		return result
 	end
 	local counter = counters[target]
