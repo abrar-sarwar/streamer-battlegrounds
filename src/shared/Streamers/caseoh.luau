@@ -21,11 +21,11 @@ local function stage(frac: number)
 	return HW[#HW]
 end
 
-local function getBonus(frac: number, _awakened: boolean): number
+local function getBonus(frac: number, awakened: boolean): number
 	if frac <= 0 then
 		return 0 -- dead: passive disabled
 	end
-	return stage(frac).Bonus
+	return stage(frac).Bonus + (if awakened then Config.CaseOh.AwakenedBonus else 0) -- Jupiter 2011: hits harder
 end
 
 local function getResistance(frac: number, _awakened: boolean): number

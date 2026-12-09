@@ -101,6 +101,10 @@ local Config = {
 	-- CaseOh ("The Heavyweight"). Every tunable for his kit lives here (provisional numbers, balance later).
 	CaseOh = {
 		-- HEAVYWEIGHT: first row whose Above < health fraction wins. Speed is the fractional movement penalty.
+		-- THE 2011 JUPITER INCIDENT (his ultimate): the arena blast at the cinematic's pop deals this much at the centre
+		-- (halves at the edge of Ultimate.BlastRadius), and every move he makes while awakened gets AwakenedBonus.
+		UltBlastDamage = 45,
+		AwakenedBonus = 0.5,
 		Heavyweight = {
 			{ Above = 0.75, Bonus = 0, Resistance = 0, Speed = 0, Tier = 0 },
 			{ Above = 0.50, Bonus = 0.10, Resistance = 0.05, Speed = 0.10, Tier = 1 },

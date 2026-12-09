@@ -1208,8 +1208,12 @@ function CombatService.Awaken(ent: Entity, force: boolean?): boolean
 				if off.Magnitude <= Config.Ultimate.BlastRadius then
 					local dir = if off.Magnitude > 1e-3 then off.Unit else Vector3.zAxis
 					local falloff = 1 - 0.5 * off.Magnitude / Config.Ultimate.BlastRadius
+					local streamerDef = ent.Streamer
+					local popDamage = if streamerDef and streamerDef.Id == "caseoh"
+						then Config.CaseOh.UltBlastDamage * falloff
+						else 0
 					CombatService.ApplyHit(ent, other, {
-						Base = 0,
+						Base = popDamage,
 						Direction = dir,
 						Kind = "ultimate_pop",
 						Uncounterable = true,

@@ -127,8 +127,12 @@ for _, r in rows do
 	near(hw.GetBonus(r[1], false), r[2], `heavyweight bonus @{r[1]}`)
 	near(hw.GetResistance(r[1], false), r[3], `heavyweight resistance @{r[1]}`)
 	near(hw.GetSpeedMultiplier(r[1], false), r[4], `heavyweight speed @{r[1]}`)
-	-- awakening never changes the stage (no double application)
-	near(hw.GetBonus(r[1], true), r[2], `heavyweight awakened bonus @{r[1]}`)
+	-- awakening never changes the stage; it adds the flat Jupiter-2011 bonus on top (no double application)
+	near(
+		hw.GetBonus(r[1], true),
+		r[2] + Config.CaseOh.AwakenedBonus,
+		`heavyweight awakened bonus @{r[1]}`
+	)
 end
 near(hw.GetBonus(0, false), 0, "dead: passive off")
 near(hw.GetBonus(0 / 0, false), 0, "NaN health: neutral")
