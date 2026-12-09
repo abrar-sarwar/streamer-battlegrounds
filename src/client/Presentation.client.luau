@@ -153,6 +153,10 @@ RunService.RenderStepped:Connect(function(dt)
 			shakeMag = math.max(shakeMag, add)
 			player:SetAttribute("ShakeAdd", 0)
 		end
+		local cap = player:GetAttribute("ShakeCap") -- set while holding CaseOh's minigun: a steady buzz, no jolts
+		if type(cap) == "number" then
+			shakeMag = math.min(shakeMag, cap)
+		end
 		if shakeMag > 0.01 then
 			hum.CameraOffset = base
 				+ Vector3.new(

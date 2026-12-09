@@ -183,9 +183,9 @@ local Config = {
 		-- Awakened moveset -------------------------------------------------------------------------------
 		Gun = {
 			Reveal = 1.5, -- pulling the minigun off his back
-			Charge = 2.8, -- the buildup is the point of the move
-			AimLock = 0.9, -- aim is frozen for the last N seconds of the charge
-			Release = 0.22,
+			Charge = 0.05, -- no wind-up: he pulls the gun out, says the line, and fires
+			AimLock = 0.05, -- aim is frozen for the last N seconds of the charge
+			Release = 0.05,
 			-- Barrage (minigun): after the charge he sprays BarrageTime seconds of bullets out of the muzzle, along the
 			-- way he is facing (he can keep turning, so he really aims). Each tick fires BulletsPerTick bullets inside a
 			-- Spread-degree cone; the server resolves them as hitscan from the same seed the clients draw them with.
@@ -684,7 +684,8 @@ local Config = {
 			Decay = 3, -- after the grace, progress drains this many times faster than it builds
 			Tick = 0.25,
 		},
-		Awakening = { TransformTime = 8.5, PopTime = 7.9, Phases = { 2.0, 3.0, 5.0, 7.0, 8.5 } },
+		-- 27.5 s cinematic (door, throne room, ship, pyramid summit); the blast is the cut back to him at 26
+		Awakening = { TransformTime = 27.5, PopTime = 26 },
 
 		Chat = {
 			Windup = 0.4, -- point + chat bubble

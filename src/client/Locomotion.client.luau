@@ -257,7 +257,8 @@ local function animate(hum: Humanoid, root: BasePart, stateName: string?)
 	end
 end
 
-RunService.RenderStepped:Connect(function(dt)
+-- bound just after the camera update, so he faces where the camera points this frame and not the one before
+RunService:BindToRenderStep("CombatLock", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	frameDt = math.clamp(dt, 1 / 240, 0.1)
 	local c = player.Character
 	local hum = c and c:FindFirstChildOfClass("Humanoid")

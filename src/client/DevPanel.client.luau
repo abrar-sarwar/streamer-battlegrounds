@@ -29,8 +29,7 @@ frame.BorderSizePixel = 0
 frame.CanvasSize = UDim2.fromOffset(0, 0)
 frame.AutomaticCanvasSize = Enum.AutomaticSize.Y
 frame.ScrollBarThickness = 4
-frame.Visible = true -- open by default (Studio only); backtick hides it
-Players.LocalPlayer:SetAttribute("DevPanelOpen", true)
+frame.Visible = true -- open by default (Studio only); backtick hides it, Left Shift frees the mouse to click it
 frame.Parent = gui
 local layout = Instance.new("UIListLayout")
 layout.Padding = UDim.new(0, 3)
@@ -162,7 +161,6 @@ end)
 UserInputService.InputBegan:Connect(function(input, processed)
 	if not processed and input.KeyCode == Enum.KeyCode.Backquote then
 		frame.Visible = not frame.Visible
-		Players.LocalPlayer:SetAttribute("DevPanelOpen", frame.Visible)
 	end
 end)
 
