@@ -93,8 +93,8 @@ local JupiterEventConfig = {
 	-- Boss and enemy scaling (applied by later phases). The combat scale is MaxHealth 100 and a 15-damage M1 chain,
 	-- so these totals are "damage budget" numbers, not HP in the usual Roblox sense; tune against real kit damage.
 	Scaling = {
-		BossBaseHealth = 5000,
-		BossHealthPerPlayer = 1500,
+		BossBaseHealth = 600,
+		BossHealthPerPlayer = 250,
 		BossDamageScale = 1,
 		EnemyCountPerPlayer = 0.6, -- multiplier step per participant beyond the first
 		EnemyHealthPerPlayer = 0.25,

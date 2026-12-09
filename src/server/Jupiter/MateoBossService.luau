@@ -12,6 +12,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Jupiter.JupiterEventConfig)
@@ -182,59 +183,155 @@ local function buildModel(): Model?
 			d.Transparency = 1
 		end
 	end
-	-- helmet: large damaged glass dome, glowing golden eyes, crack
-	local dome = block(
-		m,
-		head,
-		"HelmetDome",
-		Vector3.new(2.5, 2.5, 2.5),
-		CFrame.new(0, 0.05, 0),
-		Color3.fromRGB(160, 190, 205),
-		Enum.Material.Glass,
-		false,
-		Enum.PartType.Ball
-	)
-	dome.Transparency = 0.5
+	-- the possessed astronaut has lost his helmet: a fat, bald head with a double chin and KEYHOLE eyes
+	local SKIN = Color3.fromRGB(222, 182, 150)
+	local SKIN_DARK = Color3.fromRGB(204, 162, 132)
+	head.Color = SKIN
+	head.Material = Enum.Material.SmoothPlastic
 	block(
 		m,
 		head,
-		"HelmetRim",
-		Vector3.new(2.3, 0.35, 2.3),
-		CFrame.new(0, -0.75, 0),
-		Props.BLACK,
+		"Skull",
+		Vector3.new(2.25, 2.15, 2.2),
+		CFrame.new(0, 0.12, 0),
+		SKIN,
+		Enum.Material.SmoothPlastic,
+		false,
+		Enum.PartType.Ball
+	)
+	block(
+		m,
+		head,
+		"Jowl",
+		Vector3.new(2.15, 1.15, 1.9),
+		CFrame.new(0, -0.7, -0.12),
+		SKIN_DARK,
+		Enum.Material.SmoothPlastic,
+		false,
+		Enum.PartType.Ball
+	)
+	block(
+		m,
+		head,
+		"DoubleChin",
+		Vector3.new(1.75, 0.85, 1.55),
+		CFrame.new(0, -1.18, -0.2),
+		SKIN_DARK,
+		Enum.Material.SmoothPlastic,
+		false,
+		Enum.PartType.Ball
+	)
+	block(
+		m,
+		head,
+		"Chin",
+		Vector3.new(1.3, 0.7, 1.1),
+		CFrame.new(0, -1.5, -0.3),
+		SKIN,
+		Enum.Material.SmoothPlastic,
+		false,
+		Enum.PartType.Ball
+	)
+	block(
+		m,
+		head,
+		"SuitCollar",
+		Vector3.new(3, 0.5, 3),
+		CFrame.new(0, -1.95, 0.1),
+		Color3.fromRGB(120, 118, 112),
 		Enum.Material.Metal,
 		false,
 		Enum.PartType.Cylinder
 	).CFrame = head.CFrame
-		* CFrame.new(0, -0.75, 0)
+		* CFrame.new(0, -1.95, 0.1)
 		* CFrame.Angles(0, 0, math.rad(90))
+	block(
+		m,
+		head,
+		"Brow",
+		Vector3.new(1.9, 0.28, 0.5),
+		CFrame.new(0, 0.55, -0.95) * CFrame.Angles(math.rad(-12), 0, 0),
+		Props.BLACK,
+		Enum.Material.SmoothPlastic
+	)
 	for _, side in { -1, 1 } do
-		local eye = block(
+		-- a dark socket with a glowing golden keyhole (round head over a narrow slot) set into it
+		block(
+			m,
+			head,
+			"EyeSocket",
+			Vector3.new(0.78, 0.78, 0.3),
+			CFrame.new(side * 0.5, 0.2, -1.0),
+			Props.BLACK,
+			Enum.Material.SmoothPlastic,
+			false,
+			Enum.PartType.Ball
+		)
+		local round = block(
 			m,
 			head,
 			"Eye",
-			Vector3.new(0.5, 0.22, 0.2),
-			CFrame.new(side * 0.36, 0.05, -0.62),
+			Vector3.new(0.34, 0.34, 0.12),
+			CFrame.new(side * 0.5, 0.3, -1.12),
+			Props.GOLD,
+			Enum.Material.Neon,
+			true,
+			Enum.PartType.Ball
+		)
+		local slot = block(
+			m,
+			head,
+			"EyeSlot",
+			Vector3.new(0.14, 0.4, 0.12),
+			CFrame.new(side * 0.5, 0.0, -1.12),
 			Props.GOLD,
 			Enum.Material.Neon,
 			true
 		)
-		eye:SetAttribute("BossEye", true)
-		eye.Transparency = 0.9 -- lit by the intro
+		for _, eye in { round, slot } do
+			eye:SetAttribute("BossEye", true)
+			eye.Transparency = 0.9 -- lit by the intro
+		end
 		local l = Instance.new("PointLight")
 		l.Color = Props.GOLD
 		l.Range = 18
 		l.Brightness = 0
-		l.Parent = eye
+		l.Parent = round
 	end
-	block(
+	local mouth = block(
 		m,
 		head,
-		"HelmetCrack",
-		Vector3.new(2.2, 0.1, 0.1),
-		CFrame.new(-0.2, 0.7, -1.2) * CFrame.Angles(0, 0, 0.7),
+		"Mouth",
+		Vector3.new(0.95, 0.12, 0.3),
+		CFrame.new(0, -0.55, -1.0),
 		Props.BLACK,
-		Enum.Material.Metal
+		Enum.Material.SmoothPlastic,
+		false,
+		Enum.PartType.Ball
+	)
+	mouth:SetAttribute("BossMouth", true)
+	-- the fat belly of the suit
+	block(
+		m,
+		lower,
+		"Belly",
+		Vector3.new(4.6, 3.6, 3.4),
+		CFrame.new(0, 0.55, -0.55),
+		Color3.fromRGB(176, 172, 164),
+		Enum.Material.Metal,
+		false,
+		Enum.PartType.Ball
+	)
+	block(
+		m,
+		lower,
+		"BellySeam",
+		Vector3.new(4.5, 0.18, 3.3),
+		CFrame.new(0, 0.85, -0.55),
+		Props.BLACK,
+		Enum.Material.Metal,
+		false,
+		Enum.PartType.Ball
 	)
 	-- heavy armor plates over the suit
 	block(
@@ -695,6 +792,16 @@ end
 
 -- ───────────── attacks ─────────────
 
+local function mouthOpen(open: boolean)
+	local m = model
+	local part = m and m:FindFirstChild("Mouth", true)
+	if part and part:IsA("BasePart") then
+		TweenService:Create(part, TweenInfo.new(if open then 0.25 else 0.35), {
+			Size = if open then Vector3.new(1.05, 0.9, 0.5) else Vector3.new(0.95, 0.12, 0.3),
+		}):Play()
+	end
+end
+
 local attacks: { [string]: (ctx: Context, target: Entity, phase: number) -> () } = {}
 
 attacks.KeyBarrage = function(ctx, target)
@@ -851,6 +958,91 @@ attacks.ThousandKeyExecution = function(ctx, _, phase)
 	end
 	wait(ctx, 0.5)
 	_ = e
+end
+
+-- A few giant keys fall like meteors: marked circles first, then the keys come down one after another.
+attacks.MeteorKeys = function(ctx, _, phase)
+	local e = ent :: Entity
+	setPose("raise", 6)
+	local alive = ctx.Alive()
+	local n = math.clamp(3 + ctx.Count() + (phase - 1), 3, 8)
+	local points: { Vector3 } = {}
+	for i = 1, n do
+		-- about half land near a participant, the rest scatter around the boss: there is always room to dodge
+		local p
+		if i % 2 == 1 and #alive > 0 then
+			local c = flat(alive[(i % #alive) + 1].Root.Position)
+			p = c + Vector3.new(math.random(-9, 9), 0, math.random(-9, 9))
+		else
+			p = flat(e.Root.Position) + Vector3.new(math.random(-60, 60), 0, math.random(-20, 80))
+		end
+		table.insert(points, Vector3.new(p.X, floorY(), p.Z))
+	end
+	bossFx("KeyRain", points, 0.4, "meteor")
+	for _, p in points do
+		Fx:FireAllClients("Telegraph", "Circle", p + Vector3.new(0, 0.2, 0), 9, 1.8)
+	end
+	if not wait(ctx, 1.8) then
+		return
+	end
+	setPose("slamDown", 20)
+	for _, p in points do
+		groundHit(
+			p,
+			9,
+			D.KeyExecution * 0.7,
+			"boss_meteor",
+			ctx,
+			{ Ragdoll = 0.7, Velocity = Vector3.new(0, 24, 0) }
+		)
+		shake(0.3, 0.25, p)
+		if not wait(ctx, 0.4) then
+			return
+		end
+	end
+	wait(ctx, 0.4)
+end
+
+-- He opens his mouth and a stream of keys pours out toward the players (phase 2+: runner keys come out too).
+attacks.KeySpit = function(ctx, target, phase)
+	local e = ent :: Entity
+	face(target.Root.Position)
+	setPose("lookUp", 8)
+	mouthOpen(true)
+	shake(0.5, 1.2, e.Root.Position)
+	if not wait(ctx, 0.9) then
+		mouthOpen(false)
+		return
+	end
+	local mouthPart = (model :: Model):FindFirstChild("Mouth", true) :: BasePart?
+	local shots = 8 + phase * 2
+	for _ = 1, shots do
+		local t = target
+		local from = if mouthPart
+			then mouthPart.Position
+			else e.Root.Position + Vector3.new(0, 20, 0)
+		local aim = t.Root.Position + t.Root.AssemblyLinearVelocity * 0.35 - from
+		local d = (CFrame.Angles(0, math.rad(math.random(-12, 12)), 0) * aim.Unit)
+		fireKey(from, d, D.KeyBarrage, 60, 3)
+		if not wait(ctx, 0.14) then
+			mouthOpen(false)
+			return
+		end
+	end
+	if phase >= 2 then
+		local room = Config.Scaling.MaxActiveEnemies - Infected.Count()
+		local dir = flat(target.Root.Position - e.Root.Position)
+		dir = if dir.Magnitude > 0.1 then dir.Unit else Vector3.zAxis
+		local mult = EventRules.EnemyHealthMultiplier(Config.Scaling, ctx.Count())
+		for i = 1, math.min(2, room) do
+			local p = e.Root.Position
+				+ dir * (26 + i * 5)
+				+ Vector3.new(math.random(-6, 6), 0, math.random(-6, 6))
+			Infected.Spawn("runner", Vector3.new(p.X, floorY() + 3, p.Z), mult, false)
+		end
+	end
+	mouthOpen(false)
+	wait(ctx, 0.5)
 end
 
 attacks.KeymastersArmy = function(ctx)

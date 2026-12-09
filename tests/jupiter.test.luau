@@ -138,9 +138,9 @@ check(
 )
 
 -- scaling
-check(Rules.BossHealth(Config.Scaling, 1) == 6500, "boss health 1 player")
-check(Rules.BossHealth(Config.Scaling, 4) == 11000, "boss health 4 players")
-check(Rules.BossHealth(Config.Scaling, 0) == 6500, "boss health never below one participant")
+check(Rules.BossHealth(Config.Scaling, 1) == 850, "boss health 1 player")
+check(Rules.BossHealth(Config.Scaling, 4) == 1600, "boss health 4 players")
+check(Rules.BossHealth(Config.Scaling, 0) == 850, "boss health never below one participant")
 check(Rules.EnemyCount(10, 1, Config.Scaling) == 10, "enemy count solo")
 check(Rules.EnemyCount(10, 5, Config.Scaling) == 34, "enemy count scales")
 check(

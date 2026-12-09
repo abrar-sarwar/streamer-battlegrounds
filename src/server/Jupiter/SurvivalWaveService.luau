@@ -3,6 +3,7 @@
 -- context (who is alive, how to revive, whether the run was cancelled) so this module never owns event state.
 -- Returns "Cleared" | "Defeat" | "Stopped".
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Jupiter.JupiterEventConfig)
@@ -34,28 +35,31 @@ local function announce(title: string, sub: string)
 	Remotes.Event:FireAllClients("Banner", title, sub)
 end
 
+-- Enemies burst from the ground in a ring 38 to 62 studs around a random living player (so the fight starts right
+-- where the players are standing instead of after a minute's walk); the fixed spawn points are only a fallback.
+local ringParams = RaycastParams.new()
+ringParams.FilterType = Enum.RaycastFilterType.Exclude
+
 local function pickSpawn(alive: { CombatService.Entity }): Vector3
-	local points = World.EnemySpawns
-	local ok: { Vector3 } = {}
-	for _, p in points do
-		local far = true
+	if #alive > 0 then
+		local anchor = alive[math.random(1, #alive)].Root.Position
+		local filter = {}
 		for _, e in alive do
-			local d = (Vector3.new(p.X, 0, p.Z) - Vector3.new(
-				e.Root.Position.X,
-				0,
-				e.Root.Position.Z
-			)).Magnitude
-			if d < Config.Survival.SpawnMinDistance then
-				far = false
-				break
+			table.insert(filter, e.Model)
+		end
+		ringParams.FilterDescendantsInstances = filter
+		for _ = 1, 8 do
+			local a = math.random() * math.pi * 2
+			local r = 38 + math.random() * 24
+			local from = anchor + Vector3.new(math.cos(a) * r, 40, math.sin(a) * r)
+			local hit = Workspace:Raycast(from, Vector3.new(0, -120, 0), ringParams)
+			if hit and hit.Normal.Y > 0.7 and math.abs(hit.Position.Y - anchor.Y) < 30 then
+				return hit.Position + Vector3.new(0, 3, 0)
 			end
 		end
-		if far then
-			table.insert(ok, p)
-		end
 	end
-	local pool = if #ok > 0 then ok else points
-	local base = pool[math.random(1, #pool)]
+	local points = World.EnemySpawns
+	local base = points[math.random(1, #points)]
 	return base + Vector3.new(math.random(-12, 12), 0, math.random(-12, 12))
 end
 
@@ -68,6 +72,44 @@ local function sleep(ctx: Context, seconds: number): boolean
 		task.wait(0.1)
 	end
 	return ctx.Running()
+end
+
+-- A giant key falls out of the sky onto (near) a random participant: marked circle, then the impact. Not a lot, but
+-- enough to keep players moving.
+local function meteor(alive: { CombatService.Entity })
+	if #alive == 0 then
+		return
+	end
+	local victim = alive[math.random(1, #alive)]
+	local c = victim.Root.Position
+	local ground = Vector3.new(
+		c.X + math.random(-10, 10),
+		c.Y - victim.Root.Size.Y / 2 - victim.Humanoid.HipHeight,
+		c.Z + math.random(-10, 10)
+	)
+	Remotes.Fx:FireAllClients("Telegraph", "Circle", ground + Vector3.new(0, 0.2, 0), 9, 1.8)
+	Remotes.Fx:FireAllClients("Boss", "KeyRain", { ground }, 0.4, "meteor")
+	task.delay(2.0, function()
+		Remotes.Fx:FireAllClients("Shake", 0.45, 0.4, ground)
+		for _, e in alive do
+			if e.Alive and (e.Root.Position - ground).Magnitude <= 9 then
+				local off =
+					Vector3.new(e.Root.Position.X - ground.X, 0, e.Root.Position.Z - ground.Z)
+				local dir = if off.Magnitude > 0.1 then off.Unit else Vector3.zAxis
+				CombatService.ApplyHit(nil, e, {
+					Base = 16,
+					Direction = dir,
+					Kind = "key_meteor",
+					Uncounterable = true,
+					Strength = 1,
+					Hitstun = 0.5,
+					Ragdoll = 0.6,
+					Velocity = dir * 26 + Vector3.new(0, 22, 0),
+					PushTime = 0.3,
+				})
+			end
+		end
+	end)
 end
 
 local function runWave(ctx: Context, wave: EnemyDefs.Wave): string
@@ -84,6 +126,7 @@ local function runWave(ctx: Context, wave: EnemyDefs.Wave): string
 	local healthMult = EventRules.EnemyHealthMultiplier(Config.Scaling, ctx.Count())
 	local index = 1
 	local started = os.clock()
+	local nextMeteor = os.clock() + 9
 	attr("Remaining", #list)
 	while true do
 		if not ctx.Running() then
@@ -100,6 +143,10 @@ local function runWave(ctx: Context, wave: EnemyDefs.Wave): string
 		if jump then
 			pendingRestart = jump
 			return "Restart"
+		end
+		if os.clock() >= nextMeteor then
+			nextMeteor = os.clock() + 11 + math.random() * 7
+			meteor(alive)
 		end
 		-- trickle enemies in, never above the server cap
 		if index <= #list then

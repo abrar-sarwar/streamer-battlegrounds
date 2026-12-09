@@ -7,6 +7,8 @@ local BossRules = {}
 export type AttackId =
 	"KeyBarrage"
 	| "KeyFist"
+	| "MeteorKeys"
+	| "KeySpit"
 	| "GravitySlam"
 	| "JudgmentKey"
 	| "ThousandKeyExecution"
@@ -61,6 +63,8 @@ BossRules.Attacks = table.freeze({
 		NeedsTargetInRange = 34,
 		Lethal = false,
 	}),
+	MeteorKeys = a({ Weight = 5, Cooldown = 9, Recovery = 1.6, MinPhase = 1, Lethal = false }),
+	KeySpit = a({ Weight = 4, Cooldown = 11, Recovery = 2.2, MinPhase = 1, Lethal = false }),
 	JudgmentKey = a({ Weight = 3, Cooldown = 14, Recovery = 3, MinPhase = 1, Lethal = true }),
 	ThousandKeyExecution = a({
 		Weight = 4,
