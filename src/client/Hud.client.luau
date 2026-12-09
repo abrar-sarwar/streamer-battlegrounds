@@ -187,7 +187,11 @@ local prompt = label({
 	Visible = false,
 	Rotation = -2,
 }, root)
-new("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 2 }, prompt)
+new("UIStroke", {
+	Color = Color3.new(0, 0, 0),
+	Thickness = 2,
+	ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+}, prompt)
 local promptScale = new("UIScale", {}, prompt) :: UIScale
 
 local healthBack = bar("Health", 31, 412, 17)
