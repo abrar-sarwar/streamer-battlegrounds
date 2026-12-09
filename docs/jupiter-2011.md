@@ -85,3 +85,19 @@ Client UI never looked at (no screenshot), `Player.Chatted` dev commands (driven
 - Boss/Mateo models: Blender MCP is available; meshes and rigs are Phase 4/6 work, none exist yet.
 - Spectate mode (Phase 3) replaces the interim "respawn at landing" death policy.
 - Confirm: boss health numbers vs. the 100-HP combat scale, and whether Mateo's samurai look may reuse Joe's cape assets.
+
+## Status after phases 2-5 (honest log)
+
+**Verified in a Studio playtest (server side, via the Studio-only `JupiterDevCommand` attribute hook):**
+- `/jupiter wave 1` fast-forward: Warning > Boarding > Departure > JupiterArrival > Exploration > SurvivalWave, wave 1 spawned 8 infected; they walk (positions change, health set).
+- `/jupiter spawnboss`: BossIntroduction > BossCombat; boss 6500 HP; `bosshealth 60` > phase 2, `bosshealth 25` > phase 3.
+- Boss death > VictoryCinematic > ReturningToEarth > SecretKeyActive > Cleanup > Cooldown; player back on Earth, "cleanup complete".
+- `lune run tests/jupiter.test.luau`: 355 checks pass. stylua and selene clean.
+
+**NOT verified (needs a human playtest):**
+- Every client visual: UI, boss bar, cinematic cameras, boss attack FX, story scenes, Joe reveal, return fall. They compile and lint but were never looked at.
+- Whether infected actually damage/kill players, and whether wave 1 clears by killing them through combat (my forced-kill test did not clear the wave; investigate).
+- Boss attack damage and the pose animation as seen by clients.
+- Performance was not measured.
+
+**Not built yet:** Phase 6 (Forgotten Key, temporary playable Mateo samurai, his abilities), Phase 7 (audio manifest, accessibility pass), `spawnkey/equipmateo/awakening` commands. `AutoSchedule` stays false.
