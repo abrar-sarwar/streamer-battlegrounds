@@ -204,7 +204,7 @@ local Config = {
 			BulletsPerTick = 14,
 			Spread = 10, -- degrees (half-angle, yaw): a thick stream out of the barrel, not a fan
 			PitchSpread = 5, -- degrees up and down
-			BulletRange = 170,
+			BulletRange = 260, -- studs (was 170)
 			BulletRadius = 5.5, -- hit radius around a victim's centre
 			BulletSpeed = 380, -- client tracer speed (cosmetic)
 			TargetHits = 10, -- phase 1: per-victim budget is split in this many hits
@@ -212,7 +212,7 @@ local Config = {
 			Big = {
 				BulletsPerTick = 12,
 				Spread = 14,
-				BulletRange = 190,
+				BulletRange = 280,
 				BulletRadius = 10,
 				TargetHits = 10, -- phase 2: 65 / 10 = 6.5 base per hit (phase 1 is 3.5 per hit)
 				Scale = 2.1, -- bullet size multiplier (cosmetic)

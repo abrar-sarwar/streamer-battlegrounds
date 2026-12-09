@@ -187,7 +187,9 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 				+ Vector3.new(0, -0.9, 0)
 			local seed = math.random(1, 2 ^ 30)
 			fx("Ability", ent.Model, id, "Burst", origin, base, seed, big)
-			resolveBurst(origin, base, seed)
+			-- hits are resolved from just in front of his BODY, not the muzzle: a victim standing closer than the muzzle
+			-- (point blank) is still in the stream
+			resolveBurst(ent.Root.Position + base * 0.5 + Vector3.new(0, -0.5, 0), base, seed)
 		end
 		return true
 	end
