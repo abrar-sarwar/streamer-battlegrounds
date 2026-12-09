@@ -177,8 +177,8 @@ for _, a in caseoh.Awakened do
 	local burst = if a.Id == "i_got_a_gun" then math.max(table.unpack(a.Hits)) else a.Damage
 	check(burst * 1.35 < 100, `{a.Name} cannot one-shot from full health`)
 end
-near(Config.CaseOh.Perfect.NormalDamage, 12, "perfect impact normal damage")
-near(Config.CaseOh.Perfect.PerfectDamage, 24, "perfect impact perfect damage")
+near(Config.CaseOh.Perfect.NormalDamage, 14, "perfect impact normal damage")
+near(Config.CaseOh.Perfect.PerfectDamage, 42, "perfect impact perfect damage")
 near(Config.CaseOh.Perfect.WindowMs, 150, "perfect window")
 
 -- Gun barrage: per-victim budget is exactly the ability damage, and the stream cannot out-run it

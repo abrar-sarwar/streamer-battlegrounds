@@ -71,12 +71,12 @@ local streamer: Types.Streamer = {
 			Cooldown = 20,
 		},
 		{ Id = "lego_brick", Name = "1x1 LEGO BRICK", Damage = 25, Hits = { 25 }, Cooldown = 22 },
-		-- Damage is the perfect-hit budget; the normal hit (Config.CaseOh.Perfect.NormalDamage) is 12.
+		-- Damage is the perfect-hit budget; the normal hit (Config.CaseOh.Perfect.NormalDamage) is 14.
 		{
 			Id = "perfect_impact",
 			Name = "PERFECT IMPACT",
-			Damage = 24,
-			Hits = { 24 },
+			Damage = 42,
+			Hits = { 42 },
 			Cooldown = 18,
 		},
 	},

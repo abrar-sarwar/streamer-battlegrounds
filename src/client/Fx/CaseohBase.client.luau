@@ -610,6 +610,83 @@ lego.Trigger = function(model, root, attacker)
 	soundAt(Audio.Grab, root.Position, 0.6, 1.6)
 end
 
+lego.SizeUp = function(model, root)
+	-- the server scales the model itself; here is the build-up: rumble and a swelling orange glow
+	local g = model:FindFirstChild("CaseohCounterGlow")
+	if g and g:IsA("Highlight") then
+		g.FillTransparency = 0.6
+		g.OutlineTransparency = 0.1
+	end
+	soundAt(Audio.PunchHeavy, root.Position, 0.8, 0.5)
+	shakeAt(root.Position, 2)
+end
+
+-- a giant red 1x1 brick falls onto each held attacker
+lego.Brick = function(_model, _root, at, victim)
+	if typeof(at) ~= "Vector3" then
+		return
+	end
+	local brick = Instance.new("Part")
+	brick.Name = "CaseohBrick"
+	brick.Size = Vector3.new(7, 4.2, 7)
+	brick.Color = Color3.fromRGB(205, 30, 30)
+	brick.Material = Enum.Material.SmoothPlastic
+	brick.Anchored = true
+	brick.CanCollide = false
+	brick.CanQuery = false
+	brick.CanTouch = false
+	brick.CastShadow = false
+	local top = at + Vector3.new(0, 30, 0)
+	brick.CFrame = CFrame.new(top) * CFrame.Angles(0, math.rad(math.random(0, 90)), 0)
+	for _, o in
+		{
+			Vector3.new(-1.7, 0, -1.7),
+			Vector3.new(1.7, 0, -1.7),
+			Vector3.new(-1.7, 0, 1.7),
+			Vector3.new(1.7, 0, 1.7),
+		}
+	do
+		local stud = Instance.new("Part")
+		stud.Shape = Enum.PartType.Cylinder
+		stud.Size = Vector3.new(0.9, 2.2, 2.2)
+		stud.Color = brick.Color
+		stud.Material = Enum.Material.SmoothPlastic
+		stud.Anchored = false
+		stud.CanCollide = false
+		stud.CanQuery = false
+		stud.CanTouch = false
+		stud.Massless = true
+		stud.CFrame = brick.CFrame
+			* CFrame.new(o + Vector3.new(0, 2.5, 0))
+			* CFrame.Angles(0, 0, math.rad(90))
+		local w = Instance.new("WeldConstraint")
+		w.Part0, w.Part1 = brick, stud
+		w.Parent = brick
+		stud.Parent = brick
+	end
+	brick.Parent = workspace
+	TweenService
+		:Create(brick, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			CFrame = CFrame.new(at + Vector3.new(0, 2.1, 0))
+				* CFrame.Angles(0, math.rad(math.random(0, 90)), 0),
+		})
+		:Play()
+	task.delay(0.24, function()
+		energyBurst(at, 5, Color3.fromRGB(255, 80, 60), 12)
+		dustRing(at - Vector3.new(0, 1, 0), 3, 7, 5)
+		soundAt(Audio.PunchHeavy, at, 1.3, 0.7)
+		shakeAt(at, 4)
+		local v = if typeof(victim) == "Instance" and victim:IsA("Model") then victim else nil
+		if v and canFlash(at, 40) then
+			ImpactFrame.Hit(1.1, v)
+		end
+	end)
+	task.delay(1.1, function()
+		TweenService:Create(brick, TweenInfo.new(0.4), { Transparency = 1 }):Play()
+		Debris:AddItem(brick, 0.5)
+	end)
+end
+
 lego.Punch = function(model, root, hitPos, attacker)
 	clearGlow(model)
 	play(model, "LegoPunch")

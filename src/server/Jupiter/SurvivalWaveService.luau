@@ -97,7 +97,7 @@ local function meteor(alive: { CombatService.Entity })
 					Vector3.new(e.Root.Position.X - ground.X, 0, e.Root.Position.Z - ground.Z)
 				local dir = if off.Magnitude > 0.1 then off.Unit else Vector3.zAxis
 				CombatService.ApplyHit(nil, e, {
-					Base = 16,
+					Base = 9,
 					Direction = dir,
 					Kind = "key_meteor",
 					Uncounterable = true,
