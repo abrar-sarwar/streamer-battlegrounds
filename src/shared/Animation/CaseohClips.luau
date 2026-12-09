@@ -1618,32 +1618,14 @@ return function(h: { [string]: any }): { [string]: any }
 	})
 
 	-- ───────────────────────── awakened moves ─────────────────────────
-	-- I Got A Gun. Reveal (Config Reveal seconds, matches the gun's DRAW keys): reach over the shoulder, haul the
-	-- minigun off his back, swing it round, then sink into the stance as it lands.
-	clips.GunReveal = clip(1.5, {
-		K(0, AWAKE, "Windup"),
-		K(
-			0.27,
-			X(
-				AWAKE,
-				{ py = -0.5, T = { -18, -22, 0 }, Hp = 12, RA = { 165, 0, 20 }, RAL = { 90, 0, 0 } }
-			),
-			"Grab"
-		),
-		K(
-			0.63,
-			X(HEAVY, { py = -0.25, T = { 4, -48, -8 }, RA = { 110, 0, 55 }, LA = { 80, 0, 30 } })
-		),
-		K(
-			0.96,
-			X(
-				HEAVY,
-				{ py = -0.3, T = { 16, -10, 0 }, Hp = -10, RA = { 90, 0, 20 }, LA = { 95, 0, 10 } }
-			)
-		),
-		K(1.2, X(HEAVY, { py = -0.85, T = { -12, -16, 4 }, Hp = 10 })),
-		K(1.5, HEAVY, "End"),
-	})
+	-- I Got A Gun. Reveal (Config Reveal seconds): authored in Blender together with the gun's path.
+	local drawFrames = {}
+	for _, f in require("./CaseohGunDraw").Frames do
+		local t = f[1]
+		local marker = if t == 0 then "Windup" elseif t == 1.5 then "End" else nil
+		table.insert(drawFrames, F(t, f[2], marker))
+	end
+	clips.GunReveal = clip(1.5, drawFrames)
 
 	-- Charge: the braced stance, shaking harder through each second (bounded so the loop stays seamless).
 	clips.GunCharge = clip(

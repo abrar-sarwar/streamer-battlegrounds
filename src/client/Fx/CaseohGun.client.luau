@@ -20,6 +20,7 @@ local Audio = require(Shared.Cosmetics.CaseohAudio)
 local GunParts = require(script.Parent.Lib.MinigunModel)
 local HitFx = require(script.Parent.Lib.HitFx)
 local ImpactFrame = require(script.Parent.Lib.ImpactFrame)
+local MinigunFx = require(script.Parent.Lib.MinigunFx)
 ImpactFrame = ImpactFrame.For("caseoh")
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
 local Fx = Remotes:WaitForChild("Fx") :: RemoteEvent
@@ -42,17 +43,11 @@ local RIGHT_GRIP = Vector3.new(0, -0.1, 1.97) * SCALE -- spade grip at the back
 local LEFT_GRIP = Vector3.new(-0.68, 0.35, 0.9) * SCALE -- side foregrip
 local MUZZLE = Vector3.new(0, 0, -4.05) * SCALE
 local EJECT = Vector3.new(0.5, 0.15, 0.2) * SCALE
--- Pull-out: off his back, swung out to the side, heaved up in front, then dropped into the hip hold.
--- { fraction of Config Reveal, gun CFrame in HumanoidRootPart space }
-local DRAW: { { any } } = {
-	{ 0, CFrame.new(0.4, 0.6, 2) * CFrame.Angles(math.rad(95), 0, math.rad(20)) },
-	{ 0.18, CFrame.new(0.8, 1.6, 2) * CFrame.Angles(math.rad(100), 0, 0) },
-	{ 0.42, CFrame.new(3.2, 1.8, 0) * CFrame.Angles(math.rad(65), math.rad(-35), math.rad(-25)) },
-	{ 0.64, CFrame.new(1.6, 1.4, -2.6) * CFrame.Angles(math.rad(28), math.rad(-8), 0) },
-	{ 0.8, HOLD * CFrame.new(0, -0.55, 0.2) * CFrame.Angles(math.rad(-12), 0, 0) },
-	{ 0.9, HOLD * CFrame.new(0, 0.1, 0) * CFrame.Angles(math.rad(3), 0, 0) },
-	{ 1, HOLD },
-}
+-- Pull-out path, authored in Blender: { fraction of Config Reveal, x, y, z, qx, qy, qz, qw } in root space.
+local DRAW = require(Shared.Animation.CaseohGunDraw).Gun
+local function drawCFrame(k: { number }): CFrame
+	return CFrame.new(k[2], k[3], k[4], k[5], k[6], k[7], k[8])
+end
 
 -- ───────────── helpers ─────────────
 local function reducedShake(): boolean
@@ -179,6 +174,7 @@ type Run = {
 	Light: PointLight?,
 	Muzzle: Attachment?,
 	Charge: Sound?,
+	Loop: Sound?,
 	Conn: RBXScriptConnection?,
 	Died: RBXScriptConnection?,
 	Objects: { Instance },
@@ -203,12 +199,22 @@ local function restoreFov(run: Run)
 	end
 end
 
+local RECOIL = 0.3 -- caster's camera jitter in studs while firing; also the ceiling for any other shake then
+
+local function recoilCap(model: Model, on: boolean)
+	if model == player.Character then
+		player:SetAttribute("ShakeCap", if on then RECOIL else nil)
+	end
+end
+
 local function cleanup(model: Model, fade: boolean?)
 	local run = runs[model]
 	if not run then
 		return
 	end
 	runs[model] = nil
+	MinigunFx.Stop(model)
+	recoilCap(model, false)
 	if run.Conn then
 		run.Conn:Disconnect()
 	end
@@ -351,7 +357,7 @@ local function buildWeapon(run: Run, root: BasePart)
 		p.Parent = weapon
 		return p, w
 	end
-	local handle, weld = anchorPart("Handle", DRAW[1][2], root)
+	local handle, weld = anchorPart("Handle", drawCFrame(DRAW[1]), root)
 	local spinBase = CFrame.new(Vector3.new(0, 0, -2.35) * SCALE)
 	local spin, spinWeld = anchorPart("Spin", spinBase, handle)
 	for _, spec in GunParts do
@@ -414,7 +420,25 @@ local function buildWeapon(run: Run, root: BasePart)
 			ik.Parent = hum
 			table.insert(run.Objects, ik)
 			table.insert(run.Objects, pole)
-			TweenService:Create(ik, TweenInfo.new(0.2), { Weight = 1 }):Play()
+			-- right hand grabs first; the left only catches the gun once it has swung round (as in the Blender draw)
+			local reach = if right
+				then TweenInfo.new(
+					0.22,
+					Enum.EasingStyle.Sine,
+					Enum.EasingDirection.InOut,
+					0,
+					false,
+					0.08
+				)
+				else TweenInfo.new(
+					0.26,
+					Enum.EasingStyle.Sine,
+					Enum.EasingDirection.InOut,
+					0,
+					false,
+					0.62
+				)
+			TweenService:Create(ik, reach, { Weight = 1 }):Play()
 		end
 	end
 	run.Weapon = weapon
@@ -433,8 +457,7 @@ local function buildWeapon(run: Run, root: BasePart)
 		for k = 2, #DRAW do
 			local from, to = DRAW[k - 1], DRAW[k]
 			if u <= to[1] then
-				local t = (u - from[1]) / (to[1] - from[1])
-				weld.C0 = (from[2] :: CFrame):Lerp(to[2], t * t * (3 - 2 * t))
+				weld.C0 = drawCFrame(from):Lerp(drawCFrame(to), (u - from[1]) / (to[1] - from[1]))
 				break
 			end
 		end
@@ -443,6 +466,7 @@ local function buildWeapon(run: Run, root: BasePart)
 			playSound("GunFire", handle, 0.8, 0.45)
 			HitFx.Dust(root.Position - Vector3.new(0, 2.8, 0), 1.4)
 			shake(root.Position, 2.2)
+			MinigunFx.Slam(run.Model, root)
 		end
 		if u >= 1 then
 			weld.C0 = HOLD
@@ -510,6 +534,28 @@ local function spinBarrels(run: Run, speed: () -> number)
 		angle += dt * speed()
 		spinWeld.C0 = base * CFrame.Angles(0, 0, angle)
 	end)
+end
+
+-- ───────────── recorded sounds + holding-the-gun camera shake ─────────────
+local VOICE_AT = 0.2 -- seconds into the draw: the 1.39 s "I got a gun" line ends as the first bullet leaves
+local BIG_AMMO_BOOST = 1.6 -- the round after the reload is this much louder
+local LOOP_SKIP = 1.0 -- the gunfire recording opens with a quiet spin-up; start where the shooting is loud
+local MID_BARRAGE = 2.2 -- seconds into the first firing phase
+
+-- looped sounds are not auto-removed after 4 s: the gunfire has to last as long as he shoots
+local function runSound(run: Run, name: string, parent: Instance, looped: boolean?): Sound?
+	local s = playSound(name, parent, 1, 1, looped)
+	if s then
+		table.insert(run.Objects, s) -- cut off if the move is interrupted
+	end
+	return s
+end
+
+local function stopGunLoop(run: Run)
+	if run.Loop then
+		run.Loop:Destroy()
+		run.Loop = nil
+	end
 end
 
 -- ───────────── charge: the barrels wind up ─────────────
@@ -776,11 +822,11 @@ local function burst(model: Model, origin: Vector3, base: Vector3, seed: number,
 		run.Light.Brightness = 2 + math.random() * 2
 	end
 	burstCount += 1
-	if burstCount % 2 == 0 and run and run.Handle then
+	if burstCount % 2 == 0 and run and run.Handle and not run.Loop then
 		playSound("GunFire", run.Handle, 0.22, 2.4 + math.random() * 0.8) -- rattle
 	end
 	if model == player.Character then
-		shake(muzzle, 0.35)
+		ImpactFrame.Shake(if reducedShake() then RECOIL * 0.25 else RECOIL)
 	end
 end
 
@@ -793,12 +839,22 @@ stages.Reveal = function(model)
 		return
 	end
 	play(model, "GunReveal")
+	local run = runs[model]
+	task.delay(VOICE_AT, function()
+		local handle = run and run.Handle
+		if run and runs[model] == run and handle then
+			runSound(run, "GunVoice", handle)
+		end
+	end)
 end
 
-stages.Charge = function(model, _root, seconds)
+stages.Charge = function(model, root, seconds)
 	local run = runs[model]
 	if run then
 		startCharge(run, seconds :: number)
+		MinigunFx.Charge(model, root, function()
+			return muzzlePos(run)
+		end, seconds :: number)
 	end
 end
 
@@ -813,11 +869,14 @@ stages.Lock = function(model)
 	end
 end
 
-stages.Peak = function(model)
+stages.Peak = function(model, root, seconds)
 	local run = runs[model]
 	if not run then
 		return
 	end
+	MinigunFx.Peak(model, root, function()
+		return muzzlePos(run)
+	end, seconds :: number)
 	-- silence: the charge sound cuts out; the flash lands at the end of the window
 	if run.Charge then
 		run.Charge:Destroy()
@@ -859,8 +918,30 @@ stages.Barrage = function(model, root, seconds, big)
 		end)
 	end
 	local at = pos or root.Position
-	playSound("GunFire", root, 1, 1)
-	shake(at, 4)
+	MinigunFx.Barrage(model, root, big == true)
+	recoilCap(model, true)
+	if run then
+		stopGunLoop(run)
+		local loop = runSound(run, "GunLoop", root, true) -- restarts after every reload
+		if loop then
+			loop.TimePosition = LOOP_SKIP
+			if big then
+				loop.Volume *= BIG_AMMO_BOOST
+			end
+		end
+		run.Loop = loop
+		if not big then
+			task.delay(MID_BARRAGE, function()
+				if runs[model] == run and run.Loop then
+					runSound(run, "GunMidVoice", root)
+				end
+			end)
+		end
+	end
+	if not (run and run.Loop) then
+		playSound("GunFire", root, 1, 1)
+	end
+	shake(at, if model == player.Character then RECOIL else 4)
 	ImpactFrame.At(at, 30, 1.2)
 	if model == player.Character then
 		ImpactFrame.FovPunch(if reducedShake() then 2 else 8, 0.4)
@@ -875,6 +956,13 @@ end
 stages.Reload = function(model, root, seconds)
 	local run = runs[model]
 	local secs = seconds :: number
+	MinigunFx.Calm(model)
+	recoilCap(model, false)
+	local recorded = false
+	if run then
+		stopGunLoop(run)
+		recorded = runSound(run, "GunReload", root) ~= nil
+	end
 	if run then
 		if run.SpinConn then
 			run.SpinConn:Disconnect()
@@ -892,10 +980,12 @@ stages.Reload = function(model, root, seconds)
 		end
 		emit(run, "Smoke", 10)
 	end
-	playSound("GunFire", root, 0.9, 0.5)
-	task.delay(secs * 0.6, function()
-		playSound("GunFire", root, 0.9, 0.7)
-	end)
+	if not recorded then
+		playSound("GunFire", root, 0.9, 0.5)
+		task.delay(secs * 0.6, function()
+			playSound("GunFire", root, 0.9, 0.7)
+		end)
+	end
 	local function label(size: UDim2): TextLabel
 		local tl = Instance.new("TextLabel")
 		tl.Size = size
@@ -951,9 +1041,15 @@ stages.Burst = function(model, _root, origin, aim, seed, big)
 	end
 end
 
-stages.Finale = function(_model, _root, origin, radius)
+stages.Finale = function(model, _root, origin, radius)
+	local run = runs[model]
+	if run then
+		stopGunLoop(run)
+	end
+	recoilCap(model, false)
 	local o = origin :: Vector3
 	local r = radius :: number
+	MinigunFx.Finale(model, o, r)
 	if distanceTo(o) < r + 80 then
 		ImpactFrame.At(o + Vector3.new(0, 2, 0), r + 20, 2)
 		shake(o, 5)
