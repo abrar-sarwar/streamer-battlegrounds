@@ -347,6 +347,7 @@ arsenal.Portals = function(model, root, _, count)
 	local function add(offset: Vector3, scale: number): { any }
 		local pos = base:PointToWorldSpace(offset)
 		local facing = base.Rotation
+		local discs = {}
 		for k, size in { 1.25, 1 } do
 			local disc = part(
 				run.Folder,
@@ -359,14 +360,16 @@ arsenal.Portals = function(model, root, _, count)
 				if k == 1 then Enum.Material.Neon else Enum.Material.SmoothPlastic,
 				Enum.PartType.Cylinder
 			)
-			local d = size * scale * 1.8
+			disc.Transparency = if k == 1 then 0.4 else 0.6 -- see-through: the key must show through from behind
+			local d = size * scale * 1.5
 			tween(disc, 0.35, { Size = V3(disc.Size.X, d, d) })
+			table.insert(discs, disc)
 		end
 		local key = JoeKeys.Get(scale, run.Folder)
 		local start = CFrame.new(pos) * facing * CFrame.Angles(math.rad(-90), 0, 0)
 		key:PivotTo(start)
 		table.insert(run.Keys, key)
-		return { Key = key, Offset = offset, From = start }
+		return { Key = key, Offset = offset, From = start, Discs = discs }
 	end
 	for i = 1, n do
 		table.insert(slots, add(slot(i, n), 1.6))
@@ -385,6 +388,15 @@ arsenal.Portals = function(model, root, _, count)
 		local frame =
 			CFrame.lookAt(root.Position, root.Position + V3(run.Data.Aim.X, 0, run.Data.Aim.Z))
 		local emerge = math.clamp(t / C.Portals, 0, 1)
+		-- the portals melt away as the keys come through, so the keys stay in view
+		local fade = math.clamp((t - 0.1) / 0.6, 0, 1)
+		local function dissolve(s: { any })
+			for _, disc in s.Discs do
+				if disc.Parent then
+					disc.Transparency = 0.45 + 0.55 * fade
+				end
+			end
+		end
 		local function place(s: { any }, phase: number, forward: number)
 			local key: Model = s.Key
 			if not key.Parent or s.Gone then
@@ -403,14 +415,24 @@ arsenal.Portals = function(model, root, _, count)
 		end
 		for i, s in slots do
 			place(s, i, 0)
+			dissolve(s)
 		end
 		place(run.Data.Huge, 0, if run.Data.Final then 3 else 0)
+		dissolve(run.Data.Huge)
 	end)
 end
 
+-- The key-command build-up is 2.385 s long. The final key is released 3.2 s after Suspend (0.7 Command wait + 0.5 +
+-- ten launches 0.14 apart + 0.6 hold), so it starts 0.815 s after Suspend and ends as that key is sent down. The
+-- explosion part of the recording plays on Blast, when the key lands.
+local KEY_COMMAND_DELAY = 0.815
 arsenal.Suspend = function(_, root, run)
 	if run then
-		JoeKeys.Sound("KeyRattle", root.Position, 1.2)
+		task.delay(KEY_COMMAND_DELAY, function()
+			if root.Parent then
+				JoeKeys.Sound("KeyCommand", root.Position)
+			end
+		end)
 	end
 end
 
@@ -524,7 +546,8 @@ arsenal.Blast = function(model, _, _, pos, _direction, radius)
 		DebrisPool.Disc(floor.Position, r * 0.6, 0.2, 3, RGB(34, 6, 10))
 		DebrisPool.Dust(floor.Position, 2, 20, RGB(70, 26, 30))
 	end
-	JoeKeys.Sound("Boom", pos)
+	JoeKeys.Sound("KeyBoom", pos)
+	JoeKeys.Sound("Boom", pos, 0.4)
 	DebrisPool.ShakeAt(pos, 5, 120)
 	if not DebrisPool.ReducedFlashing() and DebrisPool.ViewerDistance(pos) < r * 3 then
 		ImpactFrame.Hit(1.6)
@@ -885,7 +908,7 @@ door.Unlock = function(_, root, run)
 	local lock: Part = run.Data.Locks[#run.Data.Locks][1]
 	local seat = lock.CFrame * CFrame.new(0, 0, -2.6) * CFrame.Angles(0, math.pi, 0)
 	key:PivotTo(seat)
-	JoeKeys.Sound("KeyRattle", root.Position)
+	JoeKeys.Sound("KeyFull", root.Position) -- the second key recording, whole
 	task.delay(J.Door.Unlock * 0.6, function()
 		if not run.Dead then
 			key:PivotTo(seat * CFrame.Angles(0, 0, math.rad(90)))

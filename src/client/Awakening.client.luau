@@ -3028,6 +3028,7 @@ local function watch(model: Instance)
 	local function check()
 		if
 			model:GetAttribute("Awakened") == true
+			and model:GetAttribute("StreamerId") == "ishow_speed" -- the straw hat is his alone
 			and not runs[model]
 			and model:GetAttribute("State") ~= "Awakening"
 		then

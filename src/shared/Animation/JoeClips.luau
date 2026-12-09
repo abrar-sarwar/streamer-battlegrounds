@@ -1090,6 +1090,52 @@ return function(h: { [string]: any }): { [string]: any }
 		K(1.5, GRIN, "End"),
 	})
 
+	-- landing: a deep crouch that unfolds slowly into a straight, unbothered stance
+	local CROUCH: Spec = {
+		py = -0.9,
+		pF = 0.3,
+		T = { -28, 0, 0 },
+		H = { -14, 0, 0 },
+		RA = { 30, 0, 36 },
+		LA = { 30, 0, -36 },
+	}
+	clips.SovereignLand = clip(1.1, {
+		K(0, CROUCH, "Impact"),
+		K(0.35, X(CROUCH, { py = -0.75, H = { 4, 0, 0 } })),
+		K(1.1, STARE, "End"),
+	})
+	-- down on one knee on the summit: head bowed, then slowly raised
+	local ONEKNEE: Spec = {
+		py = -1.15,
+		R = { 0.85, 0, 8 },
+		L = { -1.0, 0, 7 },
+		T = { -10, 0, 0 },
+		H = { -4, 0, 4 },
+		RA = { 44, 0, 8 },
+		RAL = { 46, 0, 0 },
+		LA = { 4, 0, -14 },
+	}
+	local BOWED: Spec = X(ONEKNEE, { T = { -20, 0, 0 }, H = { -32, 0, 0 } })
+	clips.SovereignKneel = clip(8.0, {
+		K(0, BOWED, "Windup"),
+		K(1.4, BOWED),
+		K(2.4, ONEKNEE, "Impact"),
+		K(8.0, ONEKNEE, "End"),
+	})
+	-- one hand drifts up to his mouth and stays there while he looks at you
+	local MOUTH: Spec = X(ONEKNEE, {
+		T = { 0, -6, 0 },
+		H = { -8, -34, 14 },
+		RA = { 80, 44, -22 },
+		RAL = { 134, 0, 0 },
+	})
+	clips.SovereignHand = clip(3.5, {
+		K(0, ONEKNEE, "Windup"),
+		K(0.9, MOUTH, "Impact"),
+		K(2.2, X(MOUTH, { H = { -10, -38, 17 } })),
+		K(3.5, X(MOUTH, { H = { -10, -38, 15 } }), "End"),
+	})
+
 	-- ───────────────────────── the clash ─────────────────────────
 	local DOMINATE: Spec = {
 		pF = 0.15,
