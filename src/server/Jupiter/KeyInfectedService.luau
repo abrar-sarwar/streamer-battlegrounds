@@ -16,7 +16,6 @@ local Config = require(Shared.Jupiter.JupiterEventConfig)
 local EnemyDefs = require(Shared.Jupiter.EnemyDefs)
 local CombatService = require("../Combat/CombatService")
 local Remotes = require("./JupiterRemotes")
-local Props = require("./Props")
 
 type Entity = CombatService.Entity
 type Def = EnemyDefs.Variant
@@ -71,191 +70,15 @@ end
 
 -- ───────────── model building ─────────────
 
-local function weldTo(body: BasePart, model: Instance)
+-- The infected ARE keys: the R15 body is only the hitbox (invisible), and every client draws Joe's key hopping on it
+-- (JupiterKeyEnemies.client.luau, via the JupiterKeyEnemy tag and the Variant / Elite / Frozen attributes).
+local function dress(model: Model, _def: Def, _elite: boolean)
 	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") then
-			d.Anchored = false
-			d.Massless = true
-			d.CanCollide = false
-			d.CanQuery = false
-			d.CanTouch = false
-			d.CastShadow = false
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = body
-			w.Part1 = d
-			w.Parent = d
+		if d:IsA("BasePart") or d:IsA("Decal") or d:IsA("Texture") then
+			(d :: any).Transparency = 1
 		end
 	end
-end
-
-local function attachKey(model: Model, body: BasePart, offset: CFrame, scale: number)
-	local k = Props.key(model, "InfectionKey", body.CFrame * offset, scale, false)
-	weldTo(body, k)
-end
-
-local function attachBlock(
-	model: Model,
-	body: BasePart,
-	name: string,
-	size: Vector3,
-	offset: CFrame,
-	color: Color3,
-	neon: boolean
-)
-	local p = Props.part(
-		model,
-		name,
-		size,
-		body.CFrame * offset,
-		color,
-		Enum.Material.Metal,
-		{ Neon = neon, Deco = true }
-	)
-	weldTo(body, p)
-	return p
-end
-
-local function dress(model: Model, def: Def, elite: boolean)
-	local torso = (
-		model:FindFirstChild("UpperTorso") or model:FindFirstChild("HumanoidRootPart")
-	) :: BasePart
-	local head = model:FindFirstChild("Head") :: BasePart
-	local gold = if elite then Color3.fromRGB(255, 120, 40) else Props.GOLD
-	if def.Id == "swarm" then
-		-- the body is only a hit anchor; the enemy is a cloud of orbiting keys
-		for _, d in model:GetDescendants() do
-			if (d:IsA("BasePart") and d.Name ~= "HumanoidRootPart") or d:IsA("Decal") then
-				d.Transparency = 1
-			end
-		end
-		local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
-		for i = 1, 12 do
-			local a = (i / 12) * math.pi * 2
-			local r = 2 + (i % 3)
-			attachKey(
-				model,
-				root,
-				CFrame.new(math.cos(a) * r, math.sin(a * 2) * 1.5, math.sin(a) * r)
-					* CFrame.Angles(a, a * 2, 0),
-				0.9 + (i % 3) * 0.3
-			)
-		end
-		return
-	end
-	-- damaged suit: dark with scorched panels, pale broken helmet shell, glowing eyes
-	for _, d in model:GetChildren() do
-		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
-			d.Color = if elite then Color3.fromRGB(34, 22, 26) else Color3.fromRGB(46, 46, 54)
-			d.Material = Enum.Material.Metal
-		end
-	end
-	for _, side in { -1, 1 } do
-		attachBlock(
-			model,
-			head,
-			"Eye",
-			Vector3.new(0.28, 0.14, 0.1),
-			CFrame.new(side * 0.25, 0.05, -0.55),
-			gold,
-			true
-		)
-	end
-	local shell = attachBlock(
-		model,
-		head,
-		"HelmetShell",
-		Vector3.new(1.7, 1.7, 1.7),
-		CFrame.new(0, 0.05, 0),
-		Color3.fromRGB(200, 196, 186),
-		false
-	)
-	shell.Shape = Enum.PartType.Ball
-	shell.Material = Enum.Material.Glass
-	shell.Transparency = 0.62
-	attachBlock(
-		model,
-		head,
-		"Crack",
-		Vector3.new(1.5, 0.08, 0.1),
-		CFrame.new(0, 0.3, -0.8) * CFrame.Angles(0, 0, 0.5),
-		Props.BLACK,
-		false
-	)
-	-- keys erupting from the body
-	local n = if def.Id == "brute" then 6 elseif elite then 5 else 3
-	for i = 1, n do
-		local side = if i % 2 == 0 then 1 else -1
-		attachKey(
-			model,
-			torso,
-			CFrame.new(side * 0.6, 0.6 - i * 0.12, 0.7)
-				* CFrame.Angles(math.rad(-70 + i * 12), 0, math.rad(side * (10 + i * 8))),
-			if def.Id == "brute" then 0.5 else 0.32
-		)
-	end
-	attachBlock(
-		model,
-		torso,
-		"Corruption",
-		Vector3.new(1.9, 0.12, 1.2),
-		CFrame.new(0, 0.4, -0.55),
-		Props.GOLD,
-		true
-	)
-	-- floating metallic fragments
-	for i = 1, 3 do
-		attachBlock(
-			model,
-			torso,
-			"Fragment",
-			Vector3.new(0.4, 0.4, 0.15),
-			CFrame.new(math.cos(i * 2.1) * 2.2, 1 + i * 0.5, math.sin(i * 2.1) * 2.2)
-				* CFrame.Angles(i, i * 2, 0),
-			Color3.fromRGB(70, 66, 60),
-			false
-		)
-	end
-	if def.Id == "caster" then
-		for i = -1, 1 do
-			attachKey(
-				model,
-				torso,
-				CFrame.new(i * 1.4, 3, 0) * CFrame.Angles(0, 0, math.rad(i * 20)),
-				0.55
-			)
-		end
-	elseif def.Id == "sentinel" then
-		local arm = (model:FindFirstChild("LeftLowerArm") or torso) :: BasePart
-		attachBlock(
-			model,
-			arm,
-			"KeyShield",
-			Vector3.new(0.4, 3.6, 2.6),
-			CFrame.new(-0.5, 0, -0.5),
-			Props.DARK_GOLD,
-			false
-		)
-		attachBlock(
-			model,
-			arm,
-			"ShieldRim",
-			Vector3.new(0.45, 3.8, 0.2),
-			CFrame.new(-0.5, 0, -1.8),
-			Props.GOLD,
-			true
-		)
-	end
-	local pe = Instance.new("ParticleEmitter")
-	pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	pe.Color = ColorSequence.new(gold)
-	pe.Size = NumberSequence.new(0.35)
-	pe.Lifetime = NumberRange.new(0.6, 1.2)
-	pe.Rate = 4
-	pe.Speed = NumberRange.new(1, 3)
-	pe.LightEmission = 1
-	pe.Transparency =
-		NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
-	pe.Parent = torso
+	CollectionService:AddTag(model, "JupiterKeyEnemy")
 end
 
 local function getTemplate(def: Def, elite: boolean): Model?
@@ -599,6 +422,8 @@ local function attack(en: Enemy, target: Entity, targets: { Entity })
 	local root = ent.Root
 	faceTarget(en, target.Root.Position)
 	local seq = ent.Seq
+	ent.Model:SetAttribute("AtkAt", Workspace:GetServerTimeNow()) -- the key hops back and lunges at AtkAt + Windup
+	ent.Model:SetAttribute("AtkDur", def.Windup)
 	if def.Id == "brute" then
 		if math.random() < 0.45 then
 			-- ground slam: circle telegraph around the brute
