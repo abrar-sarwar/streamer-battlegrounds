@@ -611,7 +611,11 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 		fx("Block", target.Model, target.Root.Position + dir * -1.5, strength)
 		return result
 	end
-	if r.GuardBroken and not target.Heavy then
+	-- Poise: bosses/brutes (Heavy) and any AWAKENED fighter mid-ability take damage but are never interrupted: a hit
+	-- cannot cancel an ultimate-kit move (no stun, ragdoll, push or guard-break stun while swinging/casting).
+	local armored = target.Heavy
+		or (target.Awakened and (target.State == "Casting" or target.State == "Attacking"))
+	if r.GuardBroken and not armored then
 		setState(target, "Stunned", Config.Block.BreakStun)
 		fx("GuardBreak", target.Model, target.Root.Position)
 	end
@@ -645,7 +649,7 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 
 	-- Reactions (a guard break already stunned the target). Heavy targets take damage only.
 	local sRagdoll, sHitstun, sVelocity = spec.Ragdoll, spec.Hitstun, spec.Velocity
-	if target.Heavy then
+	if armored then
 		sRagdoll, sHitstun, sVelocity = nil, nil, nil
 	end
 	if sRagdoll and sRagdoll > 0 then
