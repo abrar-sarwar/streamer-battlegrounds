@@ -1,8 +1,8 @@
 --!strict
 -- BACKFLIP BREAKER (key 4): a counter. The caster coils for WINDOW seconds. If an eligible melee hit lands
--- on them in that window it is negated (0 damage, no hitstun), the attacker is staggered, and the caster
--- backflips away with a guard-breaking kick (20 damage, ragdoll). If nothing triggers, the move fails and
--- the caster is left in a long, punishable recovery.
+-- on them in that window it is negated (0 damage, no hitstun), the attacker is staggered, and the caster flips with a
+-- guard-breaking kick that launches them up, leaps after them and heel-drops them into the floor (8 + 12 damage). If
+-- nothing triggers, the move fails and the caster is left in a long, punishable recovery.
 --
 -- Eligibility rule (documented): ANY incoming hit that has an attacker entity, comes from within
 -- TRIGGER_RANGE studs, and is NOT (a) a Backflip Breaker kick (no counter-vs-counter recursion) or
@@ -19,10 +19,15 @@ local CROUCH = 0.15 -- trigger -> takeoff (BackflipKick anticipation crouch)
 local KICK_DELAY = 0.26 -- trigger -> foot connects (matches BackflipKick "Impact" marker, ~0.11 s into the jump)
 local KICK_REACH = 18 -- the caster is already ~5 studs up and back at contact, the staggered attacker stands still
 local CLIP_LENGTH = 1.25 -- BackflipKick: crouch, flip, landing crouch, rise to stance
-local JUMP_HEIGHT = 10 -- studs
-local HOP_DIST = 16 -- studs backwards over the whole flip
-local RAGDOLL = 1.0
-local KNOCKBACK = 26
+local JUMP_HEIGHT = 7 -- studs
+local HOP_DIST = 4 -- studs backwards: he stays under them for the follow-up
+local LAUNCH_SPEED = 46 -- the kick sends them up
+local LAUNCH_RAGDOLL = 1.6
+local LEAP_DELAY = 0.2 -- finishes the flip while they rise
+local LEAP_TIME = 0.28
+local SPIKE_IMPACT = 0.18 -- BreakerDrop start -> heel lands ("Impact" marker)
+local DROP_TIME = 0.24
+local KNOCKDOWN = 1.3
 local STAGGER = 0.5 -- the countered attacker is staggered until the kick connects
 local SAFE_MARGIN = 2.5
 
@@ -86,6 +91,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 	end
 	local function cleanup()
 		clearHop()
+		ent.Root.Anchored = false -- anchored while airborne for the heel drop
 		hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
 		hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
 		if not ent.Alive or ent.State == "Ragdolled" then
@@ -223,24 +229,114 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 
 		-- If the attacker died meanwhile the kick still plays out at their last position; only the damage is skipped.
 		local gap = attacker.Root.Position - ent.Root.Position
+		local launched = false
 		if gap.Magnitude <= KICK_REACH then
 			local dir = Vector3.new(gap.X, 0, gap.Z)
 			dir = if dir.Magnitude > 1e-3 then dir.Unit else face
 			if attacker.Alive then
-				CombatService.ApplyHit(ent, attacker, {
+				local kick = CombatService.ApplyHit(ent, attacker, {
 					Base = hits[1],
 					Bonus = bonus,
 					Direction = dir,
 					Kind = id .. "_kick",
 					GuardBreak = true,
-					Ragdoll = RAGDOLL,
-					Velocity = dir * KNOCKBACK + Vector3.new(0, -6, 0),
-					PushTime = 0.3,
+					Ragdoll = LAUNCH_RAGDOLL,
+					Velocity = dir * 3 + Vector3.new(0, LAUNCH_SPEED, 0),
+					PushTime = 0.25,
 					Strength = 1.5,
 				})
+				launched = kick.Hit and attacker.Alive and attacker.State == "Ragdolled"
 			end
 			fx("Ability", ent.Model, id, "Kick", 1, attacker.Root.Position)
 		end
+		if launched then
+			local function stopped(): boolean
+				if alive() then
+					return false
+				end
+				cleanup()
+				fx("Ability", ent.Model, id, "End")
+				return true
+			end
+			ent.StateUntil = CombatService.Now() + 2.5 -- the finisher outlasts the cast's safety cap
+			task.wait(LEAP_DELAY)
+			if stopped() then
+				return
+			end
+			clearHop()
+			local root = ent.Root
+			local from = root.Position
+			local toward =
+				Vector3.new(attacker.Root.Position.X - from.X, 0, attacker.Root.Position.Z - from.Z)
+			local dir = if toward.Magnitude > 1e-3 then toward.Unit else face
+			-- moves the anchored caster along a path for `seconds`; false if interrupted
+			local function glide(seconds: number, at: (u: number) -> Vector3): boolean
+				local t = os.clock()
+				while true do
+					task.wait()
+					if stopped() then
+						return false
+					end
+					local u = math.clamp((os.clock() - t) / seconds, 0, 1)
+					local pos = at(u)
+					root.CFrame = CFrame.lookAt(pos, pos + dir)
+					if u >= 1 then
+						return true
+					end
+				end
+			end
+			root.Anchored = true
+			fx("Ability", ent.Model, id, "Leap", 1, from)
+			if
+				not glide(LEAP_TIME, function(u)
+					local over = attacker.Root.Position - dir * 2.4 + Vector3.new(0, 3.2, 0)
+					return from:Lerp(over, 1 - (1 - u) * (1 - u))
+				end)
+			then
+				return
+			end
+			fx("Ability", ent.Model, id, "Drop")
+			task.wait(SPIKE_IMPACT)
+			if stopped() then
+				return
+			end
+			if
+				attacker.Alive
+				and (attacker.Root.Position - root.Position).Magnitude <= KICK_REACH
+			then
+				CombatService.ApplyHit(ent, attacker, {
+					Base = hits[2],
+					Bonus = bonus,
+					Direction = dir,
+					Kind = id .. "_drop",
+					GuardBreak = true,
+					Strength = 2,
+					Ragdoll = KNOCKDOWN,
+					Velocity = Vector3.new(0, -90, 0),
+					Slam = true,
+					Crater = true,
+				})
+				local at = attacker.Root.Position
+				local under = CombatService.FloorUnder(attacker) or (at.Y - 3)
+				fx("Ability", ent.Model, id, "Slam", 1, Vector3.new(at.X, under, at.Z)) -- the point on the floor
+			end
+			local floor = CombatService.FloorUnder(ent)
+			local top = root.Position
+			local ground = if floor
+				then Vector3.new(top.X, floor + hum.HipHeight + root.Size.Y / 2, top.Z)
+				else top
+			if not glide(DROP_TIME, function(u)
+				return top:Lerp(ground, u * u)
+			end) then
+				return
+			end
+			root.Anchored = false
+			root.AssemblyLinearVelocity = Vector3.zero
+			fx("Ability", ent.Model, id, "Land", 1, root.Position - Vector3.new(0, 3, 0))
+			finish(0.45)
+			return
+		end
+
 		-- land (never hangs: capped), stop dead, then play the rest of the clip
 		local air0 = os.clock()
 		task.wait(0.3)

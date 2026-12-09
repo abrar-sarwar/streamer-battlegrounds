@@ -8,6 +8,10 @@ local Stats = game:GetService("Stats")
 local CombatService = require("../Combat/CombatService")
 local Dummies = require("../Combat/Dummies")
 local Lab = require("./CombatLab")
+local KaiService = require("../Combat/KaiService")
+local AccessService = require("../Combat/AccessService")
+local ClashDev = require("./ClashDev")
+local Roster = require(game:GetService("ReplicatedStorage").Shared.Combat.Roster)
 
 local DevTools = {}
 
@@ -47,6 +51,30 @@ local handlers: { [string]: (player: Player, ent: CombatService.Entity, arg: unk
 			CombatService.SetHealth(ent, n)
 		end
 	end,
+	-- Heavyweight/Crashout thresholds: sets health to a fraction of max (clamped 1%..100%).
+	SetHealthPct = function(_, ent, arg)
+		local n = finite(arg)
+		if n then
+			CombatService.SetHealth(ent, ent.MaxHealth * math.clamp(n, 0.01, 1))
+		end
+	end,
+	-- Character switch (whitelisted ids only; Studio-only like every dev command).
+	SetStreamer = function(_, ent, arg)
+		if type(arg) == "string" and table.find(Roster, arg) then
+			CombatService.SetStreamer(ent, arg)
+		end
+	end,
+	-- Kai passive: sets Hype to a level's threshold (0 resets). Studio-only like every dev command.
+	KaiHype = function(_, ent, arg)
+		local n = finite(arg)
+		if n and ent.Streamer and ent.Streamer.Id == "kai_cenat" then
+			if n <= 0 then
+				KaiService.Reset(ent)
+			else
+				KaiService.SetLevel(ent, math.floor(math.clamp(n, 0, 4)))
+			end
+		end
+	end,
 	SetDummyHealth = function(_, _, arg)
 		local n = finite(arg)
 		if n then
@@ -62,7 +90,8 @@ local handlers: { [string]: (player: Player, ent: CombatService.Entity, arg: unk
 	end,
 	ResetCooldowns = function(_, ent)
 		CombatService.ResetCooldowns(ent)
-		ent.DashReadyAt, ent.RecoverReadyAt = 0, 0
+		table.clear(ent.DashReady)
+		ent.RecoverReadyAt = 0
 	end,
 	ToggleNoCooldowns = function(_, ent)
 		state.NoCooldowns = not state.NoCooldowns
@@ -110,6 +139,26 @@ local handlers: { [string]: (player: Player, ent: CombatService.Entity, arg: unk
 			CombatService.Awaken(ent, true)
 		end
 	end,
+	JoeGrant = function(player)
+		AccessService.SetOverride(player, "joe", true)
+	end,
+	JoeRevoke = function(player)
+		AccessService.SetOverride(player, "joe", false)
+	end,
+	JoeTimedGrant = function(player)
+		AccessService.SetOverride(player, "joe", nil)
+		AccessService.GrantFor(player, "joe", 60)
+	end,
+	ClashCounterpart = ClashDev.SpawnCounterpart,
+	ClashStart = ClashDev.Start,
+	ClashCounterpartG = ClashDev.CounterpartAwaken,
+	ClashWinCaseOh = ClashDev.WinCaseOh,
+	ClashWinJoe = ClashDev.WinJoe,
+	ClashTie = ClashDev.Tie,
+	ClashSpam = ClashDev.Spam,
+	ClashDisconnect = ClashDev.Disconnect,
+	ClashFailCinematic = ClashDev.FailCinematic,
+	ClashReset = ClashDev.Reset,
 	ToggleDiag = function()
 		state.Diag = not state.Diag
 	end,

@@ -12,6 +12,9 @@ local Config = require(Shared.Combat.Config)
 local Damage = require(Shared.Combat.Damage)
 local States = require(Shared.Combat.States)
 local Types = require(Shared.Streamers.Types)
+local Roster = require(Shared.Combat.Roster)
+local DashMath = require(Shared.Combat.DashMath)
+local ComboGuard = require(Shared.Combat.ComboGuard)
 
 local Remotes = require("./Remotes")
 
@@ -39,7 +42,12 @@ export type Entity = {
 	LookPitch: number, -- degrees the player's camera looks up (+) / down (-), last value sent with an M1
 	Sprinting: boolean,
 	BlockReadyAt: number,
-	DashReadyAt: number,
+	BlockHeld: boolean,
+	SwingPending: boolean,
+	QueuedSlot: number?,
+	QueuedAt: number, -- F is still down: guard comes back as soon as the entity is free
+	Chain: ComboGuard.Chain, -- anti-stun-lock bookkeeping
+	DashReady: { [string]: number }, -- per dash group (Forward / Side / Back)
 	RecoverReadyAt: number,
 	InvulnUntil: number,
 	Cooldowns: { [string]: number }, -- keyed by ability id, so awakening swaps can't bypass cooldowns
@@ -48,16 +56,22 @@ export type Entity = {
 	Alive: boolean,
 	Mover: LinearVelocity?,
 	ServerOwned: boolean, -- server simulates this character (validated fast movement)
+	AttackSpeed: number, -- fractional M1 speed bonus (0.1 = +10%); set only by server passives (Kai), never by clients
 	Tokens: number,
 	TokenAt: number,
 	Dev: { NoCooldowns: boolean, PassiveEnabled: boolean },
 	Brain: any?, -- dummy AI state (Dummies.luau)
 	Published: { [string]: any },
+	Protected: boolean, -- exclusive cinematic: no outside hits, pushes, state changes or hitbox contact
 }
 
 local CombatService = {}
 CombatService.Remotes = Remotes
 CombatService.DiagHits = 0
+-- Generic hooks (set by services; combat core stays character-agnostic):
+CombatService.CanSelect = nil :: ((player: Player, id: string) -> boolean)? -- restricted characters
+CombatService.TargetBonus = nil :: ((attacker: any, target: any) -> number)? -- per-opponent damage bonus
+CombatService.InterceptAwaken = nil :: ((ent: any) -> boolean)? -- true = the awakening press was taken over
 CombatService.FlatLook = function(root: BasePart): Vector3
 	local l = root.CFrame.LookVector
 	local f = Vector3.new(l.X, 0, l.Z)
@@ -97,6 +111,13 @@ function CombatService.Get(model: Instance?): Entity?
 		return nil
 	end
 	return entities[model :: Model]
+end
+
+-- Optional per-entity hook that sees ability key presses before normal handling (second-press abilities such as
+-- Perfect Impact). Return true to consume the press. Weak keys: a stale entry can never keep an entity alive.
+local inputHooks: { [Entity]: (slot: number) -> boolean } = setmetatable({}, { __mode = "k" }) :: any
+function CombatService.SetInputHook(ent: Entity, fn: ((slot: number) -> boolean)?)
+	inputHooks[ent] = fn
 end
 
 function CombatService.ForPlayer(player: Player): Entity?
@@ -142,7 +163,7 @@ end
 -- Server-created LinearVelocity replicates to the owning client's physics, so it works on players too.
 -- brake: stop dead when the push ends (dashes, light hits) instead of sliding on the floor.
 function CombatService.Push(ent: Entity, velocity: Vector3, duration: number, brake: boolean?)
-	if not ent.Alive then
+	if not ent.Alive or ent.Protected then
 		return
 	end
 	clearMover(ent)
@@ -196,6 +217,41 @@ function CombatService.ReleaseControl(ent: Entity)
 	end
 end
 
+-- Passive modifiers are recomputed from health every time (stable base x modifier), never accumulated.
+local function passiveFrac(ent: Entity): number
+	return ent.Health / ent.MaxHealth
+end
+local function passiveActive(ent: Entity): Types.Passive?
+	local s = ent.Streamer
+	if not s or not ent.Dev.PassiveEnabled or not ent.Alive then
+		return nil
+	end
+	return s.Passive
+end
+local function passiveSpeedMult(ent: Entity): number
+	local p = passiveActive(ent)
+	local fn = p and p.GetSpeedMultiplier
+	return if fn then math.clamp(fn(passiveFrac(ent), ent.Awakened), 0.1, 1.5) else 1
+end
+local function passiveResistance(ent: Entity): number
+	local p = passiveActive(ent)
+	local fn = p and p.GetResistance
+	return if fn then math.clamp(fn(passiveFrac(ent), ent.Awakened), 0, 0.9) else 0
+end
+CombatService.PassiveSpeedMult = passiveSpeedMult
+CombatService.PassiveResistance = passiveResistance
+
+-- Per-streamer M1 override with fallback to the universal Config.M1 value.
+local function m1(ent: Entity, key: string): any
+	local st = ent.Streamer
+	local o = st and (if ent.Awakened and st.AwakenedM1 then st.AwakenedM1 else st.M1)
+	local v = o and (o :: any)[key]
+	if v ~= nil then
+		return v
+	end
+	return (Config.M1 :: any)[key]
+end
+
 local function applySpeed(ent: Entity)
 	local h = ent.Humanoid
 	local s = ent.State
@@ -217,9 +273,12 @@ local function applySpeed(ent: Entity)
 	elseif ent.Sprinting then
 		speed = Config.Movement.SprintSpeed
 	end
+	if s == "Idle" or s == "Blocking" then
+		speed *= passiveSpeedMult(ent) -- walking/running penalty; ability-driven movement is untouched
+	end
 	h.WalkSpeed = speed
 	h.JumpHeight = if speed >= 5
-			and s ~= "Attacking"
+			and (s ~= "Attacking" or ent.M1Index == 3) -- jump out of the 3rd punch to downslam
 			and s ~= "Blocking"
 			and s ~= "Casting"
 		then 7.2
@@ -314,6 +373,9 @@ local function tickPin(ent: Entity)
 end
 
 local function setState(ent: Entity, state: string, duration: number?)
+	if ent.Protected and state ~= "Dead" then
+		return -- the protecting system clears Protected before it changes state
+	end
 	local prev = ent.State
 	if prev == "Ragdolled" and state ~= "Ragdolled" then
 		releasePin(ent, state == "Dead")
@@ -321,6 +383,7 @@ local function setState(ent: Entity, state: string, duration: number?)
 	if prev == "Dead" and state ~= "Idle" then
 		return
 	end
+	ent.Model:SetAttribute("DashCancel", nil)
 	ent.State = state
 	ent.StateUntil = if duration
 		then now() + math.min(duration, Config.Safety.MaxStunTime)
@@ -393,6 +456,18 @@ local function publish(ent: Entity)
 		p.Awakened = ent.Awakened
 		m:SetAttribute("Awakened", ent.Awakened)
 	end
+	local sm = passiveSpeedMult(ent)
+	if p.SpeedMult ~= sm then
+		p.SpeedMult = sm
+		m:SetAttribute("SpeedMult", sm) -- the owner predicts its dash distance with it
+		applySpeed(ent) -- health crossed a passive threshold: re-derive WalkSpeed from the stable base
+	end
+	local tierFn = ent.Streamer and ent.Streamer.Passive.GetTier
+	local tier = if tierFn and ent.Alive then tierFn(hf) else 0
+	if p.Tier ~= tier then
+		p.Tier = tier
+		m:SetAttribute("PassiveTier", tier)
+	end
 	local gf = math.floor(ent.Guard / Config.Block.Guard * 100 + 0.5) / 100
 	if p.GuardFrac ~= gf then
 		p.GuardFrac = gf
@@ -415,6 +490,7 @@ export type HitSpec = {
 	Kind: string, -- "M1_1".."M1_4", "Uppercut", "Downslam", ability ids
 	Strength: number?, -- 0..2 presentation weight for hitstop/shake
 	Slam: boolean?, -- ragdolled victim drops straight down, lies flat and stays pinned (also implied by Velocity.Y < 0 + Ragdoll)
+	Uncounterable: boolean?, -- ignores counter stances (ultimates, grabs already in progress)
 	Crater: boolean?, -- slam also fires the Crater fx at the victim's feet
 }
 
@@ -431,6 +507,7 @@ local function kill(ent: Entity)
 		return
 	end
 	ent.Alive = false
+	ent.Protected = false
 	ent.Health = 0
 	ent.Humanoid.Health = 0
 	setState(ent, "Dead")
@@ -453,11 +530,17 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 	local result: HitResult =
 		{ Hit = false, Blocked = false, Applied = 0, Killed = false, GuardBroken = false }
 	local t = now()
-	if not target.Alive or target.State == "Dead" then
+	if not target.Alive or target.State == "Dead" or target.Protected then
 		return result
 	end
 	local counter = counters[target]
-	if counter and attacker and attacker ~= target and counter(attacker, spec) then
+	if
+		counter
+		and attacker
+		and attacker ~= target
+		and not spec.Uncounterable
+		and counter(attacker, spec)
+	then
 		result.Hit = true
 		result.Blocked = true -- attackers treat a countered hit like a blocked one (combos stop)
 		return result
@@ -479,6 +562,10 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 	if bonus == nil then
 		bonus = if attacker then passiveBonus(attacker) else 0
 	end
+	local extra = CombatService.TargetBonus
+	if extra and attacker and attacker ~= target then
+		bonus = (bonus :: number) + extra(attacker, target)
+	end
 
 	local r = Damage.Resolve({
 		Base = spec.Base,
@@ -488,6 +575,7 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 		Blocked = blocking,
 		GuardBreak = spec.GuardBreak == true,
 		Invulnerable = t < target.InvulnUntil,
+		Resistance = passiveResistance(target),
 	})
 	result.Hit = true
 	result.Blocked = r.Blocked
@@ -502,8 +590,10 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 	end
 	if attacker then
 		attacker.LastCombat = t
+		attacker.Model:SetAttribute("CombatUntil", t + Config.CombatTag.Duration)
 	end
 	target.LastCombat = t
+	target.Model:SetAttribute("CombatUntil", t + Config.CombatTag.Duration)
 	CombatService.DiagHits += 1
 
 	local strength = spec.Strength or 0.6
@@ -545,9 +635,20 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 
 	-- Reactions (a guard break already stunned the target).
 	if spec.Ragdoll and spec.Ragdoll > 0 then
-		setState(target, "Ragdolled", spec.Ragdoll)
-	elseif spec.Hitstun and spec.Hitstun > 0 and not r.GuardBroken then
-		setState(target, "Stunned", spec.Hitstun)
+		local granted = ComboGuard.Request(target.Chain, t, spec.Ragdoll)
+		if granted > 0 then
+			setState(target, "Ragdolled", granted)
+		end
+	elseif
+		spec.Hitstun
+		and spec.Hitstun > 0
+		and not r.GuardBroken
+		and target.State ~= "Ragdolled" -- a light hit never stands a knocked-down fighter back up
+	then
+		local granted = ComboGuard.Request(target.Chain, t, spec.Hitstun)
+		if granted > 0 then
+			setState(target, "Stunned", granted)
+		end
 	end
 	local slam = target.State == "Ragdolled"
 		and (spec.Slam == true or (spec.Velocity ~= nil and spec.Velocity.Y < 0))
@@ -617,7 +718,14 @@ function CombatService.QueryBox(
 	end
 	for _, part in Workspace:GetPartBoundsInBox(cf, size, overlap) do
 		local e = entityFromPart(part)
-		if e and e ~= ent and not found[e] and e.Alive and not (exclude and exclude[e]) then
+		if
+			e
+			and e ~= ent
+			and not found[e]
+			and e.Alive
+			and not e.Protected
+			and not (exclude and exclude[e])
+		then
 			if (e.Root.Position - ent.Root.Position).Magnitude <= range and lineClear(ent, e) then
 				found[e] = true
 				table.insert(list, e)
@@ -642,6 +750,38 @@ local function isAirborne(ent: Entity): boolean
 	return floorY ~= nil and ent.Root.Position.Y - floorY > h.HipHeight + ent.Root.Size.Y / 2 + 1
 end
 
+-- Both fighters threw a punch at each other at the same moment: nobody takes damage, both are thrown back.
+local function trade(a: Entity, b: Entity)
+	local t = now()
+	local gap = b.Root.Position - a.Root.Position
+	local dir = Vector3.new(gap.X, 0, gap.Z)
+	dir = if dir.Magnitude > 1e-3 then dir.Unit else flatLook(a.Root)
+	for _, side in { { a, -dir }, { b, dir } } do
+		local ent, away = side[1] :: Entity, side[2] :: Vector3
+		ent.SwingPending = false
+		ent.M1Index = 0
+		ent.LastCombat = t
+		ent.Model:SetAttribute("CombatUntil", t + Config.CombatTag.Duration)
+		setState(ent, "Stunned", Config.Trade.Stun)
+		CombatService.Push(ent, away * Config.Trade.Knockback, 0.18, true)
+	end
+	fx("Trade", a.Model, b.Model, (a.Root.Position + b.Root.Position) / 2)
+end
+
+local function tradePartner(ent: Entity, victims: { Entity }): Entity?
+	for _, v in victims do
+		if
+			v.SwingPending
+			and v.State == "Attacking"
+			and math.abs(v.M1LastStart - ent.M1LastStart) <= Config.Trade.Window
+			and flatLook(v.Root):Dot(-flatLook(ent.Root)) > 0.5
+		then
+			return v
+		end
+	end
+	return nil
+end
+
 local function resolveM1(ent: Entity, idx: number, variant: string, seq: number)
 	if ent.Seq ~= seq or not ent.Alive then
 		return -- interrupted or dead during wind-up
@@ -656,16 +796,22 @@ local function resolveM1(ent: Entity, idx: number, variant: string, seq: number)
 	end
 	local victims = CombatService.QueryBox(
 		ent,
-		Config.M1.Reach,
+		m1(ent, "Reach"),
 		size,
 		nil,
 		if variant == "Downslam" then Config.M1.MaxRange + 4 else nil
 	)
+	local partner = tradePartner(ent, victims)
+	if partner then
+		trade(ent, partner)
+		return
+	end
+	ent.SwingPending = false
 	local bonus = passiveBonus(ent) -- snapshot at resolution start
 	local look = flatLook(ent.Root)
 	if idx >= 3 and CombatService.OnBoxImpact then
 		CombatService.OnBoxImpact(
-			ent.Root.CFrame * CFrame.new(0, 0, -Config.M1.Reach),
+			ent.Root.CFrame * CFrame.new(0, 0, -m1(ent, "Reach")),
 			size,
 			look,
 			if idx == 4 then 1 else 0.4
@@ -673,14 +819,14 @@ local function resolveM1(ent: Entity, idx: number, variant: string, seq: number)
 	end
 	for _, v in victims do
 		local spec: HitSpec = {
-			Base = Config.M1.Damage[idx],
+			Base = m1(ent, "Damage")[idx],
 			Bonus = bonus,
 			Direction = look,
 			Kind = "M1_" .. idx,
 			Strength = 0.5,
 		}
 		if idx < 4 then
-			spec.Hitstun = Config.M1.Hitstun[idx]
+			spec.Hitstun = m1(ent, "Hitstun")[idx]
 			spec.Velocity = look * 7
 			spec.PushTime = 0.1
 			spec.Brake = true
@@ -699,12 +845,19 @@ local function resolveM1(ent: Entity, idx: number, variant: string, seq: number)
 				spec.Crater = true
 				spec.PushTime = 0.25
 			else
-				spec.Ragdoll = Config.M1.FinisherRagdoll
-				spec.Velocity = look * Config.M1.FinisherKnockback + Vector3.new(0, 14, 0)
+				spec.Ragdoll = m1(ent, "FinisherRagdoll")
+				spec.Velocity = look * m1(ent, "FinisherKnockback") + Vector3.new(0, 14, 0)
 				spec.PushTime = 0.3
 			end
 		end
-		CombatService.ApplyHit(ent, v, spec)
+		local result = CombatService.ApplyHit(ent, v, spec)
+		if idx == 4 and result.Blocked and ent.Seq == seq then
+			ent.NextM1At += Config.Combo.BlockedFinisherPunish
+			ent.StateUntil = ent.NextM1At
+			ent.M1Index = 0
+		elseif idx < 4 and result.Applied > 0 and ent.Seq == seq and ent.State == "Attacking" then
+			ent.Model:SetAttribute("DashCancel", true) -- hit confirm: may side/back dash out of recovery
+		end
 	end
 	if #victims == 0 and idx == 4 then
 		ent.NextM1At += 0.5 -- whiffed finisher is punishable
@@ -713,7 +866,7 @@ local function resolveM1(ent: Entity, idx: number, variant: string, seq: number)
 	end
 end
 
-function CombatService.TryM1(ent: Entity, upHeld: boolean?, pitch: number?): boolean
+function CombatService.TryM1(ent: Entity, upHeld: boolean?, _pitch: number?): boolean
 	local t = now()
 	if not ent.Alive then
 		return false
@@ -740,16 +893,25 @@ function CombatService.TryM1(ent: Entity, upHeld: boolean?, pitch: number?): boo
 		if airborne then
 			variant = "Downslam"
 		elseif upHeld then
-			-- jump held while looking down is the aerial slam even if the jump has not reached the server yet
-			variant = if (pitch or ent.LookPitch) <= -15 then "Downslam" else "Uppercut"
+			variant = "Uppercut" -- jump held on the ground; the downslam is the airborne version
 		end
 	end
 	ent.Buffered = false
-	setState(ent, "Attacking", Config.M1.Recovery[idx])
-	ent.NextM1At = t + Config.M1.Recovery[idx]
+	-- attack-speed passives shorten wind-up and recovery; the floor stops any bonus from chaining swings endlessly
+	local speedBonus = math.clamp(ent.AttackSpeed, 0, 0.5)
+	local recovery: number = m1(ent, "Recovery")[idx]
+	local windup: number = m1(ent, "Windup")[idx]
+	if speedBonus > 0 then
+		recovery = math.min(recovery, math.max(Config.M1.MinRecovery, recovery / (1 + speedBonus)))
+		windup = math.max(0.06, windup / (1 + speedBonus))
+	end
+	ent.Model:SetAttribute("ComboStep", idx)
+	setState(ent, "Attacking", recovery)
+	ent.NextM1At = t + recovery
 	local seq = ent.Seq
+	ent.SwingPending = true
 	fx("M1", ent.Model, idx, variant)
-	task.delay(Config.M1.Windup[idx], resolveM1, ent, idx, variant, seq)
+	task.delay(windup, resolveM1, ent, idx, variant, seq)
 	return true
 end
 
@@ -757,6 +919,7 @@ end
 
 function CombatService.SetBlock(ent: Entity, down: boolean)
 	local t = now()
+	ent.BlockHeld = down
 	if down then
 		if
 			ent.State == "Blocking"
@@ -783,9 +946,9 @@ local dashDirs: { [string]: Vector3 } = {
 -- First enemy the dasher is touching (flat distance <= StopDistance, roughly in front).
 local function contactEnemy(ent: Entity, dir: Vector3): Entity?
 	local best: Entity? = nil
-	local bestDist = Config.Dash.StopDistance
+	local bestDist = Config.Dash.StopDistance + 1 -- replication allowance
 	for _, e in entities do
-		if e ~= ent and e.Alive then
+		if e ~= ent and e.Alive and not e.Protected then
 			local gap = e.Root.Position - ent.Root.Position
 			local flatGap = Vector3.new(gap.X, 0, gap.Z)
 			local d = flatGap.Magnitude
@@ -797,150 +960,93 @@ local function contactEnemy(ent: Entity, dir: Vector3): Entity?
 	return best
 end
 
--- Live move input of the dasher as a flat unit vector (magnitude never matters), or nil when it is within
--- SteerDeadAngle of the current heading (or absent): straight-ahead input is not steering.
-local function steerInput(ent: Entity, heading: Vector3): Vector3?
-	local md = ent.Humanoid.MoveDirection
-	local flat = Vector3.new(md.X, 0, md.Z)
-	if flat.Magnitude < 0.1 then
-		return nil
-	end
-	flat = flat.Unit
-	if flat:Dot(heading) >= math.cos(math.rad(Config.Dash.SteerDeadAngle)) then
-		return nil
-	end
-	return flat
-end
-
--- Rotate flat unit vector `from` toward `to` by at most maxRad.
-local function turnToward(from: Vector3, to: Vector3, maxRad: number): Vector3
-	local cross = from.X * to.Z - from.Z * to.X
-	local ang = math.atan2(cross, from:Dot(to)) -- signed, + = counter-clockwise from above
-	local step = math.clamp(ang, -maxRad, maxRad)
-	local c, sn = math.cos(step), math.sin(step)
-	return Vector3.new(from.X * c - from.Z * sn, 0, from.X * sn + from.Z * c).Unit
-end
-
+-- Players move their own character (the client predicts the same DashMath curve); the server owns permission,
+-- state, cooldown and contact. Entities without a client (dummies, bots) are moved here.
 function CombatService.Dash(ent: Entity, dirKey: string): boolean
 	local t = now()
 	local local_ = dashDirs[dirKey]
-	if not local_ or not States.Can(ent.State, "Dash") or t < ent.DashReadyAt then
+	local name = DashMath.Profile(dirKey)
+	if
+		not local_
+		or not name
+		or not (States.Can(ent.State, "Dash") or (dirKey ~= "F" and ent.State == "Attacking" and ent.Model:GetAttribute(
+			"DashCancel"
+		)))
+		or t < (ent.DashReady[name] or 0)
+	then
+		if ent.Player then
+			Remotes.Fx:FireClient(ent.Player, "DashRejected")
+		end
 		return false
 	end
-	local profile = if dirKey == "F" then Config.Dash.Forward else Config.Dash.Side
-	ent.DashReadyAt = t + Config.Dash.Cooldown
-	setState(ent, "Dashing", profile.Duration + Config.Dash.Recovery + 0.1)
+	local profile = (Config.Dash :: any)[name]
+	local speedMult = passiveSpeedMult(ent)
+	ent.DashReady[name] = t + profile.Cooldown - Config.Dash.CooldownLeeway
+	setState(ent, "Dashing", profile.Duration + profile.Recovery)
 	local seq = ent.Seq
-	if dirKey == "F" then
-		CombatService.TakeControl(ent) -- server simulates the lunge so contact checks use real positions
-	end
 	local dir = ent.Root.CFrame:VectorToWorldSpace(local_)
 	dir = Vector3.new(dir.X, 0, dir.Z).Unit
-	-- No auto-lock: the lunge goes exactly where he faces and only bends with the player's own move input.
-
 	clearMover(ent)
-	local att = Instance.new("Attachment")
-	att.Name = "CombatPushAttachment"
-	att.Parent = ent.Root
-	local lv = Instance.new("LinearVelocity")
-	lv.Name = "CombatPush"
-	lv.Attachment0 = att
-	lv.RelativeTo = Enum.ActuatorRelativeTo.World
-	lv.MaxForce = 1e7
-	lv.VectorVelocity = dir * profile.Speed
-	lv.Parent = ent.Root
-	ent.Mover = lv
-	fx("Dash", ent.Model, dirKey, dir)
-	local dashHum = ent.Humanoid
-	if dirKey == "F" then -- lunge speed must not be able to knock the character over
-		dashHum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
-		dashHum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
-	end
 
-	local wallParams = RaycastParams.new()
-	wallParams.FilterType = Enum.RaycastFilterType.Exclude
-	task.spawn(function()
-		local t0 = os.clock()
-		local lastT = t0
-		local hitVictim: Entity? = nil
-		while ent.Alive and ent.Mover == lv and ent.Seq == seq do
-			local el = os.clock() - t0
-			if el >= profile.Duration then
-				break
-			end
-			if dirKey == "F" then
-				hitVictim = contactEnemy(ent, dir)
-				if hitVictim then
-					break -- reached someone: stop on them
-				end
-				-- walls: stop short instead of slamming into them at lunge speed (that tumbles the character)
-				local speedNow = profile.Speed * math.exp(-profile.Decay * el)
-				wallParams.FilterDescendantsInstances = { ent.Model }
-				if
-					workspace:Raycast(ent.Root.Position, dir * (speedNow * 0.06 + 4), wallParams)
-				then
-					break
-				end
-			end
-			if dirKey == "F" then
-				local dt = math.min(os.clock() - lastT, 0.05)
-				lastT = os.clock()
-				local want = steerInput(ent, dir)
-				local newDir = dir
-				if want then
-					-- player steering: bend the path toward the input at a capped rate (flat only)
-					newDir = turnToward(dir, want, math.rad(Config.Dash.SteerRate) * dt)
-				end
-				if newDir ~= dir then
-					dir = newDir
-					local pos = ent.Root.Position
-					ent.Root.CFrame = CFrame.lookAt(pos, pos + dir) -- face the heading
-				end
-			end
-			lv.VectorVelocity = dir * (profile.Speed * math.exp(-profile.Decay * el))
-			task.wait()
+	local lv: LinearVelocity? = nil
+	if not ent.Player then
+		local att = Instance.new("Attachment")
+		att.Name = "CombatPushAttachment"
+		att.Parent = ent.Root
+		local m = Instance.new("LinearVelocity")
+		m.Attachment0 = att
+		m.RelativeTo = Enum.ActuatorRelativeTo.World
+		m.ForceLimitMode = Enum.ForceLimitMode.PerAxis
+		m.MaxAxesForce = Vector3.new(1e6, 0, 1e6)
+		m.VectorVelocity = Vector3.zero
+		m.Parent = ent.Root
+		ent.Mover = m
+		lv = m
+	end
+	fx("Dash", ent.Model, dirKey, dir)
+
+	local elapsed = 0
+	local conn: RBXScriptConnection
+	local function stopMover()
+		if lv and ent.Mover == lv then
+			clearMover(ent)
 		end
+	end
+	conn = RunService.Heartbeat:Connect(function(dt: number)
+		if not ent.Alive or ent.Seq ~= seq or ent.State ~= "Dashing" then
+			conn:Disconnect()
+			stopMover()
+			return
+		end
+		if lv then
+			lv.VectorVelocity = dir
+				* DashMath.Speed(profile.Distance * speedMult, profile.Duration, elapsed, dt)
+		end
+		elapsed += dt
 		if dirKey == "F" then
-			dashHum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
-			dashHum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
-			if ent.Alive and ent.Seq == seq and ent.State == "Dashing" then
-				-- upright again (yaw kept), no leftover spin
-				local root = ent.Root
-				local look = flatLook(root)
-				root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
-				root.AssemblyAngularVelocity = Vector3.zero
-				local st = dashHum:GetState()
-				if
-					st == Enum.HumanoidStateType.FallingDown
-					or st == Enum.HumanoidStateType.Ragdoll
-				then
-					dashHum:ChangeState(Enum.HumanoidStateType.GettingUp)
-				end
+			local velocity = ent.Root.AssemblyLinearVelocity
+			local flat = Vector3.new(velocity.X, 0, velocity.Z)
+			local heading = if flat.Magnitude > 10 then flat.Unit else flatLook(ent.Root)
+			local victim = contactEnemy(ent, heading)
+			if victim then
+				conn:Disconnect()
+				stopMover()
+				CombatService.ApplyHit(ent, victim, {
+					Base = Config.Dash.ContactDamage,
+					Direction = heading,
+					Hitstun = Config.Dash.ContactStun,
+					Velocity = heading * 14,
+					PushTime = 0.12,
+					Brake = true,
+					Kind = "dash_lunge",
+					Strength = 0.8,
+				})
+				return
 			end
 		end
-		if ent.Mover == lv then
-			lv.VectorVelocity = Vector3.zero -- hold still briefly so owner-simulated characters brake too
-			task.delay(0.07, function()
-				if ent.Mover == lv then
-					clearMover(ent)
-				end
-			end)
-		end
-		if hitVictim and ent.Alive and ent.Seq == seq then
-			CombatService.ApplyHit(ent, hitVictim, {
-				Base = Config.Dash.ContactDamage,
-				Direction = dir,
-				Hitstun = Config.Dash.ContactStun,
-				Velocity = dir * 14,
-				PushTime = 0.12,
-				Brake = true,
-				Kind = "dash_lunge",
-				Strength = 0.8,
-			})
-		end
-		task.wait(Config.Dash.Recovery)
-		if ent.Seq == seq and ent.State == "Dashing" then
-			setState(ent, "Idle")
+		if elapsed >= profile.Duration then
+			conn:Disconnect()
+			stopMover()
 		end
 	end)
 	return true
@@ -994,16 +1100,29 @@ end
 
 function CombatService.TryAbility(ent: Entity, slot: number): boolean
 	local ability = abilityFor(ent, slot)
-	if not ability or not ent.Alive or not States.Can(ent.State, "Ability") then
+	if not ability or not ent.Alive then
 		return false
 	end
 	local t = now()
+	local confirmed = ent.State == "Attacking" and ent.Model:GetAttribute("DashCancel") == true
+	if not (States.Can(ent.State, "Ability") or confirmed) then
+		if ent.State == "Attacking" or ent.State == "Dashing" or ent.State == "Casting" then
+			ent.QueuedSlot, ent.QueuedAt = slot, t
+		end
+		return false
+	end
 	if t < (ent.Cooldowns[ability.Id] or 0) then
 		return false
 	end
 	local runner = abilityRunners[ability.Id]
 	if not runner then
 		return false -- not implemented yet: no cooldown consumed
+	end
+	ent.QueuedSlot = nil
+	if confirmed then
+		ent.Seq += 1
+		ent.M1Index = 0
+		setState(ent, "Idle")
 	end
 	runner(ent, ability, { Slot = slot })
 	return true
@@ -1027,16 +1146,22 @@ function CombatService.Awaken(ent: Entity, force: boolean?): boolean
 	if ent.Ult < Config.HypeMax - 1e-6 and not force then
 		return false
 	end
+	if not force and CombatService.InterceptAwaken and CombatService.InterceptAwaken(ent) then
+		return true
+	end
 	ent.Ult = Config.HypeMax
 	-- No duration: setState caps timed states at Safety.MaxStunTime (4s), which would end the 10s
 	-- transformation early. The delayed callback below owns the exit (and Seq cancels it on interrupts).
 	setState(ent, "Awakening")
 	local seq = ent.Seq
-	ent.InvulnUntil = now() + Config.Ultimate.TransformTime -- explicit, bounded transformation protection
-	fx("Awaken", ent.Model, Config.Ultimate.TransformTime)
+	local timing = ent.Streamer.Awakening
+	local transformTime = if timing then timing.TransformTime else Config.Ultimate.TransformTime
+	local popTime = if timing then timing.PopTime else Config.Ultimate.PopTime
+	ent.InvulnUntil = now() + transformTime -- explicit, bounded transformation protection
+	fx("Awaken", ent.Model, transformTime)
 	-- Arena blast at the cinematic's pop: every other entity in range is shoved outward and briefly ragdolled
 	-- (a few studs of knockback, not a launch; no damage).
-	task.delay(Config.Ultimate.PopTime, function()
+	task.delay(popTime, function()
 		if ent.Seq ~= seq or not ent.Alive or ent.State ~= "Awakening" then
 			return
 		end
@@ -1055,6 +1180,7 @@ function CombatService.Awaken(ent: Entity, force: boolean?): boolean
 						Base = 0,
 						Direction = dir,
 						Kind = "ultimate_pop",
+						Uncounterable = true,
 						Strength = 1.2,
 						Ragdoll = 1.0,
 						Velocity = dir * Config.Ultimate.BlastPush * falloff
@@ -1065,7 +1191,7 @@ function CombatService.Awaken(ent: Entity, force: boolean?): boolean
 			end
 		end
 	end)
-	task.delay(Config.Ultimate.TransformTime, function()
+	task.delay(transformTime, function()
 		if ent.Seq ~= seq or not ent.Alive or ent.State ~= "Awakening" then
 			return
 		end
@@ -1074,6 +1200,40 @@ function CombatService.Awaken(ent: Entity, force: boolean?): boolean
 		setState(ent, "Idle")
 	end)
 	return true
+end
+
+-- Enter awakened play right now (no transformation): used when a shared cinematic already played it.
+-- onCooldown: awakened slot that starts on its full cooldown; the other awakened slots start ready.
+function CombatService.BeginAwakened(ent: Entity, onCooldown: number?)
+	local streamer = ent.Streamer
+	if not streamer or not ent.Alive then
+		return
+	end
+	for _, a in streamer.Awakened do
+		ent.Cooldowns[a.Id] = nil
+		if ent.Player then
+			Remotes.Cooldown:FireClient(ent.Player, a.Id, 0, 0)
+		end
+	end
+	ent.Ult = Config.HypeMax
+	ent.Awakened = true
+	ent.AwakenEndsAt = now() + Config.Ultimate.AwakenDuration
+	local penalty = onCooldown and streamer.Awakened[onCooldown]
+	if penalty then
+		-- written directly (not StartCooldown) so the dev "no cooldowns" toggle cannot skip the event rule
+		local ready = now() + penalty.Cooldown
+		ent.Cooldowns[penalty.Id] = ready
+		if ent.Player then
+			Remotes.Cooldown:FireClient(ent.Player, penalty.Id, ready, penalty.Cooldown)
+		end
+	end
+	publish(ent)
+end
+
+-- Authoritative defeat through the normal death path (secret event outcome).
+function CombatService.Defeat(ent: Entity)
+	ent.Ult = 0
+	kill(ent)
 end
 
 -- ───────────────────────────── lifecycle ─────────────────────────────
@@ -1129,7 +1289,12 @@ function CombatService.Register(
 		LookPitch = 0,
 		Sprinting = false,
 		BlockReadyAt = 0,
-		DashReadyAt = 0,
+		BlockHeld = false,
+		SwingPending = false,
+		QueuedSlot = nil,
+		QueuedAt = 0,
+		Chain = ComboGuard.New(),
+		DashReady = {},
 		RecoverReadyAt = 0,
 		InvulnUntil = 0,
 		Cooldowns = {},
@@ -1138,11 +1303,13 @@ function CombatService.Register(
 		Alive = true,
 		Mover = nil,
 		ServerOwned = false,
+		AttackSpeed = 0,
 		Tokens = Config.Safety.MaxActionsPerSecond,
 		TokenAt = os.clock(),
 		Dev = { NoCooldowns = false, PassiveEnabled = true },
 		Brain = nil,
 		Published = {},
+		Protected = false,
 	}
 	hum.MaxHealth = max
 	hum.Health = max
@@ -1182,6 +1349,55 @@ function CombatService.SetHealth(ent: Entity, value: number)
 	end
 	ent.Health = math.clamp(value, 1, ent.MaxHealth)
 	ent.Humanoid.Health = ent.Health
+end
+
+-- Authorised healing (abilities only). Dead entities and non-positive amounts heal nothing; returns the amount applied.
+function CombatService.Heal(ent: Entity, amount: number): number
+	if not ent.Alive or ent.State == "Dead" or amount ~= amount or amount <= 0 then
+		return 0
+	end
+	local before = ent.Health
+	ent.Health = math.min(ent.MaxHealth, ent.Health + amount)
+	ent.Humanoid.Health = ent.Health
+	return ent.Health - before
+end
+
+-- Switch a live entity to another streamer in place: every passive modifier, cooldown, awakening and stance
+-- of the previous character is dropped (modifiers are derived from the new streamer's passive only).
+function CombatService.SetStreamer(ent: Entity, id: string): boolean
+	local streamer = getStreamer(id)
+	if not streamer or not ent.Alive or ent.Protected then
+		return false
+	end
+	if ent.Awakened or ent.State == "Awakening" then
+		fx("AwakenEnd", ent.Model)
+	end
+	ent.Seq += 1 -- cancels any in-flight ability/awakening callbacks of the old character
+	ent.Streamer = streamer
+	ent.MaxHealth = streamer.MaxHealth
+	ent.Health = streamer.MaxHealth
+	ent.Ult = 0
+	ent.Awakened = false
+	ent.Guard = Config.Block.Guard
+	ent.InvulnUntil = 0
+	ent.M1Index = 0
+	ent.AttackSpeed = 0
+	table.clear(ent.Cooldowns)
+	counters[ent] = nil
+	inputHooks[ent] = nil
+	clearMover(ent)
+	ent.Humanoid.MaxHealth = streamer.MaxHealth
+	ent.Humanoid.Health = streamer.MaxHealth
+	ent.Model:SetAttribute("StreamerId", id)
+	ent.Model:SetAttribute("Awakened", false)
+	table.clear(ent.Published) -- force every attribute (including PassiveTier) to republish
+	setState(ent, "Idle")
+	if ent.Player then
+		ent.Player:SetAttribute("StreamerId", id)
+		Remotes.Cooldown:FireClient(ent.Player, "*", 0, 0)
+	end
+	publish(ent)
+	return true
 end
 
 -- ───────────────────────────── remote intake ─────────────────────────────
@@ -1242,7 +1458,30 @@ Remotes.Action.OnServerEvent:Connect(
 				and arg <= Config.AbilitySlots
 				and arg % 1 == 0
 			then
-				CombatService.TryAbility(ent, arg)
+				local hook = inputHooks[ent]
+				if not (hook and hook(arg)) then
+					CombatService.TryAbility(ent, arg)
+				end
+			end
+		elseif action == "Character" then
+			-- Character select: allowed only for the known playable ids, and only while idle and not awakened.
+			if
+				type(arg) == "string"
+				and table.find(Roster, arg) ~= nil
+				and (CombatService.CanSelect == nil or CombatService.CanSelect(player, arg))
+				and ent.State == "Idle"
+				and not ent.Awakened
+				and ent.Streamer ~= nil
+				and ent.Streamer.Id ~= arg
+				and now() >= ent.LastCombat + Config.CombatTag.Duration
+				and now() >= ((player:GetAttribute("SwitchReadyAt") :: number?) or 0)
+			then
+				-- switching resets the character: a fresh respawn as the new fighter
+				player:SetAttribute("SwitchReadyAt", now() + Config.CharacterSwitch.Cooldown)
+				player:SetAttribute("StreamerId", arg)
+				task.spawn(function()
+					player:LoadCharacter()
+				end)
 			end
 		elseif action == "Awaken" then
 			CombatService.Awaken(ent, false)
@@ -1255,7 +1494,16 @@ Remotes.Action.OnServerEvent:Connect(
 RunService.Heartbeat:Connect(function(dt: number)
 	local t = now()
 	for _, ent in entities do
-		if ent.Alive then
+		if ent.Alive and not ent.Root:IsDescendantOf(Workspace) and ent.Player then
+			-- the body fell into the void (parts destroyed) while the Humanoid lived: respawn instead of soft-locking
+			kill(ent)
+			task.spawn(function()
+				task.wait(1)
+				if ent.Player and ent.Player.Parent and ent.Player.Character == ent.Model then
+					ent.Player:LoadCharacter()
+				end
+			end)
+		elseif ent.Alive then
 			-- reconcile Roblox's own regen / stray writes: our Health value is the truth
 			local hh = ent.Humanoid.Health
 			if hh > ent.Health + 0.01 then
@@ -1286,6 +1534,15 @@ RunService.Heartbeat:Connect(function(dt: number)
 
 			tickPin(ent)
 
+			-- an ability pressed just before becoming free comes out on the first free frame
+			if ent.QueuedSlot and ent.State == "Idle" then
+				local slot = ent.QueuedSlot :: number
+				ent.QueuedSlot = nil
+				if t - ent.QueuedAt <= Config.AbilityBuffer then
+					CombatService.TryAbility(ent, slot)
+				end
+			end
+
 			-- state expiry
 			if ent.State ~= "Idle" and t >= ent.StateUntil then
 				local was = ent.State
@@ -1293,6 +1550,9 @@ RunService.Heartbeat:Connect(function(dt: number)
 				if was == "Attacking" and ent.Buffered then
 					CombatService.TryM1(ent, ent.UpHeld)
 				end
+			end
+			if ent.BlockHeld and ent.State == "Idle" and t >= ent.BlockReadyAt then
+				CombatService.SetBlock(ent, true) -- F held through a stun or dash
 			end
 			publish(ent)
 		end

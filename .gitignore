@@ -8,3 +8,4 @@ roblox.yml
 *.blend1
 *.blend2
 .claude/settings.local.json
+__pycache__/

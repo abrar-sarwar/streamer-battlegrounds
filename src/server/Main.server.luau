@@ -5,16 +5,25 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CombatService = require("./Combat/CombatService")
+local AccessService = require("./Combat/AccessService")
 local Validate = require(ReplicatedStorage:WaitForChild("Shared").Streamers.Validate)
 
-local STREAMER_ID = "ishow_speed" -- single character in this phase; character select comes later
+-- Every playable streamer module is validated at startup. A player's character is the StreamerId attribute on
+-- the Player (set by character select / the Studio dev panel); it survives respawns and defaults to Speed.
+local DEFAULT_STREAMER = "ishow_speed"
+for _, id in require(ReplicatedStorage.Shared.Combat.Roster) do
+	local streamer = CombatService.GetStreamer(id)
+	assert(streamer, "missing streamer module " .. id)
+	local problem = Validate(streamer)
+	assert(problem == nil, problem)
+end
 
-local streamer = CombatService.GetStreamer(STREAMER_ID)
-assert(streamer, "missing streamer module " .. STREAMER_ID)
-local problem = Validate(streamer)
-assert(problem == nil, problem)
-
+require("./Combat/KaiService") -- Kai passive (Hype) listeners
+require("./Combat/CuffemService") -- Cuffem passive, fear, poison, form
 require("./Abilities/Register")
+require("./Combat/ParanoiaService")
+require("./Combat/ClashService")
+require("./Combat/SettingsService")
 
 local function onCharacter(player: Player, character: Model)
 	local hum = character:WaitForChild("Humanoid", 10) :: Humanoid?
@@ -23,7 +32,16 @@ local function onCharacter(player: Player, character: Model)
 		return
 	end
 	hum.RequiresNeck = false
-	CombatService.Register(character, { Player = player, StreamerId = STREAMER_ID })
+	local id = player:GetAttribute("StreamerId")
+	if
+		type(id) ~= "string"
+		or not CombatService.GetStreamer(id)
+		or not AccessService.Allowed(player, id)
+	then
+		id = DEFAULT_STREAMER
+	end
+	player:SetAttribute("StreamerId", id)
+	CombatService.Register(character, { Player = player, StreamerId = id })
 end
 
 local function onPlayer(player: Player)

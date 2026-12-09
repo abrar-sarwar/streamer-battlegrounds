@@ -94,6 +94,7 @@ type Ctl = {
 	moving: boolean,
 	weights: { [string]: number },
 	rates: { [string]: number },
+	resolved: { [string]: string }, -- base clip name -> the clip actually used (form variants)
 }
 local frameDt = 1 / 60
 local BLEND_RATE = 9 -- weight chase speed (1/s): ~0.25s to settle, so changing speed/direction never pops
@@ -102,7 +103,7 @@ local controllers: { [Humanoid]: Ctl } = setmetatable({}, { __mode = "k" }) :: a
 local function getCtl(hum: Humanoid): Ctl
 	local c = controllers[hum]
 	if not c then
-		c = { tracks = {}, moving = false, weights = {}, rates = {} }
+		c = { tracks = {}, moving = false, weights = {}, rates = {}, resolved = {} }
 		controllers[hum] = c
 	end
 	return c :: Ctl
@@ -110,6 +111,24 @@ end
 
 local function getTrack(hum: Humanoid, name: string): AnimationTrack?
 	local ctl = getCtl(hum)
+	local base = name
+	name = Clips.ForStreamer(hum.Parent and hum.Parent:GetAttribute("StreamerId"), name)
+	-- form variants (Cuffem's monster form): "<clip>_Monster" is used while CuffemForm == "Monster"
+	if
+		hum.Parent
+		and hum.Parent:GetAttribute("CuffemForm") == "Monster"
+		and Clips.Defs[name .. "_Monster"]
+	then
+		name ..= "_Monster"
+	end
+	local prev = ctl.resolved[base]
+	if prev and prev ~= name then
+		local pt = ctl.tracks[prev]
+		if pt and pt.IsPlaying then
+			pt:Stop(0.2)
+		end
+	end
+	ctl.resolved[base] = name
 	local t = ctl.tracks[name]
 	if t then
 		return t
@@ -167,7 +186,7 @@ local function setTrack(hum: Humanoid, name: string, weight: number, rate: numbe
 	ctl.weights[name] = nextW
 end
 
-local ALL_LOCO = { "Walk", "WalkBack", "StrafeL", "StrafeR", "Run", "FightStance" }
+local ALL_LOCO = { "Walk", "WalkBack", "StrafeL", "StrafeR", "Run", "FightStance", "AwakenedIdle" }
 local function stopAll(hum: Humanoid)
 	for _, n in ALL_LOCO do
 		setTrack(hum, n, 0)
@@ -197,10 +216,18 @@ local function animate(hum: Humanoid, root: BasePart, stateName: string?)
 		for _, n in { "Walk", "WalkBack", "StrafeL", "StrafeR", "Run" } do
 			setTrack(hum, n, 0)
 		end
-		setTrack(hum, "FightStance", 1)
+		-- Streamers with their own awakened idle (Joe) swap it in while the model is Awakened.
+		local model = hum.Parent
+		local awakened = model ~= nil
+			and model:GetAttribute("Awakened") == true
+			and Clips.Defs[Clips.ForStreamer(model:GetAttribute("StreamerId"), "AwakenedIdle")]
+				~= nil
+		setTrack(hum, "FightStance", if awakened then 0 else 1)
+		setTrack(hum, "AwakenedIdle", if awakened then 1 else 0)
 		return
 	end
 	setTrack(hum, "FightStance", 0)
+	setTrack(hum, "AwakenedIdle", 0)
 	-- direction of travel in the character's own frame (-Z is forward)
 	local lv = root.CFrame:VectorToObjectSpace(flat / speed)
 	local dirs: { [string]: number } = {
@@ -230,7 +257,8 @@ local function animate(hum: Humanoid, root: BasePart, stateName: string?)
 	end
 end
 
-RunService.RenderStepped:Connect(function(dt)
+-- bound just after the camera update, so he faces where the camera points this frame and not the one before
+RunService:BindToRenderStep("CombatLock", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	frameDt = math.clamp(dt, 1 / 240, 0.1)
 	local c = player.Character
 	local hum = c and c:FindFirstChildOfClass("Humanoid")
@@ -239,11 +267,13 @@ RunService.RenderStepped:Connect(function(dt)
 		return
 	end
 	local state = c:GetAttribute("State")
-	local mine = c:GetAttribute("StreamerId") == "ishow_speed"
+	local mine = (c:GetAttribute("StreamerId") or "") ~= ""
 
+	local freeAim = state == "Casting" and c:GetAttribute("FreeAim") == true -- minigun: he aims with the camera
 	local turn = lockOn
-		and not NO_TURN[state :: string]
+		and (freeAim or not NO_TURN[state :: string])
 		and player:GetAttribute("DevPanelOpen") ~= true
+		and c:GetAttribute("LocalDash") ~= true
 		and state ~= nil
 	if turn then
 		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
@@ -271,7 +301,7 @@ end)
 RunService.RenderStepped:Connect(function()
 	for _, other in Players:GetPlayers() do
 		local c = other ~= player and other.Character
-		if c and c:GetAttribute("StreamerId") == "ishow_speed" then
+		if c and (c:GetAttribute("StreamerId") or "") ~= "" then
 			local hum = c:FindFirstChildOfClass("Humanoid")
 			local root = c:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if hum and root and hum.Health > 0 then

@@ -7,6 +7,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+local SoundKit =
+	require(script.Parent:WaitForChild("Lib"):WaitForChild("SoundKit") :: ModuleScript) :: any
 
 local Clips = require(
 	ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Animation"):WaitForChild("Clips")
@@ -14,6 +16,7 @@ local Clips = require(
 local Fx = ReplicatedStorage:WaitForChild("CombatRemotes"):WaitForChild("Fx") :: RemoteEvent
 local RubberArm = require(script.Parent.Lib.RubberArm)
 local ImpactFrame = require(script.Parent.Lib.ImpactFrame)
+ImpactFrame = ImpactFrame.For("ishow_speed")
 local player = Players.LocalPlayer
 
 local WHITE = Color3.fromRGB(255, 255, 255)
@@ -114,6 +117,7 @@ local function sound(soundId: string, parent: Instance, volume: number, pitch: n
 	s.Volume = volume
 	s.PlaybackSpeed = pitch
 	s.Parent = parent
+	SoundKit.Apply(s, "speed", soundId, volume)
 	s:Play()
 	Debris:AddItem(s, 2)
 end

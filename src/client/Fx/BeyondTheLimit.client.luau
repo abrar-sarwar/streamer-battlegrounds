@@ -7,11 +7,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+local SoundKit =
+	require(script.Parent:WaitForChild("Lib"):WaitForChild("SoundKit") :: ModuleScript) :: any
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clips = require(Shared.Animation.Clips)
 local RubberArm = require(script.Parent.Lib.RubberArm)
 local ImpactFrame = require(script.Parent.Lib.ImpactFrame)
+ImpactFrame = ImpactFrame.For("ishow_speed")
 local Fx = (ReplicatedStorage:WaitForChild("CombatRemotes"):WaitForChild("Fx")) :: RemoteEvent
 
 local ID = "beyond_the_limit"
@@ -75,6 +78,7 @@ local function sound(id: string, parent: Instance, volume: number, pitch: number
 	s.PlaybackSpeed = pitch
 	s.RollOffMaxDistance = 140
 	s.Parent = parent
+	SoundKit.Apply(s, "speed", id, volume)
 	s:Play()
 	Debris:AddItem(s, 2.5)
 end

@@ -42,7 +42,7 @@ local streamer: Types.Streamer = {
 			Id = "speed_blitz",
 			Name = "SPEED BLITZ",
 			Damage = 16,
-			Hits = { 4, 12 }, -- trip 4, knockdown punch 12
+			Hits = { 4, 5, 7 }, -- trip 4, launching punch 5, air slam 7
 			Cooldown = 12,
 		},
 		{
@@ -63,7 +63,7 @@ local streamer: Types.Streamer = {
 			Id = "backflip_breaker",
 			Name = "BACKFLIP BREAKER",
 			Damage = 20,
-			Hits = { 20 },
+			Hits = { 8, 12 }, -- launching flip kick 8, air heel drop 12
 			Cooldown = 20,
 		},
 	},

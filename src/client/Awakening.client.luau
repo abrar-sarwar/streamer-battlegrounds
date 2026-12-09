@@ -5,13 +5,13 @@
 -- World effects play for every client watching the model; camera / GUI / lighting only for the local player.
 -- All sounds are placeholder built-ins (rbxasset://sounds/*).
 --
--- Timeline in DESIGN seconds (the cinematic is 18 s; real time = design * duration / 18):
+-- Timeline in DESIGN seconds (the cinematic is 22 s; real time = design * duration / 22):
 --   0.0-1.6   green apple pops into his hand            (clip AwakenApple)
 --   1.6-5.0   eats it: 4 bites, chewing, close-up        (clip AwakenEat)
 --   5.0-9.0   laughing (fold, stomach hurts, lean back), world dims, rumble (clip AwakenLaugh)
---   9.0-12.5  haki goes crazy (black/red lightning)      (clip AwakenCharge)
---   12.5-15.5 rubber bouncing, haki turns white          (clip AwakenBounce)
---   15.5-17.0 coil, 16.0-16.2 launch + arena pop         (clip AwakenReveal; pop = flashMoment at T_FLASH)
+--   9.0-16.5  on his back; at 12.6 the bolt hits and his hair turns white (clip AwakenCharge)
+--   16.5-19.5 rubber bouncing, haki turns white          (clip AwakenBounce)
+--   19.5-21.0 coil, 20.0-20.2 launch + arena pop         (clip AwakenReveal; pop = flashMoment at T_FLASH)
 --   17.0-     hero pose                                  (clip AwakenPose)
 -- Clips are one continuous chain (each clip carries 0.6 s of the next one as its tail); crossfades are 0.3-0.5 s.
 --   16.4-18   title, camera orbit, smooth camera release
@@ -23,14 +23,25 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+local SoundKit = require(
+	script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("SoundKit") :: ModuleScript
+) :: any
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Clips = require(Shared.Animation.Clips)
 local ImpactFrame = require(
 	script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("ImpactFrame") :: ModuleScript
 ) :: any
+ImpactFrame = ImpactFrame.For("ishow_speed")
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
 local Fx = Remotes:WaitForChild("Fx") :: RemoteEvent
+
+local TexFx = require(
+	script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("TexFx") :: ModuleScript
+)
+local AwakenStorm = require(
+	script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("AwakenStorm") :: ModuleScript
+) :: any
 
 local player = Players.LocalPlayer
 local rng = Random.new()
@@ -42,10 +53,13 @@ local TEX_SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local TEX_SPARK = "rbxasset://textures/particles/sparkles_main.dds"
 
 -- design-time beats
-local CINEMATIC = 18
-local T_EAT, T_LAUGH, T_HAKI, T_BOUNCE, T_FLASH = 1.6, 5.0, 9.0, 12.5, 16.0
-local T_REVEAL = 15.5 -- the coil/launch clip starts here (the pop lands at T_FLASH, mid-launch)
-local T_POSE = 17.0
+local CINEMATIC = 22
+local T_STRIKE = 12.6 -- still on his back: the giant bolt, his hair turning white, then the long zoom out
+local T_HAIR = 13.7 -- the camera is on his head from here
+local T_STORM = 7.4 -- the lightning holds off until his laugh has been seen up close
+local T_EAT, T_LAUGH, T_HAKI, T_BOUNCE, T_FLASH = 1.6, 5.0, 9.0, 16.5, 20.0
+local T_REVEAL = 19.5 -- the coil/launch clip starts here (the pop lands at T_FLASH, mid-launch)
+local T_POSE = 21.0
 local HOP = 0.5 -- bounce clip loop length (design seconds); "Land" marker sits at 0.03
 local BITE_TIMES = { 2.35, 2.95, 3.55, 4.15 } -- fallbacks for the "Bite" markers (clip bites at 0.75+0.6k from T_EAT)
 
@@ -224,6 +238,7 @@ local function sound(parent: Instance, id: string, volume: number, pitch: number
 	s.PlaybackSpeed = pitch
 	s.RollOffMaxDistance = 160
 	s.Parent = parent
+	SoundKit.Apply(s, "speed", id, volume)
 	s:Play()
 	Debris:AddItem(s, 4)
 end
@@ -369,7 +384,7 @@ end
 -- Thin neon red and thick black lines crackle across the arena floor, wrap his body and shoot up as tall bolts. Each line
 -- is a few anchored parts that fade out on their own; at most LINE_CAP parts are alive at once.
 local LINE_RED = Color3.fromRGB(225, 18, 28)
-local LINE_CAP = 80
+local LINE_CAP = 0 -- the old chunky floor lines are off: AwakenStorm carries this phase now
 
 local function lineSeg(run: Run, a: Vector3, b: Vector3, red: boolean, life: number)
 	local len = math.max((b - a).Magnitude, 0.05)
@@ -527,7 +542,7 @@ local function spawnCrack(run: Run, longer: boolean, glowColor: Color3)
 end
 
 local function spawnRock(run: Run, now: number)
-	if #run.Rocks >= 16 then
+	if #run.Rocks >= 5 then
 		return
 	end
 	local s = rng:NextNumber(0.7, 2.0)
@@ -680,10 +695,10 @@ local function bite(run: Run, n: number)
 			:Play()
 	end
 	if run.Crumbs then
-		run.Crumbs:Emit(14)
+		run.Crumbs:Emit(40)
 	end
 	sound(run.Root, SOUND_BITE, 0.8, 1.35 + n * 0.08)
-	run.Pulse = math.max(run.Pulse, 0.3)
+	run.Pulse = math.max(run.Pulse, 0.9) -- camera punches in on the chomp
 end
 
 local function dropApple(run: Run)
@@ -715,7 +730,7 @@ local function mouthCF(head: BasePart, s: number): CFrame
 		* CFrame.Angles(math.rad(-14), 0, math.rad(10))
 end
 
-local function updateApple(run: Run, t: number, now: number)
+local function updateApple(run: Run, t: number, _now: number)
 	local ball, stem, leaf = run.Apple, run.Stem, run.Leaf
 	local hand = bodyPart(run.Model, "RightHand")
 	local head = bodyPart(run.Model, "Head")
@@ -725,14 +740,7 @@ local function updateApple(run: Run, t: number, now: number)
 	local s = run.AppleSize
 	local held = hand.CFrame * APPLE_HOLD
 	local cf = held
-	if t < 1.3 then
-		-- float above the hand spinning, then settle into it
-		local land = smooth(seg(t, 0.75, 1.3))
-		local hover = hand.Position + Vector3.new(0, 2.8 + math.sin(now * 5) * 0.15, 0)
-		local pos = hover:Lerp(held.Position, land)
-		local spin = (now - run.AppleBorn) * 9 * (1 - land)
-		cf = CFrame.new(pos) * CFrame.Angles(0.35 * (1 - land), spin, 0) * (held - held.Position)
-	elseif head and t >= 1.7 then
+	if head and t >= 1.7 then
 		-- hand brings it to the mouth along a small arc, then it is welded to the face for the whole meal
 		local mouth = mouthCF(head, s)
 		local u = smooth(seg(t, 1.7, 2.3))
@@ -1006,6 +1014,70 @@ local function updateRing(run: Run, now: number)
 	end
 end
 
+-- his hair turns white on camera: a white copy of the hair surges in over the real one, slipping back twice before it
+-- takes, with sparks coming off it. At the end the real hair is left plain white and the copy goes.
+local HAIR_TURN = { { 0.55, 0.3 }, { 0.85, 0.2 }, { 0.3, 0.35 }, { 0.65, 0.2 }, { 0, 0.55 } } -- transparency, seconds
+local function turnHairWhite(run: Run)
+	for _, acc in run.Model:GetChildren() do
+		if not (acc:IsA("Accessory") and acc.AccessoryType == Enum.AccessoryType.Hair) then
+			continue
+		end
+		local handle = acc:FindFirstChild("Handle")
+		if not (handle and handle:IsA("BasePart")) then
+			continue
+		end
+		local copy = handle:Clone()
+		for _, child in copy:GetChildren() do
+			if child:IsA("SpecialMesh") then
+				child.TextureId = ""
+				child.Scale *= 1.02
+			else
+				child:Destroy() -- welds, attachments and surface maps
+			end
+		end
+		if copy:IsA("MeshPart") then
+			copy.TextureID = ""
+			copy.Size *= 1.02
+		end
+		copy.Color = WHITE
+		copy.Material = Enum.Material.Neon
+		copy.Transparency = 1
+		copy.Anchored = false
+		copy.CanCollide = false
+		copy.CanQuery = false
+		copy.CanTouch = false
+		copy.Massless = true
+		copy.CFrame = handle.CFrame
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = handle
+		weld.Part1 = copy
+		weld.Parent = copy
+		copy.Parent = run.Folder
+		addCleanup(run, function()
+			copy:Destroy()
+		end)
+		task.spawn(function()
+			for _, step in HAIR_TURN do
+				if run.Dead then
+					return
+				end
+				TweenService
+					:Create(copy, TweenInfo.new(step[2] * run.S), { Transparency = step[1] })
+					:Play()
+				TexFx.Glint(handle.Position + rng:NextUnitVector() * 1.5, 3, WHITE, 0.3)
+				task.wait(step[2] * run.S)
+			end
+			if not run.Dead then
+				run.Persist = true
+				whiten(run, handle, WHITE)
+				run.Persist = false
+				task.wait(0.45)
+				copy:Destroy()
+			end
+		end)
+	end
+end
+
 local function applyLook(run: Run, instant: boolean)
 	if run.LookAt then
 		return
@@ -1016,8 +1088,9 @@ local function applyLook(run: Run, instant: boolean)
 	local head = bodyPart(model, "Head")
 	local lower = bodyPart(model, "LowerTorso")
 
-	-- hair accessories + jacket/shorts parts -> white (restored on cleanup)
-	for _, acc in model:GetChildren() do
+	-- hair accessories + jacket/shorts parts -> white (restored on cleanup). In the cinematic the hair waits for the
+	-- finale strike (turnHairWhite); late joiners get it at once.
+	for _, acc in if instant then model:GetChildren() else {} do
 		if acc:IsA("Accessory") and acc.AccessoryType == Enum.AccessoryType.Hair then
 			local handle = acc:FindFirstChild("Handle")
 			if handle and handle:IsA("BasePart") then
@@ -1425,137 +1498,80 @@ local function K(
 	return { T = t, V = { a, d, h, l, r, f, hand or 0 } }
 end
 
-local EXIT0 = 17.4 -- the eased return to the player's own camera starts here and ends at CINEMATIC
+local EXIT0 = 21.65 -- the eased return to the player's own camera starts here and ends at CINEMATIC
 local SHOTS: { Shot } = {
-	-- (a)+(b) apple pops in a wide 3/4 front shot, then the camera swings round to the FRONT and pushes in on his face
+	-- (a)+(b) the camera follows the apple as it pops in and drops into his hand
 	{
 		T = 0,
 		Blend = 0.55,
 		Keys = {
-			K(0, 36, 9.5, 1.6, 1.3, 0, 58),
-			K(0.3, 34, 9.2, 1.5, 1.35, 0, 57),
-			K(1.5, 12, 4.9, 0.7, 1.85, 0, 45),
-			K(2.1, 24, 4.4, 0.6, 1.85, 0, 42),
+			K(0, -20, 8, 0.5, 0, -3, 50, 1),
+			K(0.8, -24, 7.5, 0.4, 0, -3, 46, 1),
+			K(1.7, -30, 9, 0.3, 0, 0, 46, 1),
+			K(2.1, -40, 10, 0.4, 0.2, 2, 44, 0.85),
 		},
 	},
-	-- quick cut to the hand and apple on the first bite
+	-- first chomp from his free side so the apple arm does not cover the face
 	{
 		T = 2.1,
 		Blend = 0,
-		Keys = { K(2.1, 30, 2.6, 0.35, 0, -4, 38, 1), K(2.75, 18, 2.2, 0.25, 0, -2, 36, 1) },
+		Keys = { K(2.1, -58, 10, 1.0, 0.2, -6, 40, 0.75), K(2.75, -48, 9, 0.8, 0.2, -5, 38, 0.75) },
 	},
-	-- front close-up for the rest of the eating: slow push-in and a slight drift
+	-- low dutch angle for the rest of the eating, moving back as he finishes
 	{
 		T = 2.75,
-		Blend = 0,
+		Blend = 0.2,
 		Keys = {
-			K(2.75, 28, 4.3, 0.5, 1.85, 0, 40),
-			K(3.8, 26, 3.7, 0.4, 1.85, 1, 37),
-			K(5.0, 22, 3.4, 0.3, 1.85, 2, 36),
+			K(2.75, -35, 11, -1.0, 0.4, 7, 44, 0.6),
+			K(3.8, -15, 12, -0.8, 0.6, 5, 44, 0.5),
+			K(5.0, 25, 15, 0, 1.0, -3, 50, 0),
 		},
 	},
-	-- (c) laugh: eye-level / slightly high 3/4 shots of him bent over holding his stomach, easing back as he hops away
+	-- (c) laugh: in his face so you can see him cracking up, then back off as he goes down
 	{
 		T = 5.0,
-		Blend = 0.25,
-		Keys = { K(5.0, 28, 4.2, 0.6, 1.6, 2, 42), K(6.0, 30, 4.6, 0.9, 1.3, 0, 46) },
+		Blend = 0.45,
+		Keys = {
+			K(5.0, 16, 10, 0.5, 0, -3, 40, 1),
+			K(6.9, -10, 9, 0.2, 0, 3, 38, 1),
+			K(8.0, 25, 14, 4, -0.5, -3, 50, 0.7),
+		},
 	},
+	-- (d) on his back while it pours out of him: one long unbroken pull back and up, swinging round him
 	{
-		T = 6.0,
+		T = 8.0,
 		Blend = 0.2,
-		Keys = { K(6.0, 30, 4.6, 0.9, 1.3, 0, 46), K(7.4, 24, 4.8, 1.2, 1.1, -2, 48) },
-	},
-	{
-		T = 7.4,
-		Blend = 0.25,
-		Keys = { K(7.4, 24, 4.8, 1.2, 1.1, -2, 48), K(8.3, 40, 5.6, 1.6, 1.2, 3, 52) },
-	},
-	{
-		T = 8.3,
-		Blend = 0,
-		Keys = { K(8.3, 40, 5.6, 1.6, 1.2, 3, 52), K(9.0, 45, 6.4, 1.8, 1.3, 5, 56) },
-	},
-	-- (d) haki: fast orbits cut with punch-ins, all kept FAR (14-18 studs) so the arena stays in frame
-	{
-		T = 9.0,
-		Blend = 0.2,
-		Keys = { K(9.0, 60, 16, 3, 1.4, 3, 66), K(10.01, 150, 16, 4, 1.3, -4, 68) },
-	},
-	{
-		T = 10.01,
-		Blend = 0,
-		Keys = { K(10.01, 10, 14, 2.5, 1.5, 0, 62), K(10.4, 6, 13, 2.5, 1.5, -2, 62) },
-	},
-	{
-		T = 10.4,
-		Blend = 0.1,
-		Keys = { K(10.4, 220, 17, 3.5, 1.3, 5, 68), K(11.26, 320, 17, 4, 1.3, -3, 68) },
-	},
-	{
-		T = 11.26,
-		Blend = 0,
-		Keys = { K(11.26, -35, 15, 1.5, 1.2, 6, 64), K(11.57, -28, 14.5, 1.8, 1.2, 7, 64) },
-	},
-	{
-		T = 11.57,
-		Blend = 0.08,
-		Keys = { K(11.57, 420, 17, 4.5, 1.3, -5, 68), K(12.19, 540, 17.5, 5, 1.3, 3, 68) },
-	},
-	{
-		T = 12.19,
-		Blend = 0,
-		Keys = { K(12.19, 0, 15, 2.5, 1.4, 0, 62), K(12.5, 0, 14.5, 2.5, 1.4, -2, 62) },
-	},
-	-- (e) bounce on his back: wide side, front, high and rear views, always far enough to see the arena around him
-	{
-		T = 12.5,
-		Blend = 0.1,
-		Keys = { K(12.5, 70, 17, 3, 1.0, 0, 64), K(13.5, 60, 16.5, 3.5, 0.9, 0, 64) },
-	},
-	{
-		T = 13.5,
-		Blend = 0.1,
-		Keys = { K(13.5, -10, 15, 1.5, 0.9, 3, 66), K(14.5, -6, 15.5, 2, 0.9, 2, 66) },
-	},
-	{
-		T = 14.5,
-		Blend = 0.1,
-		Keys = { K(14.5, -45, 18, 8, 0.8, -3, 64), K(15.2, -52, 18, 8.5, 0.8, -4, 64) },
-	},
-	{
-		T = 15.2,
-		Blend = 0.1,
-		Keys = { K(15.2, -85, 17, 2.5, 1.0, 0, 64), K(15.7, -80, 16, 2.5, 1.0, 0, 62) },
-	},
-	{
-		T = 15.7,
-		Blend = 0.1,
-		Keys = { K(15.7, 0, 16, 3, 1.2, 0, 60), K(16.0, 0, 16, 3.2, 1.5, 0, 60) },
+		Keys = {
+			K(8.0, 25, 14, 4, -0.5, -3, 50, 0.7),
+			K(10.0, 45, 18, 8, -1.5, 3, 58),
+			K(12.5, 5, 25, 11, -1.0, -3, 62),
+			-- back off for the bolt, come in on his head while the hair turns, then far out to show the size of it
+			K(13.1, 60, 27, 12, 1, 3, 66),
+			K(13.8, 150, 12, 8, 0, 0, 44, 1),
+			K(15.6, 185, 10, 7, 0, 0, 40, 1),
+			K(16.3, 140, 32, 36, -1, 0, 70),
+			K(17.6, 70, 32, 24, -0.5, 3, 66),
+			K(20.0, 0, 24, 6, 1.2, 0, 62),
+		},
 	},
 	-- (f) reveal: stays FAR through the pop so the shockwave rings, dust wave, debris and mist pool all fit in frame
 	{
-		T = 16.0,
+		T = 20.0,
 		Blend = 0,
 		Keys = {
-			K(16.0, 0, 16, 3.2, 1.5, 0, 60),
-			K(16.25, 0, 18, 4.5, 1.8, 0, 62),
-			K(16.5, -12, 20, 7, 2.2, 0, 64),
+			K(20.0, 0, 16, 3.2, 1.5, 0, 60),
+			K(20.3, 0, 24, 7, 1.8, 0, 64),
+			K(20.8, -10, 36, 12, 1.5, 0, 68),
 		},
 	},
-	-- (g) ... then a MODERATE dolly in (20 -> 8.5 studs) on the awakened figure; the arena stays visible behind him
+	-- (g) LIMITLESS FREEDOM: keeps drifting out while the title is up, so the whole scene is behind it
 	{
-		T = 16.5,
+		T = 20.8,
 		Blend = 0,
 		Keys = {
-			K(16.5, -12, 20, 7, 2.2, 0, 64),
-			K(16.9, -6, 14, 4, 2.2, 0, 56),
-			K(17.3, 0, 8.5, 1.6, 2.1, 0, 46),
+			K(20.8, -10, 36, 12, 1.5, 0, 68),
+			K(22.0, 6, 46, 16, 1, 0, 70),
 		},
-	},
-	{
-		T = 17.3,
-		Blend = 0,
-		Keys = { K(17.3, 0, 8.5, 1.6, 2.1, 0, 46), K(18.0, -6, 8, 1.5, 2.1, 0, 45) },
 	},
 }
 
@@ -1665,11 +1681,14 @@ local function shakeAmp(t: number): number
 	if t < T_LAUGH then
 		return 0.006 + 0.01 * seg(t, 0, T_LAUGH)
 	elseif t < T_HAKI then
-		return 0.03 + 0.1 * seg(t, T_LAUGH, T_HAKI)
+		return 0.03 + 0.42 * seg(t, T_STORM - 0.6, T_HAKI) -- steady while the camera is on his face
+	elseif t >= T_STRIKE and t < T_BOUNCE then
+		-- the bolt hits hard, then it settles so the hair can be seen
+		return 0.15 + 1.9 * math.exp(-(t - T_STRIKE) * 2.4) + 0.6 * seg(t, 15.3, T_BOUNCE)
 	elseif t < T_BOUNCE then
-		return 0.12 + 0.8 * seg(t, T_HAKI, T_BOUNCE) ^ 1.6
+		return 0.45 + 0.65 * seg(t, T_HAKI, T_BOUNCE)
 	elseif t < T_FLASH then
-		return 0.2 + 0.2 * seg(t, T_BOUNCE, T_FLASH)
+		return 0.8 + 0.5 * seg(t, T_BOUNCE, T_FLASH)
 	end
 	return 0.05 + 1.6 * math.exp(-(t - T_FLASH) * 5)
 end
@@ -1680,9 +1699,12 @@ local function camSample(run: Run, t: number, now: number): (CFrame, number)
 	local forward = flatForward(root)
 	local right = forward:Cross(Vector3.yAxis)
 	local focus = root.Position
-	local hand = bodyPart(run.Model, "RightHand")
-	if hand and p[7] > 0.001 then
-		focus = focus:Lerp(hand.Position, clamp01(p[7]))
+	-- after the apple, a focus weight means his head (the hair close-up)
+	local target: BasePart? = if t >= T_LAUGH
+		then bodyPart(run.Model, "Head")
+		else run.Apple or bodyPart(run.Model, "RightHand")
+	if target and p[7] > 0.001 then
+		focus = focus:Lerp(target.Position, clamp01(p[7]))
 	end
 	local a = math.rad(p[1])
 	local dir = forward * math.cos(a) + right * math.sin(a)
@@ -1693,6 +1715,7 @@ local function camSample(run: Run, t: number, now: number): (CFrame, number)
 	local outA = smooth(seg(t, EXIT0, CINEMATIC))
 	local hh = lerp(0.1, 0.03, seg(p[2], 2.5, 8)) * (1 - outA)
 	local amp = (shakeAmp(t) + run.Pulse * 0.5) * (1 - outA)
+	amp *= (player:GetAttribute("ShakeScale") :: number?) or 1
 	local sx = math.noise(now * 31, 0.3) * amp + math.noise(now * 0.8, 1.3) * hh
 	local sy = math.noise(now * 29, 7.1) * amp + math.noise(now * 0.7, 5.2) * hh
 	local roll = math.rad(math.noise(now * 23, 3.7) * amp * 2 + math.noise(now * 0.6, 9.1) * hh * 3)
@@ -1881,13 +1904,13 @@ local function updateLocal(run: Run, t: number, dt: number, now: number)
 	local haki = seg(t, T_HAKI, T_BOUNCE)
 	local dim = smooth(seg(t, 5.0, 6.8)) * (1 - smooth(seg(t, T_BOUNCE, T_BOUNCE + 0.9)))
 	local flashDecay = if t >= T_FLASH then math.exp(-(t - T_FLASH) * 6) else 0
-	local out = seg(t, 17.6, 18.0)
+	local out = seg(t, 21.6, CINEMATIC)
 	local keep = 1 - out
 
 	local top, bottom = run.Top, run.Bottom
 	if top and bottom then
 		local barIn = smooth((now - run.T0) / 0.6)
-		local h = 0.11 * barIn * (1 - smooth(seg(t, 17.3, 18)))
+		local h = 0.11 * barIn * (1 - smooth(seg(t, 21.3, CINEMATIC)))
 		top.Size = UDim2.fromScale(1, h)
 		bottom.Size = UDim2.fromScale(1, h)
 	end
@@ -1902,11 +1925,11 @@ local function updateLocal(run: Run, t: number, dt: number, now: number)
 		end
 		v *= 1 - seg(t, T_FLASH, T_FLASH + 0.8)
 		local c = Color3.fromRGB(110, 0, 8)
-			:Lerp(Color3.fromRGB(255, 245, 220), seg(t, T_BOUNCE, T_BOUNCE + 0.6))
+			:Lerp(Color3.fromRGB(255, 245, 220), seg(t, T_FLASH - 0.1, T_FLASH)) -- stays dark red until the pop
 		for _, f in run.VigFrames do
 			f.BackgroundColor3 = c
 		end
-		run.Vignette.GroupTransparency = 1 - clamp01(v)
+		run.Vignette.GroupTransparency = 1 - clamp01(v * 0.35)
 	end
 	if run.FlashFrame then
 		local a = 0.25 * seg(t, T_FLASH - 0.4, T_FLASH)
@@ -1918,8 +1941,8 @@ local function updateLocal(run: Run, t: number, dt: number, now: number)
 		run.FlashFrame.BackgroundTransparency = 1 - a
 	end
 	if run.Title and run.TitleScale then
-		local appear = smooth(seg(t, 16.35, 16.7))
-		local fadeOut = 1 - seg(t, 17.5, 17.95)
+		local appear = smooth(seg(t, T_FLASH + 0.35, T_FLASH + 0.7))
+		local fadeOut = 1 - seg(t, 21.5, 21.95)
 		run.Title.TextTransparency = 1 - appear * fadeOut
 		local stroke = run.Title:FindFirstChildOfClass("UIStroke")
 		if stroke then
@@ -1932,7 +1955,7 @@ local function updateLocal(run: Run, t: number, dt: number, now: number)
 		run.CC.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(205, 195, 225), dim * keep)
 		run.CC.Saturation = (-0.3 * dim + 0.05 * flashDecay) * keep
 		run.CC.Contrast = (0.2 * dim + 0.2 * haki * (1 - seg(t, T_BOUNCE, T_BOUNCE + 0.5))) * keep
-		run.CC.Brightness = (-0.22 * dim + bright + 0.06 * flashDecay) * keep
+		run.CC.Brightness = (-0.06 * dim + bright + 0.06 * flashDecay) * keep
 	end
 	if run.Bloom then
 		run.Bloom.Intensity = (
@@ -2066,10 +2089,8 @@ local function startAura(run: Run)
 end
 
 local function auraLevel(t: number): number
-	if t < T_EAT then
-		return 0.12 * seg(t, 0.3, T_EAT)
-	elseif t < T_LAUGH then
-		return 0.12 + 0.1 * seg(t, T_EAT, T_LAUGH)
+	if t < T_STORM then
+		return 0 -- nothing round him while he takes out and eats the apple
 	elseif t < T_HAKI then
 		return 0.22 + 0.25 * seg(t, T_LAUGH, T_HAKI)
 	elseif t < T_BOUNCE then
@@ -2344,7 +2365,7 @@ local function endCinematic(run: Run)
 	table.clear(run.CinStuff)
 end
 
--- ───────────── the laugh: face swap + HAHAHA pops ─────────────
+-- ───────────── the laugh: face swap ─────────────
 -- an open laughing face painted over the head front for the whole laugh: skin patch hiding the normal face, closed
 -- arched "^ ^" eyes, tears, and a big open mouth (teeth + tongue) that opens and closes with the laugh tremor
 local function makeLaughFace(run: Run)
@@ -2458,62 +2479,6 @@ local function updateLaughFace(run: Run, t: number, now: number)
 		tear.Position = UDim2.fromScale(if i == 1 then 0.22 else 0.78, 0.5 + 0.22 * u)
 		tear.BackgroundTransparency = if t < 6.0 then 1 else u * u
 	end
-end
-
--- bouncing "HAHAHA" / "SHISHISHI" text that pops out beside his head (placeholder sound: built-in whoosh, pitched up)
-local function hahaPop(run: Run, text: string, n: number)
-	local head = bodyPart(run.Model, "Head")
-	if not head or run.Dead then
-		return
-	end
-	local side = if n % 2 == 0 then 1 else -1
-	local origin = head.Position + head.CFrame.RightVector * (1.5 * side) + Vector3.new(0, 1.3, 0)
-	local anchor = mkPart(run, Vector3.one * 0.2, WHITE, Enum.Material.SmoothPlastic)
-	anchor.Transparency = 1
-	anchor.Position = origin
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(4.2, 1.6)
-	gui.AlwaysOnTop = true
-	gui.LightInfluence = 0
-	gui.MaxDistance = 250
-	gui.Adornee = anchor
-	gui.Parent = anchor
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.Font = Enum.Font.GothamBlack
-	label.TextScaled = true
-	label.TextColor3 = WHITE
-	label.Rotation = 6 * side
-	label.Parent = gui
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = Color3.new(0, 0, 0)
-	stroke.Thickness = 4
-	stroke.Parent = label
-	local us = Instance.new("UIScale")
-	us.Scale = 0.2
-	us.Parent = label
-	TweenService
-		:Create(
-			us,
-			TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-			{ Scale = 1 }
-		)
-		:Play()
-	TweenService
-		:Create(anchor, TweenInfo.new(1.0, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Position = origin + Vector3.new(0, 1.2, 0),
-		})
-		:Play()
-	task.delay(0.7, function()
-		if label.Parent then
-			TweenService:Create(label, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-			TweenService:Create(stroke, TweenInfo.new(0.3), { Transparency = 1 }):Play()
-		end
-	end)
-	Debris:AddItem(anchor, 1.2)
-	sound(run.Root, SOUND_WHOOSH, 0.5, 1.6 + 0.12 * n) -- PLACEHOLDER laugh "ha" (no built-in laugh sound available)
 end
 
 local function step(run: Run, dt: number)
@@ -2847,7 +2812,54 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 		end)
 	end
 
+	-- ── soundtrack: laugh when he starts laughing, music from the apple to its own end, haki over the storm ──
+	if run.IsLocal then -- only the player whose ultimate it is hears the soundtrack
+		local ids = require(Shared.Cosmetics.AssetIds).SpeedUlt
+		local function track(at: number, id: string, volume: number, fadeAt: number, endAt: number)
+			if id == "" then
+				return
+			end
+			local playing: Sound? = nil
+			schedule(run, at, function()
+				local made = Instance.new("Sound")
+				made.SoundId = id
+				made.Volume = volume
+				made.Parent = game:GetService("SoundService") -- not in the world: the camera distance cannot quieten it
+				made:Play()
+				playing = owned(run, made)
+			end)
+			schedule(run, fadeAt, function()
+				if playing then
+					TweenService:Create(
+						playing,
+						TweenInfo.new(
+							(endAt - fadeAt) * run.S,
+							Enum.EasingStyle.Sine,
+							Enum.EasingDirection.In
+						),
+						{ Volume = 0 }
+					):Play()
+				end
+			end)
+		end
+		track(T_LAUGH + 0.25, ids.AfterApple, 1.6, 17.2, 18)
+		track(4.4, ids.Music, 1.4, 19.1, 20.9) -- full until the last couple of seconds, then eases out
+		track(8.0, ids.Scene, 1.1, 12.3, 12.6)
+		track(T_HAIR, ids.Scene, 1.15, 19, 20.1) -- the haki hits again as the hair turns
+	end
+
 	-- ── timeline (design seconds) ──
+	if not lookOnly then
+		schedule(run, T_STORM, function()
+			local seconds = (T_FLASH - T_STORM) * run.S
+			addCleanup(
+				run,
+				AwakenStorm.Start(run.Root, run.GroundY, seconds, run.IsLocal, function(k: number)
+					run.Pulse = math.max(run.Pulse, 0.35 + 0.5 * k) -- the camera thumps with his heart
+				end)
+			)
+		end)
+	end
 	-- every transition: the next clip starts at the boundary with a 0.3-0.5 s fade-in while the previous clip keeps
 	-- playing its tail (which already contains the next clip's opening pose) and fades out over the same time
 	schedule(run, 0, function()
@@ -2899,11 +2911,6 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 	schedule(run, 5.2, function()
 		makeLaughFace(run)
 	end)
-	for i, lt in { 6.05, 6.7, 7.3, 7.95 } do
-		schedule(run, lt, function()
-			hahaPop(run, if i % 2 == 1 then "HAHAHA" else "SHISHISHI", i)
-		end)
-	end
 	schedule(run, T_HAKI, function()
 		endLaughFace(run)
 		stopClip(run, "AwakenLaugh", 0.5)
@@ -2963,6 +2970,18 @@ local function startRun(model: Model, duration: number, lookOnly: boolean)
 	schedule(run, T_FLASH + 0.1, function()
 		flashMoment(run) -- the pop: lands on the launch of the Reveal clip (coil peaks at 16.0, apex ~16.22)
 	end)
+	schedule(run, T_STRIKE, function()
+		sound(root, SOUND_BASS, 2.4, 0.26)
+		sound(root, SOUND_WHOOSH, 1.2, 0.3)
+		run.Pulse = 1.4
+		addCleanup(
+			run,
+			AwakenStorm.Finale(run.Root, run.GroundY, (T_BOUNCE - T_STRIKE) * run.S, run.Model)
+		)
+	end)
+	schedule(run, T_HAIR, function()
+		turnHairWhite(run)
+	end)
 	schedule(run, T_POSE, function()
 		stopClip(run, "AwakenReveal", 0.4)
 		playClip(run, "AwakenPose", 0.4)
@@ -2973,7 +2992,11 @@ end
 Fx.OnClientEvent:Connect(function(kind: unknown, ...: any)
 	if kind == "Awaken" then
 		local model, duration = ...
-		if typeof(model) == "Instance" and model:IsA("Model") then
+		if
+			typeof(model) == "Instance"
+			and model:IsA("Model")
+			and model:GetAttribute("StreamerId") == "ishow_speed" -- other streamers own their cinematic
+		then
 			startRun(model, if type(duration) == "number" then duration else CINEMATIC, false)
 		end
 	elseif kind == "AwakenEnd" then
@@ -3005,6 +3028,7 @@ local function watch(model: Instance)
 	local function check()
 		if
 			model:GetAttribute("Awakened") == true
+			and model:GetAttribute("StreamerId") == "ishow_speed" -- the straw hat is his alone
 			and not runs[model]
 			and model:GetAttribute("State") ~= "Awakening"
 		then

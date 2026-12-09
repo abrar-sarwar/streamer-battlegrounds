@@ -1,11 +1,10 @@
 --!strict
 -- SPEED BLITZ (key 1): sprinter's "set" crouch and rock-back -> explosive sprint at the target -> he hooks the
--- victim's legs as he passes (TRIP: small damage, short ragdoll) and runs on ~12 studs -> brakes, skids and turns
--- around -> sprints back and throws one heavy punch that slams the victim DOWN onto the ground (KNOCKDOWN: long
--- ragdoll, velocity mostly downward, tiny horizontal push; not launched). Damage budget from streamers/ishow_speed
--- (4 trip + 12 punch = 16). A miss (no target / dodged) plays the dash and a long punishable recovery; a blocked trip
--- ends the move. If the victim dies mid-move the sequence still plays out on their last position (damage skipped);
--- only the caster dying / being interrupted ends it early.
+-- victim's legs as he passes (TRIP: small damage, they stagger on their feet) and runs on ~12 studs -> plants his lead
+-- leg to brake, looks back at them, turns -> sprints back and punches them UP -> leaps after them and spikes them into
+-- the floor (long knockdown). Damage budget from streamers/ishow_speed (4 trip + 5 punch + 7 slam = 16). A miss (no
+-- target / dodged) plays the dash and a long punishable recovery; a blocked trip ends the move. If the victim dies or
+-- the punch does not land, the move ends after the punch; the caster being interrupted ends it early.
 local PhysicsService = game:GetService("PhysicsService")
 local Workspace = game:GetService("Workspace")
 
@@ -19,11 +18,11 @@ local DASH_MAX_MISS = 0.75 -- ~90 studs of straight sprint when there is nobody 
 local TRIP_LEAD = 0.07 -- BlitzTrip start -> legs hooked ("Impact" marker)
 local TRIP_REACH = 6 -- sideways distance from his path at contact; further = dodged
 local PASS_RADIUS = 5.5 -- sideways distance from the sprint line that counts as "passing" someone
-local TRIP_RAGDOLL = 1.1
+local TRIP_STUN = 1.3 -- stagger on their feet long enough for him to brake, turn and come back
 local RUN_PAST = 12 -- keeps running this far beyond the victim after the trip
 local SKID_SPEED = 35
-local TURN_TIME = 0.45 -- BlitzTurn clip length; the root yaws gradually over all of it (no snap)
-local SKID_TIME = 0.22 -- the skid slide itself (distance stays about 7.7 studs)
+local BRAKE_TIME = 0.28 -- lead leg planted, sliding, head already looking back (BlitzTurn clip, first part)
+local TURN_TIME = 0.3 -- then the root yaws round gradually (no snap); BlitzTurn is BRAKE_TIME + TURN_TIME long
 local RETURN_SPEED = 120
 local RETURN_MAX = 0.65
 local PUNCH_RANGE = 4.2 -- brake when this close on the way back
@@ -31,6 +30,12 @@ local PUNCH_IMPACT = 0.2 -- BlitzPunchHeavy start -> fist lands ("Impact" marker
 local PUNCH_REACH = 16 -- victim is mid-ragdoll and tumbling; be generous
 local PUNCH_RECOVERY = 0.35
 local KNOCKDOWN = 1.2
+local LAUNCH_SPEED = 42 -- the punch sends them up
+local LAUNCH_RAGDOLL = 1.4
+local LEAP_DELAY = 0.12 -- watches them go up for a beat
+local LEAP_TIME = 0.32
+local SPIKE_IMPACT = 0.14 -- BlitzSpike start -> hands land ("Impact" marker)
+local DROP_TIME = 0.24 -- his own fall back to the floor
 local WALL_MARGIN = 4 -- studs kept between the sprinting caster and any wall
 local SUI_LENGTH = 1.6 -- BlitzSui clip length: skid, crouch, jump+spin, land, hold, recover
 local SUI_JUMP_AT = 0.28 -- clip time of the takeoff
@@ -114,6 +119,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 	regroup(ent.Model, GROUP_CASTER, savedGroups)
 	local function cleanup()
 		ent.Model:SetAttribute("BlitzCam", nil)
+		ent.Root.Anchored = false -- anchored while airborne for the slam
 		restoreGroups(savedGroups)
 		hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, true)
 		hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, true)
@@ -285,8 +291,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 						Direction = dir,
 						Kind = id .. "_trip",
 						Strength = 0.9,
-						Ragdoll = TRIP_RAGDOLL,
-						Slam = true, -- trips straight to the floor and lies there (no hop, no rebound)
+						Hitstun = TRIP_STUN, -- no knockdown: the finisher is what puts them on the floor
 					})
 				end
 				passedFrom = here
@@ -313,7 +318,7 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 
 		-- brake, skid and turn around
 		local skid = if freeAhead(dir, 10) > WALL_MARGIN + 4 then SKID_SPEED else 0
-		CombatService.Push(ent, dir * skid, SKID_TIME, true)
+		CombatService.Push(ent, dir * skid, BRAKE_TIME, true)
 		-- Work out where we will face when the turn is done (toward the victim's last position), then rotate the
 		-- root gradually along an eased curve for the whole clip: no snap, and the camera follows the same curve.
 		if target.Alive then
@@ -326,9 +331,14 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 			total += math.pi
 		end
 		local baseRot = CFrame.lookAt(Vector3.zero, dir)
+		fx("Ability", ent.Model, id, "Turn")
+		task.wait(BRAKE_TIME)
+		if not alive() then
+			bail()
+			return
+		end
 		ent.Model:SetAttribute("BlitzTurnInfo", Vector3.new(0, TURN_TIME, total))
 		ent.Model:SetAttribute("BlitzCam", "turn") -- camera orbits with his spin
-		fx("Ability", ent.Model, id, "Turn")
 		local tt = os.clock()
 		while true do
 			task.wait()
@@ -370,26 +380,28 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 		end
 		CombatService.Push(ent, Vector3.zero, 0.1, true)
 
-		-- heavy punch: slams the victim into the ground
+		-- punch: knocks them up into the air
 		fx("Ability", ent.Model, id, "Punch")
 		task.wait(PUNCH_IMPACT)
 		if not alive() then
 			bail()
 			return
 		end
+		local punch: CombatService.HitResult? = nil
 		if
 			target.Alive
 			and flat(target.Root.Position - ent.Root.Position).Magnitude <= PUNCH_REACH
 		then
-			CombatService.ApplyHit(ent, target, {
+			punch = CombatService.ApplyHit(ent, target, {
 				Base = hits[2],
 				Bonus = bonus,
 				Direction = back,
 				Kind = id .. "_punch",
 				GuardBreak = true,
 				Strength = 1.6,
-				Ragdoll = KNOCKDOWN,
-				Slam = true, -- pinned flat on the floor for the knockdown, then stands up with zero velocity
+				Ragdoll = LAUNCH_RAGDOLL,
+				Velocity = back * 4 + Vector3.new(0, LAUNCH_SPEED, 0),
+				PushTime = 0.25,
 			})
 		end
 		if CombatService.OnBoxImpact then
@@ -400,6 +412,85 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 				1
 			)
 		end
+		if not punch or not punch.Hit or not target.Alive or target.State ~= "Ragdolled" then
+			finish(PUNCH_RECOVERY)
+			return
+		end
+
+		-- leap after them
+		ent.StateUntil = CombatService.Now() + 2.5 -- the finisher outlasts the cast's safety cap
+		task.wait(LEAP_DELAY)
+		if not alive() then
+			bail()
+			return
+		end
+		ent.Model:SetAttribute("BlitzCam", nil)
+		stopMoving()
+		fx("Ability", ent.Model, id, "Leap")
+		local root = ent.Root
+		local from = root.Position
+		root.Anchored = true
+		local lt = os.clock()
+		while true do
+			task.wait()
+			if not alive() then
+				bail()
+				return
+			end
+			local u = math.clamp((os.clock() - lt) / LEAP_TIME, 0, 1)
+			local eased = 1 - (1 - u) * (1 - u)
+			local over = target.Root.Position - back * 2.6 + Vector3.new(0, 2.6, 0)
+			local pos = from:Lerp(over, eased)
+			root.CFrame = CFrame.lookAt(pos, pos + back)
+			if u >= 1 then
+				break
+			end
+		end
+
+		-- spike them into the floor
+		fx("Ability", ent.Model, id, "Spike")
+		task.wait(SPIKE_IMPACT)
+		if not alive() then
+			bail()
+			return
+		end
+		if target.Alive and (target.Root.Position - root.Position).Magnitude <= PUNCH_REACH then
+			CombatService.ApplyHit(ent, target, {
+				Base = hits[3],
+				Bonus = bonus,
+				Direction = back,
+				Kind = id .. "_slam",
+				GuardBreak = true,
+				Strength = 2,
+				Ragdoll = KNOCKDOWN,
+				Velocity = Vector3.new(0, -90, 0),
+				Slam = true,
+				Crater = true,
+			})
+		end
+
+		-- his own landing
+		local floor = CombatService.FloorUnder(ent)
+		local top = root.Position
+		local ground = if floor
+			then Vector3.new(top.X, floor + hum.HipHeight + root.Size.Y / 2, top.Z)
+			else top
+		local dt0 = os.clock()
+		while true do
+			task.wait()
+			if not alive() then
+				bail()
+				return
+			end
+			local u = math.clamp((os.clock() - dt0) / DROP_TIME, 0, 1)
+			local pos = top:Lerp(ground, u * u)
+			root.CFrame = CFrame.lookAt(pos, pos + back)
+			if u >= 1 then
+				break
+			end
+		end
+		root.Anchored = false
+		root.AssemblyLinearVelocity = Vector3.zero
 		finish(PUNCH_RECOVERY)
 	end)
 end

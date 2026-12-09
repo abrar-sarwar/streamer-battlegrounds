@@ -1,5 +1,5 @@
 --!strict
--- Local-only screen punch effects: impact frames (black/white flash with speed lines), camera shake,
+-- Local-only screen punch effects: a short colour punch, camera shake,
 -- FOV punch. Everything self-cleans. Shake goes through the player attribute "ShakeAdd", which
 -- Presentation.client.luau folds into its bounded camera shake.
 local Lighting = game:GetService("Lighting")
@@ -8,9 +8,10 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local player = Players.LocalPlayer
-local ImpactFrame = {}
+local ImpactFrame = {} :: any
 
 function ImpactFrame.Shake(mag: number)
+	mag *= player:GetAttribute("ShakeScale") or 1
 	player:SetAttribute(
 		"ShakeAdd",
 		math.max(player:GetAttribute("ShakeAdd") or 0, math.clamp(mag, 0, 6))
@@ -23,7 +24,7 @@ function ImpactFrame.FovPunch(amount: number, seconds: number)
 		return
 	end
 	local base = cam.FieldOfView
-	cam.FieldOfView = base + amount
+	cam.FieldOfView = base + amount * (player:GetAttribute("ShakeScale") or 1)
 	TweenService
 		:Create(cam, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			FieldOfView = base,
@@ -31,205 +32,192 @@ function ImpactFrame.FovPunch(amount: number, seconds: number)
 		:Play()
 end
 
--- An expanding ring (impact shockwave seen on screen).
-local function screenRing(gui: Instance, color: Color3, seconds: number)
-	local ring = Instance.new("Frame")
-	ring.AnchorPoint = Vector2.new(0.5, 0.5)
-	ring.Position = UDim2.fromScale(0.5, 0.5)
-	ring.Size = UDim2.fromScale(0.08, 0.08 * (16 / 9))
-	ring.SizeConstraint = Enum.SizeConstraint.RelativeXX
-	ring.BackgroundTransparency = 1
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = ring
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = color
-	stroke.Thickness = 14
-	stroke.Parent = ring
-	ring.Parent = gui
-	TweenService
-		:Create(ring, TweenInfo.new(seconds, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-			Size = UDim2.fromScale(1.5, 1.5),
+local active = false
+local INK = Color3.fromRGB(10, 4, 8)
+local FIRE = Color3.fromRGB(255, 140, 30)
+local THEMES: { [string]: Color3 } = {
+	ishow_speed = Color3.fromRGB(50, 140, 255),
+	kai_cenat = Color3.fromRGB(170, 90, 255),
+	caseoh = Color3.fromRGB(255, 120, 25),
+	joe = Color3.fromRGB(255, 200, 45),
+	cuffem = Color3.fromRGB(70, 230, 105),
+}
+
+-- Speed lines rushing in toward `centre` (screen pixels); each fades to nothing at its inner end.
+local function speedLines(gui: ScreenGui, count: number, centre: Vector2, color: Color3)
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local reach = cam.ViewportSize.Magnitude
+	for i = 1, count do
+		local a = (i / count) * math.pi * 2 + math.random() * 0.2
+		local gap = cam.ViewportSize.Y * (0.22 + math.random() * 0.25)
+		local mid = centre + Vector2.new(math.cos(a), math.sin(a)) * (gap + reach / 2)
+		local line = Instance.new("Frame")
+		line.AnchorPoint = Vector2.new(0.5, 0.5)
+		line.Position = UDim2.fromOffset(mid.X, mid.Y)
+		line.Size = UDim2.fromOffset(reach, math.random(3, if i % 5 == 0 then 22 else 10))
+		line.Rotation = math.deg(a)
+		line.BorderSizePixel = 0
+		line.BackgroundColor3 = if i % 3 == 0
+			then color
+			elseif i % 7 == 0 then Color3.new(1, 1, 1)
+			else INK
+		local fade = Instance.new("UIGradient")
+		fade.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.35, 0),
+			NumberSequenceKeypoint.new(1, 0),
 		})
-		:Play()
-	TweenService:Create(stroke, TweenInfo.new(seconds), { Thickness = 1, Transparency = 1 }):Play()
-	game:GetService("Debris"):AddItem(ring, seconds + 0.1)
+		fade.Parent = line
+		line.Parent = gui
+	end
 end
 
-local function newGui(): ScreenGui
+local function rootOf(focus: Instance?): BasePart?
+	local r = focus and focus:FindFirstChild("HumanoidRootPart")
+	return if r and r:IsA("BasePart") then r else nil
+end
+
+-- Two beats, then everything snaps back:
+--   1. a hard dark frame with the colour drained and the fighter cut out black
+--   2. the character's colour floods back, with speed lines closing on the hit and a layered burst on it
+-- Skipped with Reduced Flashing (the burst still plays).
+local function frames(
+	seconds: number,
+	focus: Instance?,
+	theme: Color3?,
+	strength: number,
+	at: Vector3?
+)
+	local id = focus and focus:GetAttribute("StreamerId")
+	local color = theme or (type(id) == "string" and THEMES[id]) or FIRE
+	local root = rootOf(focus)
+	local pos = at or (root and root.Position)
+	if active then
+		return
+	end
+	if pos then
+		-- required here, not at the top: HitFx -> DebrisPool -> ImpactFrame would be a cycle
+		local HitFx = require(script.Parent:WaitForChild("HitFx")) :: any
+		HitFx.Burst(pos, color, strength)
+	end
+	local cam = Workspace.CurrentCamera
+	if not cam or player:GetAttribute("ReducedFlashing") == true then
+		return
+	end
+	active = true
+	local centre = cam.ViewportSize / 2
+	if pos then
+		local screen = cam:WorldToViewportPoint(pos)
+		if screen.Z > 0 then
+			centre = Vector2.new(
+				math.clamp(screen.X, 0, cam.ViewportSize.X),
+				math.clamp(screen.Y, 0, cam.ViewportSize.Y)
+			)
+		end
+	end
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Name = "ImpactCC"
+	cc.Saturation = -1
+	cc.Contrast = 1.3
+	cc.Brightness = -0.2
+	cc.Parent = Lighting
+	local hl: Highlight? = nil
+	if focus and focus.Parent then
+		local h = Instance.new("Highlight")
+		h.Name = "ImpactFocus"
+		h.Adornee = focus
+		h.FillColor = INK
+		h.FillTransparency = 0
+		h.OutlineColor = color
+		h.Parent = focus
+		hl = h
+	end
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "ImpactFrame"
 	gui.IgnoreGuiInset = true
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 90
 	gui.Parent = player:FindFirstChildOfClass("PlayerGui")
-	return gui
+	local first = math.min(0.06, seconds * 0.4)
+	task.delay(first, function()
+		cc.Saturation = -0.15
+		cc.Contrast = 0.55
+		cc.Brightness = -0.12
+		cc.TintColor = color:Lerp(Color3.new(1, 1, 1), 0.45)
+		if hl then
+			hl.FillColor = color
+			hl.FillTransparency = 0.55
+		end
+		speedLines(gui, 52, centre, color)
+	end)
+	task.delay(math.max(seconds, first + 0.08), function()
+		if hl then
+			hl:Destroy()
+		end
+		gui:Destroy()
+		cc:Destroy()
+		active = false
+	end)
 end
 
-local RED = Color3.fromRGB(225, 18, 28)
-local BLACK = Color3.fromRGB(8, 0, 2)
-
--- Red screen-edge overlay: four edge frames fading to clear toward the middle, so the centre (the avatar) stays open.
-local function redVignette(gui: Instance, depth: number): { Frame }
-	local out: { Frame } = {}
-	local defs = {
-		{ UDim2.fromScale(0, 0), UDim2.fromScale(1, depth), 90 }, -- top
-		{ UDim2.fromScale(0, 1 - depth), UDim2.fromScale(1, depth), 270 }, -- bottom
-		{ UDim2.fromScale(0, 0), UDim2.fromScale(depth * 0.6, 1), 0 }, -- left
-		{ UDim2.fromScale(1 - depth * 0.6, 0), UDim2.fromScale(depth * 0.6, 1), 180 }, -- right
-	}
-	for _, d in defs do
-		local f = Instance.new("Frame")
-		f.Position = d[1] :: UDim2
-		f.Size = d[2] :: UDim2
-		f.BackgroundColor3 = RED
-		f.BorderSizePixel = 0
-		local g = Instance.new("UIGradient")
-		g.Rotation = d[3] :: number
-		g.Transparency = NumberSequence.new(0, 1)
-		g.Parent = f
-		f.Parent = gui
-		table.insert(out, f)
-	end
-	return out
-end
-
--- Puts a bright silhouette on the focus model (the avatar the frame is about): frame 1 white on red/black,
--- frame 2 red on black. Returns the Highlight so the caller can fade it.
-local function focusHighlight(focus: Instance?): Highlight?
-	if not focus or not focus.Parent then
-		return nil
-	end
-	local h = Instance.new("Highlight")
-	h.Name = "ImpactFocus"
-	h.Adornee = focus
-	h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-	h.FillColor = Color3.new(1, 1, 1)
-	h.FillTransparency = 0
-	h.OutlineColor = BLACK
-	h.OutlineTransparency = 0
-	h.Parent = focus
-	return h
-end
-
-local function worldCC(contrast: number, brightness: number): ColorCorrectionEffect
-	local cc = Instance.new("ColorCorrectionEffect")
-	cc.Name = "ImpactCC"
-	cc.Saturation = -1
-	cc.Contrast = contrast
-	cc.Brightness = brightness
-	cc.TintColor = Color3.fromRGB(255, 70, 70)
-	cc.Parent = Lighting
-	return cc
-end
-
--- Red/black impact frame (heavy). The world snaps to a red and black high-contrast look with a red vignette
--- overlay, the focus avatar is cut out as a bright silhouette, the camera gets a hard shake and FOV punch, and a
--- red ring pulses out; three frames (white-on-red, red-on-black, fade). No lines.
--- tint is unused (kept for call compatibility); focus = the avatar model the frame is on.
-function ImpactFrame.Flash(seconds: number?, _tint: Color3?, focus: Instance?)
-	local total = seconds or 0.34
-	local gui = newGui()
-	local cc = worldCC(1.5, -0.1)
-	local vig = redVignette(gui, 0.42)
-	local dim = Instance.new("Frame")
-	dim.Size = UDim2.fromScale(1, 1)
-	dim.BackgroundColor3 = BLACK
-	dim.BackgroundTransparency = 0.45
-	dim.BorderSizePixel = 0
-	dim.ZIndex = 0
-	dim.Parent = gui
-	local hl = focusHighlight(focus)
+local function flash(theme: Color3?, seconds: number?, focus: Instance?)
+	local total = math.min(seconds or 0.34, 0.5)
+	frames(math.max(0.2, total * 0.55), focus, theme, 1.8, nil)
 	ImpactFrame.Shake(5)
 	ImpactFrame.FovPunch(9, 0.3)
-
-	task.spawn(function()
-		task.wait(0.06) -- frame 2: inverted, red silhouette on black
-		dim.BackgroundTransparency = 0.12
-		cc.Contrast = 2.2
-		cc.Brightness = -0.25
-		if hl then
-			hl.FillColor = RED
-			hl.OutlineColor = Color3.new(1, 1, 1)
-		end
-		screenRing(gui, RED, total * 0.8)
-		task.wait(0.06) -- frame 3: fade out
-		TweenService:Create(dim, TweenInfo.new(total * 0.55), { BackgroundTransparency = 1 }):Play()
-		TweenService:Create(cc, TweenInfo.new(total * 0.55), {
-			Saturation = 0,
-			Contrast = 0,
-			Brightness = 0,
-			TintColor = Color3.new(1, 1, 1),
-		}):Play()
-		for _, f in vig do
-			TweenService:Create(f, TweenInfo.new(total * 0.55), { BackgroundTransparency = 1 })
-				:Play()
-		end
-		if hl then
-			TweenService:Create(
-				hl,
-				TweenInfo.new(total * 0.35),
-				{ FillTransparency = 1, OutlineTransparency = 1 }
-			):Play()
-		end
-		task.wait(total * 0.75)
-		if hl then
-			hl:Destroy()
-		end
-		gui:Destroy()
-		cc:Destroy()
-	end)
 end
 
--- Light red/black impact frame for ordinary heavy hits: red vignette, one white-on-red silhouette frame, ring,
--- shake and FOV punch. strength ~0.5 .. 2.
-function ImpactFrame.Hit(strength: number?, focus: Instance?)
+local function hit(theme: Color3?, strength: number?, focus: Instance?, at: Vector3?)
 	local k = math.clamp(strength or 1, 0.4, 2)
-	local gui = newGui()
-	local cc = worldCC(0.9 + 0.4 * k, -0.05)
-	local vig = redVignette(gui, 0.3 + 0.08 * k)
-	local hl = focusHighlight(focus)
+	frames(0.12 + 0.04 * k, focus, theme, k, at)
 	ImpactFrame.Shake(2 + 1.6 * k)
 	ImpactFrame.FovPunch(4 + 4 * k, 0.28)
-	task.spawn(function()
-		task.wait(0.05)
-		if hl then
-			hl.FillColor = RED
-			hl.OutlineColor = Color3.new(1, 1, 1)
-		end
-		screenRing(gui, RED, 0.28)
-		TweenService:Create(cc, TweenInfo.new(0.2), {
-			Saturation = 0,
-			Contrast = 0,
-			Brightness = 0,
-			TintColor = Color3.new(1, 1, 1),
-		}):Play()
-		for _, f in vig do
-			TweenService:Create(f, TweenInfo.new(0.22), { BackgroundTransparency = 1 }):Play()
-		end
-		if hl then
-			TweenService
-				:Create(hl, TweenInfo.new(0.15), { FillTransparency = 1, OutlineTransparency = 1 })
-				:Play()
-		end
-		task.wait(0.3)
-		if hl then
-			hl:Destroy()
-		end
-		gui:Destroy()
-		cc:Destroy()
-	end)
 end
 
--- Arena-wide impact: every client whose character is within `radius` studs of `pos` gets the frame + shake.
-function ImpactFrame.Arena(pos: Vector3, radius: number, strength: number?)
-	local root = player.Character
-		and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root and (root.Position - pos).Magnitude <= radius then
-		ImpactFrame.Flash(0.45)
+local function distanceTo(pos: Vector3): number
+	local root = rootOf(player.Character)
+	return if root then (root.Position - pos).Magnitude else math.huge
+end
+
+local function arena(theme: Color3?, pos: Vector3, radius: number, strength: number?)
+	if distanceTo(pos) <= radius then
+		flash(theme, 0.45, nil)
 		ImpactFrame.Shake(strength or 4)
 		ImpactFrame.FovPunch(14, 0.5)
 	end
+end
+
+local function bind(api: any, theme: Color3?)
+	-- Heavy version (ability finishers). The tint argument is unused, kept for call compatibility.
+	api.Flash = function(seconds: number?, _tint: Color3?, focus: Instance?)
+		flash(theme, seconds, focus)
+	end
+	-- Light version for ordinary finishers. strength ~0.5 .. 2.
+	api.Hit = function(strength: number?, focus: Instance?)
+		hit(theme, strength, focus, nil)
+	end
+	-- A hit at a world position, felt only by players within `radius` studs of it.
+	api.At = function(pos: Vector3, radius: number, strength: number?)
+		if distanceTo(pos) <= radius then
+			hit(theme, strength, nil, pos)
+		end
+	end
+	-- Arena-wide impact for everyone within `radius` studs of `pos`.
+	api.Arena = function(pos: Vector3, radius: number, strength: number?)
+		arena(theme, pos, radius, strength)
+	end
+end
+
+bind(ImpactFrame, nil)
+
+-- The same API in one character's colour.
+function ImpactFrame.For(streamerId: string): any
+	local api = setmetatable({}, { __index = ImpactFrame })
+	bind(api, THEMES[streamerId])
+	return api
 end
 
 return ImpactFrame
