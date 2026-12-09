@@ -205,6 +205,7 @@ local Config = {
 			Spread = 10, -- degrees (half-angle, yaw): a thick stream out of the barrel, not a fan
 			PitchSpread = 5, -- degrees up and down
 			BulletRange = 260, -- studs (was 170)
+			CloseRange = 14, -- anyone this close in front of him is always hit (point blank)
 			BulletRadius = 5.5, -- hit radius around a victim's centre
 			BulletSpeed = 380, -- client tracer speed (cosmetic)
 			TargetHits = 10, -- phase 1: per-victim budget is split in this many hits
