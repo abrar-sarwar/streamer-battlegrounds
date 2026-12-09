@@ -35,6 +35,12 @@ local I = Config.Incident
 local RGB = Color3.fromRGB
 local V3 = Vector3.new
 local BLUE = RGB(80, 175, 255)
+-- the clash "ammo" is the same brass slug with a copper nose as I GOT A GUN (CaseohGun.client.luau)
+local BRASS = Color3.fromRGB(235, 180, 70)
+local COPPER = Color3.fromRGB(200, 110, 60)
+local SLUG_POOL, CASING_POOL = 40, 10
+local SLUG_SPEED = 75 -- studs/s: the collision is only ~10-20 studs away, so slower than the gun so they read
+local SLUG_SCALE = 1.7
 local ICE = RGB(220, 242, 255)
 local RED = RGB(125, 8, 20)
 local BRIGHT_RED = RGB(220, 30, 45)
@@ -597,11 +603,38 @@ local function buildConfrontation(s: any)
 			Phase = rng:NextNumber(),
 		})
 	end
-	st.Beam = part(folder, V3(0.1, 0.1, 0.1), BLUE, Enum.Material.Neon, Enum.PartType.Cylinder)
-	st.BeamCore = part(folder, V3(0.1, 0.1, 0.1), ICE, Enum.Material.Neon, Enum.PartType.Cylinder)
+	-- fixed pools (nothing is created during the clash): slugs fly muzzle -> collision, casings drop from the gun
+	st.Slugs, st.Casings, st.SlugCarry, st.CasingCarry = {}, {}, 0, 0
+	for _ = 1, SLUG_POOL do
+		local body = part(
+			folder,
+			V3(3.4, 1.3, 1.3) * SLUG_SCALE,
+			BRASS,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+		local tip = part(
+			folder,
+			V3(1.4, 0.9, 0.9) * SLUG_SCALE,
+			COPPER,
+			Enum.Material.Metal,
+			Enum.PartType.Cylinder
+		)
+		body.Transparency, tip.Transparency = 1, 1
+		table.insert(st.Slugs, { Body = body, Tip = tip, Dist = 0, Live = false })
+	end
+	for _ = 1, CASING_POOL do
+		local c =
+			part(folder, V3(1, 0.36, 0.36), BRASS, Enum.Material.Metal, Enum.PartType.Cylinder)
+		c.Transparency = 1
+		table.insert(
+			st.Casings,
+			{ Part = c, T = 0, Pos = Vector3.zero, Vel = Vector3.zero, Live = false }
+		)
+	end
 	st.Ball = part(folder, Vector3.one, ICE, Enum.Material.Neon, Enum.PartType.Ball)
 	st.BallLight = mk("PointLight", { Color = ICE, Brightness = 0, Range = 24 }, st.Ball)
-	st.Beam.Transparency, st.BeamCore.Transparency, st.Ball.Transparency = 1, 1, 1
+	st.Ball.Transparency = 1
 	Keys.Sound("KeyRattle", joeRoot.Position)
 	playClip(s, s.Joe, "joe", "ClashCommand")
 	playClip(s, s.CaseOh, "caseoh", "GunCharge")
@@ -663,14 +696,79 @@ local function stepStage(s: any, dt: number)
 	local fighting = s.Fighting or win ~= nil
 	local fade = if win and vt > 3 then 1 else 0
 	local length = (hit - muzzle).Magnitude
-	for _, pair in { { st.Beam, diameter, 0.35 }, { st.BeamCore, diameter * 0.45, 0 } } do
-		local beam, d = pair[1] :: Part, pair[2] :: number
-		beam.Transparency = if fighting and d > 0.05 and fade == 0 then pair[3] :: number else 1
-		beam.Size = V3(math.max(length, 0.1), math.max(d, 0.05), math.max(d, 0.05))
-		beam.CFrame = CFrame.lookAt((muzzle + hit) / 2, hit) * CFrame.Angles(0, math.pi / 2, 0)
+	-- the stream: more rounds the harder CaseOh is winning; it stops when the clash is decided
+	local firing = fighting and fade == 0 and win ~= "joe"
+	if firing then
+		st.SlugCarry += dt * (11 + 14 * math.max(p, 0) + (if win == "caseoh" then 10 else 0))
+		st.CasingCarry += dt * 6
+	end
+	local dir = if length > 0.1 then (hit - muzzle).Unit else aim.LookVector
+	while st.SlugCarry >= 1 do
+		st.SlugCarry -= 1
+		for _, sl in st.Slugs do
+			if not sl.Live then
+				sl.Live, sl.Dist = true, 0
+				sl.Off = V3(rng:NextNumber(-0.5, 0.5), rng:NextNumber(-0.5, 0.5), 0)
+				break
+			end
+		end
+	end
+	st.SlugCarry = math.min(st.SlugCarry, 1)
+	for _, sl in st.Slugs do
+		local body, tip = sl.Body :: Part, sl.Tip :: Part
+		if sl.Live then
+			sl.Dist += SLUG_SPEED * dt
+			if sl.Dist >= math.max(length, 9) or not fighting then -- never shorter than 9 studs so a losing stream is still seen
+				sl.Live = false
+				body.Transparency, tip.Transparency = 1, 1
+				body.CFrame = CFrame.new(0, -500, 0)
+				tip.CFrame = body.CFrame
+				if firing then
+					st.Pulse = now -- every slug that lands kicks the collision ball
+				end
+			else
+				local at = muzzle + dir * sl.Dist
+				local look = CFrame.lookAt(at, at + dir)
+				local offset = look:VectorToWorldSpace(sl.Off)
+				body.CFrame = CFrame.lookAt(at + offset, at + offset + dir)
+					* CFrame.Angles(0, math.pi / 2, 0)
+				tip.CFrame = body.CFrame * CFrame.new(2.4 * SLUG_SCALE, 0, 0)
+				body.Transparency, tip.Transparency = 0, 0
+			end
+		end
+	end
+	while st.CasingCarry >= 1 do
+		st.CasingCarry -= 1
+		for _, c in st.Casings do
+			if not c.Live then
+				c.Live, c.T = true, 0
+				c.Pos = (aim * CFrame.new(0.6, 0.3, -1.2)).Position
+				c.Vel = aim:VectorToWorldSpace(
+					V3(rng:NextNumber(6, 12), rng:NextNumber(6, 12), rng:NextNumber(-2, 3))
+				)
+				break
+			end
+		end
+	end
+	st.CasingCarry = math.min(st.CasingCarry, 1)
+	for _, c in st.Casings do
+		local cp = c.Part :: Part
+		if c.Live then
+			c.T += dt
+			if c.T > 0.8 then
+				c.Live = false
+				cp.Transparency = 1
+				cp.CFrame = CFrame.new(0, -500, 0)
+			else
+				local pos = c.Pos + c.Vel * c.T + V3(0, -40 * c.T * c.T, 0)
+				cp.CFrame = CFrame.new(pos) * CFrame.Angles(c.T * 17, c.T * 11, c.T * 23)
+				cp.Transparency = 0
+			end
+		end
 	end
 	local intensity = 0.5 + 0.5 * math.abs(p)
-	local flicker = if reducedFlashing() then 0 else math.noise(now * 18, 2) * 0.8
+	local kick = if st.Pulse then math.max(0, 1 - (now - st.Pulse) / 0.08) else 0
+	local flicker = if reducedFlashing() then 0 else math.noise(now * 18, 2) * 0.8 + kick
 	st.Ball.Transparency = if fighting and fade == 0 then 0.25 else 1
 	st.Ball.Size = Vector3.one * math.max(0.5, 2.2 + 2 * intensity + flicker)
 	st.Ball.CFrame = CFrame.new(hit)
