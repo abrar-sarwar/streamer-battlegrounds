@@ -382,6 +382,16 @@ local function setState(ent: Entity, state: string, duration: number?)
 	if ent.Protected and state ~= "Dead" then
 		return -- the protecting system clears Protected before it changes state
 	end
+	-- An awakened fighter in the middle of a move cannot be stunned or knocked down out of it, whatever caused it
+	-- (a hit, a trade, another ability): the move always plays out. Grabs, cinematics and death still apply.
+	if
+		(state == "Stunned" or state == "Ragdolled")
+		and ent.Awakened
+		and ent.Alive
+		and (ent.State == "Casting" or ent.State == "Attacking")
+	then
+		return
+	end
 	local prev = ent.State
 	if prev == "Ragdolled" and state ~= "Ragdolled" then
 		releasePin(ent, state == "Dead")
