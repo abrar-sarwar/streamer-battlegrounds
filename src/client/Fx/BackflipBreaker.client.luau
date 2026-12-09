@@ -16,6 +16,8 @@ ImpactFrame = ImpactFrame.For("ishow_speed")
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
 local Fx = Remotes:WaitForChild("Fx") :: RemoteEvent
 
+local TexFx = require(script.Parent.Lib.TexFx)
+
 local ID = "backflip_breaker"
 local player = Players.LocalPlayer
 
@@ -282,7 +284,55 @@ stages.Kick = function(model, root, pos)
 	end
 end
 
+stages.Leap = function(model, root, from)
+	stop(model, "BackflipKick")
+	play(model, "BlitzLeap")
+	local p = (from :: Vector3) - Vector3.new(0, 2.7, 0)
+	ring(p, Vector3.yAxis, 10, Color3.fromRGB(255, 255, 255))
+	dust(p, 2.2)
+	TexFx.Shockwave(p, 20, Color3.fromRGB(180, 225, 255), 0.45)
+	sound("rbxasset://sounds/swordlunge.wav", root, 0.9, 1.0)
+	task.spawn(function()
+		for _ = 1, 5 do
+			ghost(model)
+			task.wait(0.06)
+		end
+	end)
+end
+
+stages.Drop = function(model, root)
+	stop(model, "BlitzLeap")
+	play(model, "BreakerDrop")
+	TexFx.Glint(root.Position, 16, Color3.fromRGB(200, 235, 255), 0.3)
+	sound("rbxasset://sounds/swordlunge.wav", root, 0.9, 0.7)
+	task.spawn(function()
+		for _ = 1, 4 do
+			ghost(model)
+			task.wait(0.045)
+		end
+	end)
+end
+
+stages.Slam = function(model, root, pos)
+	local p = pos :: Vector3
+	local floor = p + Vector3.new(0, 0.2, 0)
+	TexFx.Burst(p + Vector3.new(0, 3, 0), 22, Color3.fromRGB(110, 185, 255), 0.45)
+	TexFx.Shockwave(floor, 46, Color3.fromRGB(160, 215, 255), 0.65)
+	TexFx.Smoke(floor, 7, Color3.fromRGB(150, 165, 190), 12)
+	ring(floor, Vector3.yAxis, 16, Color3.fromRGB(255, 255, 255))
+	sound("rbxasset://sounds/bass.wav", root, 1, 0.8)
+	hitstop(model, "BreakerDrop", 0.09)
+	if model == player.Character or nearMe(p, 40) then
+		TexFx.SpeedLines(Color3.fromRGB(200, 230, 255), 0.4)
+		ImpactFrame.Flash(0.3)
+		ImpactFrame.Shake(3.2)
+		ImpactFrame.FovPunch(12, 0.35)
+	end
+end
+
 stages.End = function(model)
+	stop(model, "BlitzLeap")
+	stop(model, "BreakerDrop")
 	stop(model, "BackflipCounterStance")
 	stop(model, "BackflipKick")
 	stop(model, "BackflipFail")

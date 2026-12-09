@@ -26,7 +26,14 @@ local function segment(a: Vector3, b: Vector3, width: number, color: Color3, lif
 end
 
 -- One jagged bolt from `from` to `to`.
-function Lightning.Bolt(from: Vector3, to: Vector3, width: number, jitter: number, color: Color3?)
+function Lightning.Bolt(
+	from: Vector3,
+	to: Vector3,
+	width: number,
+	jitter: number,
+	color: Color3?,
+	life: number?
+)
 	local prev = from
 	for i = 1, 9 do
 		local point = from:Lerp(to, i / 9)
@@ -38,7 +45,7 @@ function Lightning.Bolt(from: Vector3, to: Vector3, width: number, jitter: numbe
 			point,
 			width * (1 - i * 0.085),
 			color or (if i % 2 == 0 then CORE else BLUE),
-			0.06
+			life or 0.06
 		)
 		prev = point
 	end

@@ -16,6 +16,7 @@ local Lib = script.Parent:WaitForChild("Lib")
 local ImpactFrame = require(Lib:WaitForChild("ImpactFrame") :: ModuleScript) :: any
 local HitFx = require(Lib:WaitForChild("HitFx") :: ModuleScript) :: any
 local Lightning = require(Lib:WaitForChild("Lightning") :: ModuleScript) :: any
+local TexFx = require(Lib:WaitForChild("TexFx") :: ModuleScript) :: any
 
 local Streamers = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Streamers")
 local Remotes = ReplicatedStorage:WaitForChild("CombatRemotes")
@@ -28,8 +29,8 @@ local UP = Vector3.yAxis
 type Style = { Color: Color3, Second: Color3, Signature: string }
 local STYLES: { [string]: Style } = {
 	ishow_speed = {
-		Color = Color3.fromRGB(50, 140, 255),
-		Second = Color3.fromRGB(180, 230, 255),
+		Color = Color3.fromRGB(255, 20, 45),
+		Second = Color3.fromRGB(25, 0, 8),
 		Signature = "lightning",
 	},
 	kai_cenat = {
@@ -171,14 +172,21 @@ local function signature(root: BasePart, style: Style, u: number, tick: number)
 	if style.Signature == "lightning" then
 		for _ = 1, 1 + math.floor(u * 3) do
 			local a = rng:NextUnitVector() * (3 + 3 * u)
-			Lightning.Bolt(pos + a, pos + a * 0.3, 0.2, 0.8)
+			Lightning.Bolt(
+				pos + a,
+				pos + a * 0.3,
+				0.2,
+				0.8,
+				if rng:NextNumber() < 0.6 then style.Color else style.Second
+			)
 		end
 		if tick % 4 == 0 then
 			Lightning.Bolt(
 				pos + Vector3.new(rng:NextNumber(-8, 8), 22, rng:NextNumber(-8, 8)),
 				feet,
 				0.4,
-				1.4
+				1.4,
+				if rng:NextNumber() < 0.6 then style.Color else style.Second
 			)
 		end
 	elseif style.Signature == "orbit" then
@@ -247,6 +255,25 @@ local function pop(model: Model, root: BasePart, style: Style, id: string)
 	HitFx.Burst(pos, style.Color, 2.5)
 	HitFx.Burst(feet + Vector3.new(0, 1, 0), style.Second, 2)
 	HitFx.Crater(feet, 2)
+	-- textured layers in the character's colour
+	TexFx.Burst(pos, 34, style.Color, 0.55)
+	TexFx.Glint(pos, 55, style.Second, 0.6)
+	TexFx.Shockwave(feet, 80, style.Color, 0.8)
+	TexFx.Shockwave(feet + UP * 0.1, 48, style.Second, 0.55)
+	TexFx.Fire(pos, 7, style.Color, 24)
+	TexFx.Smoke(feet + UP, 10, style.Color:Lerp(Color3.fromRGB(90, 85, 95), 0.7), 20)
+	for _ = 1, math.floor(8 * fxScale()) do
+		TexFx.Glint(
+			pos + rng:NextUnitVector() * rng:NextNumber(6, 16),
+			rng:NextNumber(5, 12),
+			style.Second,
+			0.8
+		)
+	end
+	local camera = Workspace.CurrentCamera
+	if camera and (camera.CFrame.Position - pos).Magnitude <= 110 then
+		TexFx.SpeedLines(style.Second, 0.5)
+	end
 	-- pillar of light
 	local pillar = neon(
 		Vector3.new(60, 7, 7),
@@ -275,7 +302,8 @@ local function pop(model: Model, root: BasePart, style: Style, id: string)
 				pos,
 				feet + Vector3.new(math.cos(a) * 20, 0, math.sin(a) * 20),
 				0.45,
-				1.8
+				1.8,
+				if rng:NextNumber() < 0.6 then style.Color else style.Second
 			)
 		end
 	end
@@ -285,7 +313,7 @@ end
 local running: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local auras: { [Model]: { Instance } } = setmetatable({}, { __mode = "k" }) :: any
 
-local function transform(model: Model)
+local function transform(model: Model, duration: number?)
 	local id = model:GetAttribute("StreamerId")
 	local style = if type(id) == "string" then STYLES[id] else nil
 	local root = model:FindFirstChild("HumanoidRootPart")
@@ -300,10 +328,12 @@ local function transform(model: Model)
 		return
 	end
 	local timing = (require(module) :: any).Awakening
-	local popTime: number = if timing then timing.PopTime else 6
+	-- Speed's 22 s cinematic flashes at design second 20 (Awakening.client T_FLASH), scaled to the real duration
+	local popTime: number = if timing then timing.PopTime else (duration or 22) * 20 / 22
 	local token = (running[model] or 0) + 1
 	running[model] = token
-	local build = aura(root, style, 1)
+	-- Speed stays completely clean until he has finished the apple (design second 7.4 of the 20 before the pop)
+	local quiet = if id == "ishow_speed" then popTime * 7.4 / 20 else 0
 	local length = if id == "cuffem" then 2.5 else 4 -- the riser's peak lands on the pop
 	task.delay(math.max(0, popTime - length), function()
 		if running[model] == token and model:GetAttribute("State") == "Awakening" then
@@ -319,6 +349,11 @@ local function transform(model: Model)
 	task.spawn(function()
 		local started = os.clock()
 		local tick = 0
+		task.wait(quiet)
+		if running[model] ~= token or model:GetAttribute("State") ~= "Awakening" and quiet > 0 then
+			return
+		end
+		local build = aura(root, style, 1)
 		while running[model] == token and root.Parent do
 			local u = (os.clock() - started) / popTime
 			if u >= 1 then
@@ -341,6 +376,10 @@ local function transform(model: Model)
 				ring(root.Position - Vector3.new(0, 2.6, 0), style.Color, 22, 3, 0.6)
 			end
 			signature(root, style, u, tick)
+			if tick % 5 == 0 then
+				TexFx.Glint(root.Position + rng:NextUnitVector() * 4, 3 + 9 * u, style.Second, 0.35)
+				TexFx.Fire(root.Position - UP * 2.4, 1.5 + 3 * u, style.Color, 5)
+			end
 			task.wait(0.09)
 		end
 		for _, i in build do
@@ -372,12 +411,12 @@ local function watch(model: Instance)
 	refresh()
 end
 
-Fx.OnClientEvent:Connect(function(kind: unknown, model: unknown)
+Fx.OnClientEvent:Connect(function(kind: unknown, model: unknown, duration: unknown)
 	if typeof(model) ~= "Instance" or not model:IsA("Model") then
 		return
 	end
 	if kind == "Awaken" then
-		transform(model)
+		transform(model, if type(duration) == "number" then duration else nil)
 	elseif kind == "AwakenEnd" then
 		running[model] = (running[model] or 0) + 1
 	end

@@ -22,6 +22,12 @@ local DashMath = require(Shared.Combat.DashMath)
 local Lib = script.Parent:WaitForChild("Fx"):WaitForChild("Lib")
 local DashFx = require(Lib:WaitForChild("DashFx"))
 local DashController = require(Lib:WaitForChild("DashController"))
+local TexFx = require(
+	script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("TexFx") :: ModuleScript
+) :: any
+local SpeedLightning = require(
+	script.Parent:WaitForChild("Fx"):WaitForChild("Lib"):WaitForChild("SpeedLightning") :: ModuleScript
+) :: any
 local HitFx = require(Lib:WaitForChild("HitFx"))
 
 local player = Players.LocalPlayer
@@ -260,12 +266,27 @@ handlers.Hit = function(
 		end
 	end
 	if kind == "speed_blitz_punch" then
-		-- knockdown: shockwave on the ground and a big dust cloud under the victim
-		ring(pos - Vector3.new(0, 2.4, 0), 11, Color3.fromRGB(240, 240, 245))
-		dust(pos - Vector3.new(0, 2.5, 0), 2.2)
 		if involvesMe(victim, attacker) then
 			ImpactFrame.Flash(0.3, nil, victim) -- red/black impact frame
 			ImpactFrame.FovPunch(9, 0.3)
+		end
+	elseif kind == "speed_blitz_slam" then
+		-- slam: shockwave on the ground under the victim and a big dust cloud
+		local params = RaycastParams.new() -- they are still in the air: find the ground below them
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = if attacker then { victim, attacker } else { victim }
+		local below = Workspace:Raycast(pos, Vector3.new(0, -60, 0), params)
+		local floor = if below
+			then below.Position + Vector3.new(0, 0.2, 0)
+			else pos - Vector3.new(0, 2.4, 0)
+		pos = floor + Vector3.new(0, 3, 0)
+		ring(floor, 14, Color3.fromRGB(240, 240, 245))
+		dust(floor, 2.6)
+		TexFx.Burst(pos, 18, Color3.fromRGB(120, 190, 255), 0.45)
+		TexFx.Shockwave(floor, 34, Color3.fromRGB(150, 210, 255), 0.6)
+		if involvesMe(victim, attacker) then
+			ImpactFrame.Flash(0.3, nil, victim)
+			ImpactFrame.FovPunch(12, 0.35)
 		end
 	elseif kind == "speed_blitz_trip" then
 		dust(pos - Vector3.new(0, 2.5, 0), 1.4)
@@ -452,6 +473,7 @@ abilityFx.speed_blitz = function(model, stage)
 		play(model, "BlitzSet", 1, 0.1)
 		dust(floorPos, 1.0)
 		SoundKit.Play("speed_charge", root)
+		SpeedLightning.Charge(model, root, 0.62)
 		task.delay(0.43, function() -- rock back: loading
 			dust(root.Position - Vector3.new(0, 2.8, 0), 1.3)
 		end)
@@ -460,6 +482,7 @@ abilityFx.speed_blitz = function(model, stage)
 		play(model, "BlitzRun", 1, 0.08)
 		dust(floorPos, 2.2)
 		sprintDust(0.6)
+		SpeedLightning.Run(model, root, 1.5)
 		SoundKit.Play("speed_whoosh", root)
 		task.spawn(function()
 			for _ = 1, 4 do
@@ -471,6 +494,7 @@ abilityFx.speed_blitz = function(model, stage)
 		play(model, "BlitzTrip", 1, 0.04)
 		SoundKit.Play("m1_swing", root)
 	elseif stage == "Turn" then
+		SpeedLightning.Stop(model)
 		stop(model, "BlitzTrip")
 		stop(model, "BlitzRun")
 		play(model, "BlitzTurn", 1, 0.05)
@@ -482,12 +506,25 @@ abilityFx.speed_blitz = function(model, stage)
 		play(model, "BlitzRun", 1, 0.06)
 		dust(floorPos, 1.8)
 		sprintDust(0.45)
+		SpeedLightning.Run(model, root, 1.5)
 		SoundKit.Play("speed_whoosh", root)
 	elseif stage == "Punch" then
+		SpeedLightning.Stop(model)
 		stop(model, "BlitzRun")
 		play(model, "BlitzPunchHeavy", 1, 0.04)
 		SoundKit.Play("m1_swing_heavy", root)
+	elseif stage == "Leap" then
+		stop(model, "BlitzPunchHeavy")
+		play(model, "BlitzLeap", 1, 0.04)
+		dust(floorPos, 2.4)
+		ring(floorPos, 9, Color3.fromRGB(240, 240, 245))
+		SoundKit.Play("speed_whoosh", root)
+	elseif stage == "Spike" then
+		stop(model, "BlitzLeap")
+		play(model, "BlitzSpike", 1, 0.03)
+		SoundKit.Play("m1_swing_heavy", root)
 	elseif stage == "Sui" then
+		SpeedLightning.Stop(model)
 		stop(model, "BlitzRun")
 		play(model, "BlitzSui", 1, 0.05)
 		dust(floorPos, 2.2)
@@ -536,12 +573,14 @@ abilityFx.speed_blitz = function(model, stage)
 		end)
 		Debris:AddItem(gui, 1.4)
 	elseif stage == "End" then
+		SpeedLightning.Stop(model)
 		stop(model, "BlitzSui")
 		stop(model, "BlitzRun")
 		stop(model, "BlitzSet")
 		stop(model, "BlitzTrip")
 		stop(model, "BlitzTurn")
 		stop(model, "BlitzPunchHeavy")
+		stop(model, "BlitzLeap")
 	end
 end
 
