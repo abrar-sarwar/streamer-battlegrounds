@@ -59,7 +59,7 @@ clips.m1_hit_1 = c(
 	0.65,
 	4,
 	false,
-	{ { 2.62, 2.922 }, { 3.122, 3.424 }, { 3.624, 3.926 }, { 4.126, 4.428 } },
+	{ { 2.62, 2.918 }, { 3.118, 3.426 }, { 3.626, 3.916 }, { 4.116, 4.419 } },
 	"rbxasset://sounds/kerplunk.wav",
 	1.1
 )
@@ -69,7 +69,7 @@ clips.m1_hit_2 = c(
 	0.7,
 	4,
 	false,
-	{ { 4.628, 4.93 }, { 5.13, 5.432 }, { 5.632, 5.934 }, { 6.134, 6.436 } },
+	{ { 4.619, 4.895 }, { 5.095, 5.38 }, { 5.58, 5.849 }, { 6.049, 6.33 } },
 	"rbxasset://sounds/kerplunk.wav",
 	1.1
 )
@@ -79,7 +79,7 @@ clips.m1_hit_3 = c(
 	0.75,
 	4,
 	false,
-	{ { 6.636, 6.938 }, { 7.138, 7.44 }, { 7.64, 7.942 }, { 8.142, 8.444 } },
+	{ { 6.53, 7.186 }, { 7.386, 8.066 }, { 8.266, 8.903 }, { 9.103, 9.774 } },
 	"rbxasset://sounds/kerplunk.wav",
 	1.1
 )
@@ -89,7 +89,7 @@ clips.m1_finisher = c(
 	0.95,
 	4,
 	false,
-	{ { 8.644, 9.55 }, { 9.75, 10.656 }, { 10.856, 11.762 } },
+	{ { 9.974, 10.497 }, { 10.697, 11.236 }, { 11.436, 11.944 } },
 	"rbxasset://sounds/bass.wav",
 	1
 )
@@ -99,7 +99,7 @@ clips.hit_light = c(
 	0.6,
 	4,
 	false,
-	{ { 11.962, 12.264 }, { 12.464, 12.766 }, { 12.966, 13.268 } },
+	{ { 12.144, 12.446 }, { 12.646, 12.948 }, { 13.148, 13.45 } },
 	"rbxasset://sounds/kerplunk.wav",
 	1.1
 )
@@ -109,7 +109,7 @@ clips.uppercut = c(
 	0.9,
 	4,
 	false,
-	{ { 13.468, 14.374 }, { 14.574, 15.48 } },
+	{ { 13.65, 14.343 }, { 14.543, 15.252 } },
 	"rbxasset://sounds/bass.wav",
 	1
 )
@@ -119,7 +119,7 @@ clips.downslam = c(
 	0.95,
 	4,
 	false,
-	{ { 15.68, 16.71 }, { 16.91, 17.94 } },
+	{ { 15.452, 16.472 }, { 16.672, 17.692 } },
 	"rbxasset://sounds/bass.wav",
 	0.55
 )
@@ -129,7 +129,7 @@ clips.block = c(
 	0.6,
 	4,
 	false,
-	{ { 18.14, 18.3 }, { 18.5, 18.66 }, { 18.86, 19.02 }, { 19.22, 19.38 } },
+	{ { 17.892, 18.052 }, { 18.252, 18.412 }, { 18.612, 18.772 }, { 18.972, 19.132 } },
 	"rbxasset://sounds/clickfast.wav",
 	0.8
 )
@@ -139,7 +139,7 @@ clips.guard_break = c(
 	0.9,
 	4,
 	false,
-	{ { 19.58, 20.342 }, { 20.542, 21.304 } },
+	{ { 19.332, 20.094 }, { 20.294, 21.056 } },
 	"rbxasset://sounds/clickfast.wav",
 	0.8
 )
@@ -149,19 +149,19 @@ clips.clash = c(
 	0.9,
 	4,
 	false,
-	{ { 21.504, 22.41 }, { 22.61, 23.516 } },
+	{ { 21.256, 22.162 }, { 22.362, 23.268 } },
 	"rbxasset://sounds/bass.wav",
 	1
 )
 clips.knockout =
-	c("combat", "Combat", 0.9, 4, false, { { 23.716, 24.622 } }, "rbxasset://sounds/bass.wav", 1)
+	c("combat", "Combat", 0.9, 4, false, { { 23.468, 24.374 } }, "rbxasset://sounds/bass.wav", 1)
 clips.ground_slam = c(
 	"combat",
 	"Environment",
 	0.85,
 	3,
 	false,
-	{ { 24.822, 25.822 }, { 26.022, 27.022 }, { 27.222, 28.222 } },
+	{ { 24.574, 25.574 }, { 25.774, 26.774 }, { 26.974, 27.974 } },
 	"rbxasset://sounds/bass.wav",
 	0.55
 )
@@ -171,7 +171,7 @@ clips.debris = c(
 	0.5,
 	3,
 	false,
-	{ { 28.422, 28.911 }, { 29.111, 29.59 }, { 29.79, 30.286 } },
+	{ { 28.174, 28.663 }, { 28.863, 29.342 }, { 29.542, 30.038 } },
 	nil,
 	1
 )
@@ -447,6 +447,11 @@ clips.monster_build = c(
 	"rbxasset://sounds/clickfast.wav",
 	1.3
 )
+clips.keys_sfx =
+	c("abilities", "Abilities", 1, 3, false, { { 52.031, 54.422 }, { 54.622, 56.922 } }, nil, 1)
+clips.keys_command = c("abilities", "Abilities", 1, 2, false, { { 57.122, 59.507 } }, nil, 1)
+clips.keys_boom = c("abilities", "Abilities", 1, 2, false, { { 59.707, 60.314 } }, nil, 1)
+clips.keys_full = c("abilities", "Abilities", 1, 2, false, { { 60.514, 63.505 } }, nil, 1)
 
 -- character registry key -> clip
 local map: { [string]: { [string]: string } } = {
@@ -508,7 +513,10 @@ local map: { [string]: { [string]: string } } = {
 		Debris = "debris",
 	},
 	joe = {
-		KeyRattle = "keys",
+		KeyRattle = "keys_sfx",
+		KeyCommand = "keys_command",
+		KeyBoom = "keys_boom",
+		KeyFull = "keys_full",
 		KeyDrop = "key_hit",
 		KeyLaunch = "m1_swing_heavy",
 		KeyImpact = "key_hit",

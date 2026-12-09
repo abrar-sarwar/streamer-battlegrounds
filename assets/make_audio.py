@@ -305,6 +305,115 @@ def buttons(f):
     return mix((tone(0.16, f, shape="saw") * env(0.16, 0.003, 0.05), 0.35, 0), (tick(f * 2), 0.5, 0))
 
 
+# ───────────── owner-supplied recordings (assets/audio/supplied): punches, uppercut, downslam, keys ─────────────
+# The owner supplied these and confirmed they hold the rights. They are trimmed, levelled and layered here, never
+# re-synthesized. New layers and pitch variants use their own random stream so no other clip in the sheets changes.
+rng_new = np.random.default_rng(7)
+SUPPLIED = os.path.join(ROOT, "assets", "audio", "supplied")
+SUPPLIED_LICENCE = "owner-supplied recording, rights confirmed by the owner"
+SUPPLIED_METHOD = "owner recording trimmed and levelled by assets/make_audio.py"
+
+
+def own(fn):
+    """run a synthesized layer on the private random stream"""
+    global rng
+    saved, rng = rng, rng_new
+    try:
+        return fn()
+    finally:
+        rng = saved
+
+
+def supplied(name):
+    with wave.open(os.path.join(SUPPLIED, name + ".wav")) as w:
+        return np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(float) / 32768
+
+
+def smooth_env(x, ms=2.0):
+    k = max(1, n(ms / 1000))
+    return np.sqrt(np.convolve(x * x, np.ones(k) / k, "same"))
+
+
+def trim_hit(x, pre=0.004, floor_db=-48):
+    """start just before the hit, end where it has faded to the floor"""
+    e = smooth_env(x)
+    peak = e.max()
+    start = max(0, int(np.argmax(e > 0.06 * peak)) - n(pre))
+    live = np.where(e > peak * 10 ** (floor_db / 20))[0]
+    end = int(live[-1]) + n(0.01)
+    y = x[start:end].copy()
+    y[-n(0.012) :] *= np.linspace(1, 0, n(0.012))
+    return y
+
+
+def pitched(x, ratio):
+    """resample to change pitch and length together (a cheap, natural variation)"""
+    idx = np.arange(0, len(x) - 1, ratio)
+    return np.interp(idx, np.arange(len(x)), x)
+
+
+def gated(x, floor_db=-50, ms=15):
+    """close the gate on the hiss between hits so a big boost raises the sound, not the noise"""
+    e = smooth_env(x, ms)
+    peak = e.max()
+    g = np.clip((20 * np.log10(e / peak + 1e-9) - floor_db) / 8, 0, 1)
+    return x * g
+
+
+def punch_take(name):
+    return trim_hit(supplied(name))
+
+
+def hit_variants(name, ratios=(1.0, 0.97, 1.03, 0.985)):
+    base = punch_take(name)
+    return [pitched(base, r) for r in ratios]
+
+
+def uppercut_hit(variant):
+    """a rising whoosh, then punch 4's weight under punch 1's snap"""
+    whoosh = own(lambda: swing(0.2, 500, 3600))
+    heavy = pitched(punch_take("punch_4"), variant)
+    snap = pitched(punch_take("punch_1"), variant)
+    return mix((whoosh, 0.7, 0), (heavy, 1.0, 0.17), (snap, 0.7, 0.17))
+
+
+def downslam_hit(variant):
+    """punch 2's deep thud with punch 3 dropped a third lower, ground rumble and falling rubble under it"""
+    thud = pitched(punch_take("punch_2"), variant)
+    body = pitched(punch_take("punch_3"), 1.35 * variant)
+    ground = own(ground_slam)
+    rubble = own(debris)
+    return mix((thud, 1.0, 0), (body, 0.7, 0.01), (ground, 0.8, 0.02), (rubble, 0.35, 0.14))
+
+
+def keys_sfx_take(ratio):
+    x = gated(supplied("keys_sfx_src"))
+    live = np.where(smooth_env(x, 10) > 0.02 * smooth_env(x, 10).max())[0]
+    return pitched(x[: live[-1] + n(0.05)], ratio)
+
+
+KEYS_SPLIT = 2.385  # seconds into the recording where its loud final part (the explosion) begins
+
+
+def keys_command_full():
+    x = gated(supplied("keys_command_src"))
+    live = np.where(smooth_env(x, 10) > 0.02 * smooth_env(x, 10).max())[0]
+    return x[: live[-1] + n(0.05)]
+
+
+def keys_command_take():
+    """I HAVE THE KEYS!, part 1: the build-up. It is timed to end as the final key is sent down."""
+    x = keys_command_full()[: n(KEYS_SPLIT)].copy()
+    x[-n(0.012) :] *= np.linspace(1, 0, n(0.012))
+    return x
+
+
+def keys_boom_take():
+    """I HAVE THE KEYS!, part 2: the loud final part, played when the final key explodes."""
+    x = keys_command_full()[n(KEYS_SPLIT) :].copy()
+    x[: n(0.003)] *= np.linspace(0, 1, n(0.003))
+    return x
+
 # ───────────── the library: name -> (sheet, group, volume, max at once, loop, [variations]) ─────────────
 def v(count, fn):
     return [fn() for _ in range(count)]
@@ -385,6 +494,25 @@ add("alarm", "cinematic", "Cinematics", 0.4, [ding([392, 311, 392, 311], 0.4, 0.
 add("monster_build", "cinematic", "Cinematics", 0.75, [riser(2.5, 100, 1500, 0.7)], 1, use="Cuffem transformation")
 
 
+# Owner-supplied recordings replace the synthesized punches, uppercut and downslam, and add Joe's two key sounds.
+# (The old definitions above still run first so the shared random stream, and every later clip, is unchanged.)
+LIB["m1_hit_1"]["takes"] = hit_variants("punch_1")
+LIB["m1_hit_2"]["takes"] = hit_variants("punch_2")
+LIB["m1_hit_3"]["takes"] = hit_variants("punch_3")
+LIB["m1_finisher"]["takes"] = hit_variants("punch_4", (1.0, 0.97, 1.03))
+LIB["uppercut"]["takes"] = [uppercut_hit(1.0), uppercut_hit(0.97)]
+LIB["downslam"]["takes"] = [downslam_hit(1.0), downslam_hit(0.97)]
+for _name in ("m1_hit_1", "m1_hit_2", "m1_hit_3", "m1_finisher", "uppercut", "downslam"):
+    LIB[_name]["licence"], LIB[_name]["method"] = SUPPLIED_LICENCE, SUPPLIED_METHOD
+
+# Added last so nothing earlier in the sheet moves.
+add("keys_sfx", "abilities", "Abilities", 1.0, [keys_sfx_take(1.0), keys_sfx_take(1.04)], 3, use="Joe key sound (loud): cinematic and I HAVE THE KEYS!")
+add("keys_command", "abilities", "Abilities", 1.0, [keys_command_take()], 2, use="I HAVE THE KEYS!: build-up, ends as the final key is sent down")
+add("keys_boom", "abilities", "Abilities", 1.0, [keys_boom_take()], 2, use="I HAVE THE KEYS!: the explosion when the final key lands")
+add("keys_full", "abilities", "Abilities", 1.0, [keys_command_full()], 2, use="the whole second key recording (Forbidden Door)")
+for _name in ("keys_sfx", "keys_command", "keys_boom", "keys_full"):
+    LIB[_name]["licence"], LIB[_name]["method"] = SUPPLIED_LICENCE, SUPPLIED_METHOD
+
 # What each existing character registry key plays once the sheets are uploaded.
 MAP = {
     "caseoh": dict(Footstep="heavy_step", FootstepHeavy="heavy_step", Punch="heavy_punch", PunchHeavy="heavy_punch", Slam="heavy_boom",
@@ -397,7 +525,7 @@ MAP = {
                    Button1="button1", Button2="button2", Button3="button3", Button4="button4", SonicPulse="pulse", CounterHit="guard_break",
                    GlassesOff="ui_click", Rumble="tension", Fart="gas", Poof="gas", Splash="splash", Swim="bubbles", Breath="tension",
                    TransformBuild="monster_build", ShellCrack="glass", Roar="roar", Fear="tension", GroundPunch="ground_slam", Debris="debris"),
-    "joe": dict(KeyRattle="keys", KeyDrop="key_hit", KeyLaunch="m1_swing_heavy", KeyImpact="key_hit", Lock="lock", Unlock="lock",
+    "joe": dict(KeyRattle="keys_sfx", KeyCommand="keys_command", KeyBoom="keys_boom", KeyFull="keys_full", KeyDrop="key_hit", KeyLaunch="m1_swing_heavy", KeyImpact="key_hit", Lock="lock", Unlock="lock",
                 DoorRise="shadow", DoorSlam="door", DoorKnock="door", Static="tension", Drone="tension", Siren="alarm", Shadow="shadow",
                 Snap="lock", Punch="m1_hit_2", Heavy="heavy_punch", Boom="ult_pop", Press="ui_click"),
     "kai": dict(Punch="m1_hit_1", PunchHeavy="m1_finisher", Jump="jump", Stomp="ground_slam", Slam="ground_slam", SlamBig="heavy_boom",
@@ -466,8 +594,9 @@ def main():
             parts.append(np.zeros(n(0.2)))
             regions.append((round(start, 3), round(start + len(x) / SR, 3)))
             html.append('<audio controls preload="none" src="game/%s.wav"></audio>' % file)
-            rows.append([file, name, c["sheet"], c["group"], "%.2f" % (len(x) / SR), c["use"], "synthesized by assets/make_audio.py",
-                         "original work, no third-party material", "", "not uploaded"])
+            rows.append([file, name, c["sheet"], c["group"], "%.2f" % (len(x) / SR), c["use"],
+                         c.get("method", "synthesized by assets/make_audio.py"),
+                         c.get("licence", "original work, no third-party material"), "", "not uploaded"])
         bank.append((name, c, regions))
 
     os.makedirs(os.path.join(audio, "sheets"), exist_ok=True)

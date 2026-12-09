@@ -48,4 +48,20 @@ return table.freeze({
 	VoiceBanned = NONE,
 	VoiceGun = NONE,
 	VoiceCow = NONE,
+	-- I GOT A GUN! recordings (assets/audio/caseoh/*.mp3). Uploaded 2026-12-08 to the owner's account.
+	-- These are real-voice recordings: they need a rights review before launch.
+	GunVoice = { Id = "rbxassetid://128319450644117", Volume = 1.4, Pitch = 1, Placeholder = false }, -- voice_got_a_gun, 1.6 s
+	GunLoop = { Id = "rbxassetid://96402252983008", Volume = 2.4, Pitch = 1, Placeholder = false }, -- gun_fire, 12.5 s
+	GunMidVoice = {
+		Id = "rbxassetid://85939349916637",
+		Volume = 1.4,
+		Pitch = 1,
+		Placeholder = false,
+	}, -- voice_mid_barrage, 3.2 s
+	GunReload = {
+		Id = "rbxassetid://123802717660519",
+		Volume = 1.2,
+		Pitch = 1,
+		Placeholder = false,
+	}, -- reload, 1.4 s
 })

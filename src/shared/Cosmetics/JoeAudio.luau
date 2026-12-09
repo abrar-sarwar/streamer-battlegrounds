@@ -16,7 +16,10 @@ local WATER = "rbxasset://sounds/impact_water.mp3"
 local KER = "rbxasset://sounds/kerplunk.wav"
 
 return table.freeze({
-	KeyRattle = ph(CLICK, 0.45, 1.9),
+	KeyRattle = ph(CLICK, 0.9, 1.9), -- loud: the key rattle is a signature sound
+	KeyCommand = ph(CLICK, 0.8, 0.7), -- I HAVE THE KEYS!: build-up, ends as the final key is sent down
+	KeyBoom = ph(BASS, 1.0, 0.6), -- I HAVE THE KEYS!: the explosion when the final key lands
+	KeyFull = ph(CLICK, 0.8, 0.7), -- the whole second key recording (Forbidden Door)
 	KeyDrop = ph(PING, 0.8, 1.9),
 	KeyLaunch = ph("rbxasset://sounds/swordslash.wav", 0.5, 1.5),
 	KeyImpact = ph(PING, 0.6, 1.35),

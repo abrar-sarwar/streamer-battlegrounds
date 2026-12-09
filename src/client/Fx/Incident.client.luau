@@ -542,6 +542,8 @@ local function buildGun(parent: Instance): (Model, PointLight, Part)
 	return gun, light, core
 end
 
+local GUN_LOOP_SKIP = 0.95 -- gun_fire.mp3: shooting is loud from 0.94 s
+
 local function buildConfrontation(s: any)
 	if s.Stage then
 		return
@@ -973,6 +975,10 @@ local function teardown(s: any, aborted: boolean)
 		Keys.Release(s.HeldKey)
 		s.HeldKey = nil
 	end
+	if s.GunLoop then
+		s.GunLoop:Destroy()
+		s.GunLoop = nil
+	end
 	dropStage(s)
 	fadeAtmosphere(s, if aborted then 0.2 else I.AtmosphereTail)
 	if clash and clash.Id == s.Id then
@@ -1022,12 +1028,29 @@ local function enter(s: any, stage: string, duration: number?, extra: any)
 			notice(s, "I GOT A GUN!", 0.78, 0.05, ICE, 2.2)
 			local root = rootOf(s.CaseOh)
 			if root then
-				sound(CaseAudio, "VoiceGun", root, false, 1)
+				sound(CaseAudio, "GunVoice", root, false, 1) -- "I GOT A GUN!" (first part only)
 				sound(CaseAudio, "GunCharge", root, false, 1)
 			end
 		elseif stage == "Active" then
 			playClip(s, s.Joe, "joe", "ClashStruggle")
+			-- the minigun roars for the whole struggle
+			local root = rootOf(s.CaseOh)
+			if root and not s.GunLoop then
+				local loop = sound(CaseAudio, "GunLoop", root, true, 1)
+				if loop then
+					-- the recording opens with a quiet spin-up; start (and wrap) where the shooting is loud
+					loop.TimePosition = GUN_LOOP_SKIP
+					loop.DidLoop:Connect(function()
+						loop.TimePosition = GUN_LOOP_SKIP
+					end)
+				end
+				s.GunLoop = loop
+			end
 		elseif stage == "Victory" then
+			if s.GunLoop then
+				s.GunLoop:Destroy()
+				s.GunLoop = nil
+			end
 			s.Winner = extra
 			s.VictoryAt = os.clock()
 			local joeWon = extra == "joe"
