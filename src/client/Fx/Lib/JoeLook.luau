@@ -1,6 +1,7 @@
 --!strict
--- Joe's awakened look: blonde hair, tank top, dark trousers, a long black cape with a red lining and a halo of keys
--- that reacts to the fight. Cosmetic and client side; Destroy puts the avatar back.
+-- Joe's look: blonde hair, tank top, dark trousers and a long black cape with a red lining. Awakened (the default)
+-- adds the halo of keys that reacts to the fight and the blood on his raised hand; pass false for his everyday
+-- look without those two. Cosmetic and client side; Destroy puts the avatar back.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -24,7 +25,8 @@ local JoeLook = {}
 
 export type Look = { Destroy: () -> () }
 
-function JoeLook.Apply(model: Model): Look
+function JoeLook.Apply(model: Model, awakened: boolean?): Look
+	local full = awakened ~= false
 	local undo: { () -> () } = {}
 	local folder = Instance.new("Folder")
 	folder.Name = "JoeLook"
@@ -157,7 +159,7 @@ function JoeLook.Apply(model: Model): Look
 	local blood: { { Part: Part, Offset: CFrame, Drip: number } } = {}
 	local hand = model:FindFirstChild("RightHand")
 	local forearm = model:FindFirstChild("RightLowerArm")
-	if hand and hand:IsA("BasePart") then
+	if full and hand and hand:IsA("BasePart") then
 		local s = hand.Size
 		local rng = Random.new(11)
 		local function stain(on: BasePart, size: Vector3, offset: CFrame, drip: number)
@@ -264,7 +266,8 @@ function JoeLook.Apply(model: Model): Look
 	local collar = part(V3(2.5, 0.35, 0.9), GOLD, Enum.Material.Metal)
 
 	local keys: { Model } = {}
-	for i = 1, KEYS do
+	local count = if full then KEYS else 0
+	for i = 1, count do
 		keys[i] = JoeKeys.Get(1.15, folder)
 	end
 
@@ -340,7 +343,7 @@ function JoeLook.Apply(model: Model): Look
 			* CFrame.new(0, if own then 7.5 else 2.2, if own then -1 else 2.4)
 		local radius = (if own then 2.8 else 5) + flare * 1.8 + hurt * 0.8
 		for i, key in keys do
-			local a = spin + i / KEYS * math.pi * 2
+			local a = spin + i / count * math.pi * 2
 			local jitter = V3(math.noise(now * 20, i), math.noise(now * 20, i + 7), 0) * hurt
 			local pos = centre:PointToWorldSpace(
 				V3(math.cos(a) * radius, math.sin(a) * radius, math.sin(now * 2 + i) * 0.2) + jitter

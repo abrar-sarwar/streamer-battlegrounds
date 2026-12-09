@@ -150,23 +150,45 @@ local function startReserve(model: Model, window: number)
 end
 
 -- ───────────── awakened look (anyone playing Joe) ─────────────
+local runs: { [Model]: any } = {}
 local looks: { [Model]: any } = {}
+
+-- Joe wears his costume all the time; the halo of keys and the blood join it once he is awakened. The cinematic
+-- takes it off (the stand-in wears its own) and puts it back at the end.
+local function dropLook(model: Model)
+	local current = looks[model]
+	if current then
+		current.Destroy()
+		looks[model] = nil
+	end
+end
+
+local function setLook(model: Model, awakened: boolean)
+	local current = looks[model]
+	if current and current.Awakened == awakened then
+		return
+	end
+	dropLook(model)
+	local handle: any = Look.Apply(model, awakened)
+	handle.Awakened = awakened
+	looks[model] = handle
+end
 
 local function watch(model: Instance)
 	if not model:IsA("Model") then
 		return
 	end
 	local function check()
-		local on = model:GetAttribute("Awakened") == true
-			and model:GetAttribute("StreamerId") == "joe"
-		if on and not looks[model] then
-			looks[model] = Look.Apply(model)
-		elseif not on and looks[model] then
-			looks[model].Destroy()
-			looks[model] = nil
+		if model:GetAttribute("StreamerId") ~= "joe" or runs[model] then
+			if not runs[model] then
+				dropLook(model)
+			end
+			return
 		end
+		setLook(model, model:GetAttribute("Awakened") == true)
 	end
 	model:GetAttributeChangedSignal("Awakened"):Connect(check)
+	model:GetAttributeChangedSignal("StreamerId"):Connect(check)
 	model.AncestryChanged:Connect(function()
 		if not model:IsDescendantOf(Workspace) and looks[model] then
 			looks[model].Destroy()
@@ -196,7 +218,6 @@ if player.Character then
 end
 
 -- ───────────── awakening run ─────────────
-local runs: { [Model]: any } = {}
 
 local function releaseCamera(run: any)
 	if not run.CamOwned then
@@ -274,9 +295,8 @@ local function cleanupRun(run: any)
 	showReal(run)
 	local model: Model = run.Model
 	task.delay(1.5, function()
-		if looks[model] and model:GetAttribute("Awakened") ~= true and not runs[model] then
-			looks[model].Destroy()
-			looks[model] = nil
+		if model:GetAttribute("StreamerId") == "joe" and not runs[model] then
+			setLook(model, model:GetAttribute("Awakened") == true)
 		end
 	end)
 	for _, c in run.Conns do
@@ -796,9 +816,7 @@ local function step(run: any, dt: number)
 		showReal(run)
 		run.Folder:ClearAllChildren()
 		run.Pyramid, run.Circle = nil, nil
-		if not looks[run.Model] then
-			looks[run.Model] = Look.Apply(run.Model)
-		end
+		setLook(run.Model, true)
 		playClip(run, "SovereignLand")
 		Sets.Shockwave(run.Folder, ground.Position, 40)
 		Sets.Bolt(run.Folder, ground.Position + V3(0, 90, 0), ground.Position, 1.6, 0.25)
@@ -917,6 +935,7 @@ local function startRun(model: Model, durationArg: unknown)
 		Dead = false,
 	}
 	runs[model] = run
+	dropLook(model)
 	table.insert(
 		run.Conns,
 		hum.Died:Connect(function()
