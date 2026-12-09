@@ -795,6 +795,13 @@ local commands: { [string]: (player: Player, arg: string?) -> () } = {
 		skip = true
 		reply(p, "jumping to the boss")
 	end,
+	killboss = function(p)
+		if not Boss.Exists() then
+			return reply(p, "no boss")
+		end
+		Boss.Kill()
+		reply(p, "boss killed")
+	end,
 	bosshealth = function(p, arg)
 		local n = tonumber(arg or "")
 		if not n or not Boss.Exists() then
@@ -837,6 +844,10 @@ function JupiterEventService.Start()
 	started = true
 
 	CombatService.CanDamage = function(attacker, target)
+		-- Studio testing only: workspace attribute JupiterGod makes participants unhittable during the event
+		if RunService:IsStudio() and Workspace:GetAttribute("JupiterGod") and target.Player then
+			return false
+		end
 		if not Config.Players.DisablePvP then
 			return true
 		end

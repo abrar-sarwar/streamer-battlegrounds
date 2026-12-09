@@ -1385,6 +1385,19 @@ function MateoBossService.SetHealthFraction(frac: number)
 	end
 end
 
+-- Developer: a real lethal hit through the combat core, so the fight ends exactly as it does for players.
+function MateoBossService.Kill()
+	if ent and ent.Alive then
+		ent.InvulnUntil = 0
+		ent.Protected = false
+		CombatService.ApplyHit(
+			nil,
+			ent,
+			{ Base = ent.MaxHealth * 2, Kind = "DevKill", Uncounterable = true }
+		)
+	end
+end
+
 function MateoBossService.Damage(): { [Player]: number }
 	return damageBy
 end
