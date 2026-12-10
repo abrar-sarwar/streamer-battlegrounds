@@ -65,14 +65,14 @@ local function telegraph(
 			CFrame = CFrame.new(origin + Vector3.new(0, 0.2, 0))
 				* CFrame.Angles(0, 0, math.rad(90)),
 			Color = RED,
-			Transparency = 0.75,
+			Transparency = 0.88,
 		})
 		local fill = part({
 			Shape = Enum.PartType.Cylinder,
 			Size = Vector3.new(0.35, 0.5, 0.5),
 			CFrame = p.CFrame,
 			Color = RED,
-			Transparency = 0.45,
+			Transparency = 0.7,
 		})
 		TweenService:Create(
 			fill,
@@ -93,13 +93,13 @@ local function telegraph(
 			Size = Vector3.new(width, 0.3, size),
 			CFrame = cf,
 			Color = RED,
-			Transparency = 0.75,
+			Transparency = 0.88,
 		})
 		local fill = part({
 			Size = Vector3.new(width, 0.35, 0.5),
 			CFrame = CFrame.lookAt(origin + Vector3.new(0, 0.25, 0) + d * 0.25, origin + d * size),
 			Color = RED,
-			Transparency = 0.45,
+			Transparency = 0.7,
 		})
 		TweenService:Create(
 			fill,
