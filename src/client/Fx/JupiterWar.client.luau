@@ -122,7 +122,8 @@ gui.DisplayOrder = 30
 gui.Parent = player:WaitForChild("PlayerGui")
 
 local panel = Instance.new("Frame")
-panel.Position = UDim2.new(0, 14, 0.3, 0)
+panel.AnchorPoint = Vector2.new(1, 0)
+panel.Position = UDim2.new(1, -14, 0, 66)
 panel.Size = UDim2.fromOffset(300, 62)
 panel.BackgroundColor3 = Color3.fromRGB(14, 12, 16)
 panel.BackgroundTransparency = 0.25
