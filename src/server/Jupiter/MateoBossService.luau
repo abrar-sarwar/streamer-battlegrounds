@@ -156,7 +156,7 @@ end
 
 local function buildModel(): Model?
 	local desc = Instance.new("HumanoidDescription")
-	local suit = Color3.fromRGB(188, 184, 176)
+	local suit = Color3.fromRGB(226, 224, 218)
 	desc.HeadColor, desc.TorsoColor, desc.LeftArmColor, desc.RightArmColor, desc.LeftLegColor, desc.RightLegColor =
 		suit, suit, suit, suit, suit, suit
 	local ok, m = pcall(function()
@@ -172,9 +172,9 @@ local function buildModel(): Model?
 	local head = m:FindFirstChild("Head") :: BasePart
 	for _, d in m:GetChildren() do
 		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
-			d.Material = Enum.Material.Metal
+			d.Material = Enum.Material.Fabric
 			if d.Name:find("Hand") or d.Name:find("Foot") then
-				d.Color = Props.BLACK
+				d.Color = Color3.fromRGB(120, 122, 130)
 			end
 		end
 	end
@@ -255,24 +255,13 @@ local function buildModel(): Model?
 		Enum.Material.SmoothPlastic
 	)
 	for _, side in { -1, 1 } do
-		-- a dark socket with a glowing golden keyhole (round head over a narrow slot) set into it
-		block(
-			m,
-			head,
-			"EyeSocket",
-			Vector3.new(0.78, 0.78, 0.3),
-			CFrame.new(side * 0.5, 0.2, -1.0),
-			Props.BLACK,
-			Enum.Material.SmoothPlastic,
-			false,
-			Enum.PartType.Ball
-		)
+		-- a glowing golden keyhole (round head over a narrow slot) that burns through each eye
 		local round = block(
 			m,
 			head,
 			"Eye",
-			Vector3.new(0.34, 0.34, 0.12),
-			CFrame.new(side * 0.5, 0.3, -1.12),
+			Vector3.new(0.18, 0.18, 0.1),
+			CFrame.new(side * 0.31, 0.78, -0.96),
 			Props.GOLD,
 			Enum.Material.Neon,
 			true,
@@ -282,15 +271,15 @@ local function buildModel(): Model?
 			m,
 			head,
 			"EyeSlot",
-			Vector3.new(0.14, 0.4, 0.12),
-			CFrame.new(side * 0.5, 0.0, -1.12),
+			Vector3.new(0.07, 0.2, 0.1),
+			CFrame.new(side * 0.31, 0.64, -0.96),
 			Props.GOLD,
 			Enum.Material.Neon,
 			true
 		)
 		for _, eye in { round, slot } do
 			eye:SetAttribute("BossEye", true)
-			eye.Transparency = 0.9 -- lit by the intro
+			eye.Transparency = 1 -- lit by the intro: his eyes turn into keyholes
 		end
 		local l = Instance.new("PointLight")
 		l.Color = Props.GOLD
@@ -794,6 +783,9 @@ end
 
 local function mouthOpen(open: boolean)
 	local m = model
+	if m then
+		m:SetAttribute("MouthOpen", open)
+	end
 	local part = m and m:FindFirstChild("Mouth", true)
 	if part and part:IsA("BasePart") then
 		TweenService:Create(part, TweenInfo.new(if open then 0.25 else 0.35), {
@@ -1378,6 +1370,7 @@ function MateoBossService.Spawn(participants: number): boolean
 	m:PivotTo(CFrame.new(back + Vector3.new(0, 16, 0)) * CFrame.Angles(0, math.pi, 0)) -- faces the arena (+Z)
 	m.Parent = Workspace
 	m:ScaleTo(B.Scale)
+	CollectionService:AddTag(m, "MateoModel") -- clients dress him in the Blender head and suit
 	local hum = m:FindFirstChildOfClass("Humanoid") :: Humanoid
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.RequiresNeck = false
