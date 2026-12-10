@@ -962,7 +962,7 @@ local function hatch(
 end
 
 -- Jambs, header and lamp around a hatch at `cf` (either facing).
-local function frame(f: Instance, cf: CFrame, accent: Color3)
+local function frame(f: Instance, cf: CFrame)
 	for _, sx in { -1, 1 } do
 		box(
 			f,
@@ -1024,7 +1024,7 @@ local function buildCabins(f: Instance)
 		)
 		light(lamp, lamp.Color, 22, 0.9)
 		furnish(f, c.Name, cf, c.Accent)
-		frame(f, cf, c.Accent)
+		frame(f, cf)
 		local face = cf * CFrame.Angles(0, math.pi, 0) -- +Z back into the capsule
 		doorLamp(f, face, c.Accent)
 		local door, slab = hatch(f, face, c.Title, c.Sub, c.Accent)
@@ -1042,7 +1042,7 @@ end
 -- Joe's hatch: chained, clawed, and something on the other side hits it.
 local function buildJoeDoor(f: Instance)
 	local face = CF(0, 0, BACK) * CFrame.Angles(0, math.pi, 0) -- +Z into the capsule
-	frame(f, face, RED)
+	frame(f, face)
 	doorLamp(f, face, RED)
 	local door, slab = hatch(f, face, "JOE", "KEEP THIS SHUT", RED)
 	local function b(
