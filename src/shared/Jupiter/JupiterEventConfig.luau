@@ -21,7 +21,7 @@ local JupiterEventConfig = {
 
 	-- Placeholder durations until the Phase 2 cinematics exist. The brief targets 20-30 s for the real one.
 	-- Boarding = the beam (ship hovering over Earth), Departure = the flight to Jupiter inside the ship.
-	Travel = { BoardingSeconds = 5, DepartureSeconds = 26, FadeSeconds = 0.8 },
+	Travel = { BoardingSeconds = 5, DepartureSeconds = 50, FadeSeconds = 0.8 },
 	Ship = {
 		InteriorOrigin = { X = 0, Y = 6000, Z = 0 }, -- the interior is one shared room, far from Earth and Jupiter
 		HoverHeight = 380, -- studs above the boarding centroid
@@ -32,7 +32,7 @@ local JupiterEventConfig = {
 	-- Safety nets. Nothing may strand a player or leave a timer running.
 	Safety = {
 		MaxEventSeconds = 1800, -- hard cap: after this the event is forced back to Earth
-		MaxClientLockSeconds = 45, -- clients drop any overlay/camera lock after this long without a server update
+		MaxClientLockSeconds = 70, -- clients drop any overlay/camera lock after this long without a server update
 		BoundsCheckSeconds = 1, -- how often participants are checked for falling out of the Jupiter map
 		BoundsFloorBelowOrigin = 250, -- studs below the landing platform that counts as "fell out"
 		ReturnLift = 4, -- studs above the saved Earth position participants return to

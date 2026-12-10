@@ -445,7 +445,7 @@ RunService.RenderStepped:Connect(function()
 		end
 	elseif state == "Departure" and stateEnds then
 		buildDome()
-		local t = DEPART - math.max(0, stateEnds - now)
+		local t = (DEPART - math.max(0, stateEnds - now)) * 26 / DEPART -- the sequence is authored on a 26 s clock
 		local d = dome :: Model
 		d:PivotTo(CFrame.new(cam.CFrame.Position))
 		local pos = cam.CFrame.Position
