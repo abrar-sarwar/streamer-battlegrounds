@@ -75,7 +75,7 @@ local flash = new("Frame", {
 }, gui) :: Frame
 local caption = new("TextLabel", {
 	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.fromScale(0.5, 0.9),
+	Position = UDim2.fromScale(0.5, 0.68),
 	Size = UDim2.fromOffset(900, 40),
 	BackgroundTransparency = 1,
 	Text = "",
@@ -197,7 +197,8 @@ local dome: Model? = nil
 local earth: { Part: Part, Gui: BillboardGui }? = nil
 local jupiter: { Part: Part, Gui: BillboardGui }? = nil
 local stars: { { Part: Part, Dir: Vector3 } } = {}
-local R = 1300
+local R = 480 -- near enough to stay inside the render distance at low graphics levels
+local K = R / 1300 -- the planets were sized for a 1300-stud sky
 
 local function disk(name: string, build: (Frame) -> ()): { Part: Part, Gui: BillboardGui }
 	local part = new("Part", {
@@ -454,16 +455,16 @@ RunService.RenderStepped:Connect(function()
 			local e = earth :: { Part: Part, Gui: BillboardGui }
 			local dir = Vector3.new(0.12, -0.5, -0.86).Unit
 			local size = lerp(2400, 140, ease(seg(t, 0, 13)))
-			e.Part.Position = pos + dir * 1100
-			e.Gui.Size = UDim2.fromScale(size, size)
+			e.Part.Position = pos + dir * (1100 * K)
+			e.Gui.Size = UDim2.fromScale(size * K, size * K)
 			e.Gui.Enabled = t < 14
 		end
 		if jupiter then
 			local j = jupiter :: { Part: Part, Gui: BillboardGui }
 			local dir = Vector3.new(0.1, 0.12, -1).Unit
 			local size = lerp(30, 2600, ease(seg(t, 11, 22)))
-			j.Part.Position = pos + dir * 1150
-			j.Gui.Size = UDim2.fromScale(size, size)
+			j.Part.Position = pos + dir * (1150 * K)
+			j.Gui.Size = UDim2.fromScale(size * K, size * K)
 			j.Gui.Enabled = t > 10.5
 		end
 		-- stars stream past faster during acceleration
@@ -472,7 +473,7 @@ RunService.RenderStepped:Connect(function()
 			local dir = s.Dir
 			-- streak: stretch toward the direction of travel (-Z looking out of the windows)
 			local streak = 1 + speed * 14
-			s.Part.Size = Vector3.new(2.5, 2.5, 2.5 * streak)
+			s.Part.Size = Vector3.new(2.5, 2.5, 2.5 * streak) * K
 			s.Part.CFrame =
 				CFrame.lookAt(pos + dir * (R * 0.9), pos + dir * (R * 0.9) + Vector3.zAxis)
 		end

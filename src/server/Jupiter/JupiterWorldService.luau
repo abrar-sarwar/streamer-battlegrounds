@@ -318,12 +318,16 @@ local function sandbags(f: Instance, cf: CFrame, width: number)
 	for row = 0, 2 do
 		for i = 0, n - 1 - (row % 2) do
 			local x = -width / 2 + (i + 0.5 + (row % 2) * 0.5) * width / n
+			local tone = if (i + row) % 2 == 0
+				then Color3.fromRGB(176, 148, 104)
+				else Color3.fromRGB(150, 126, 88)
+			local tilt = CFrame.Angles(0, (i % 3 - 1) * 0.1, (i % 2 - 0.5) * 0.07)
 			solid(
 				f,
 				"Sandbag",
-				V(3.5, 1.3, 2.4),
-				cf * CF(x, 0.65 + row * 1.2, 0),
-				Color3.fromRGB(128, 110, 80),
+				V(width / n - 0.45, 1.15, 2.4),
+				cf * CF(x, 0.62 + row * 1.2, 0) * tilt,
+				tone,
 				Enum.Material.Fabric
 			)
 		end
@@ -333,6 +337,7 @@ end
 
 -- A friendly trooper crouched behind cover. Clients fire his tracers (tag JupiterGunner).
 local function trooper(f: Instance, cf: CFrame)
+	local SUIT = Color3.fromRGB(205, 202, 190)
 	local function d(
 		name: string,
 		size: Vector3,
@@ -343,10 +348,10 @@ local function trooper(f: Instance, cf: CFrame)
 		return deco(f, name, size, cf * off, color, mat or Enum.Material.Fabric)
 	end
 	for _, x in { -0.55, 0.55 } do
-		d("Leg", V(0.85, 2, 1), CF(x, 1, 0.2), ARMY)
+		d("Leg", V(0.85, 2, 1), CF(x, 1, 0.2), SUIT)
 		d("Boot", V(0.95, 0.5, 1.3), CF(x, 0.25, 0), Color3.fromRGB(40, 36, 32))
 	end
-	d("Torso", V(2.2, 2, 1.3), CF(0, 3, 0), ARMY)
+	d("Torso", V(2.2, 2, 1.3), CF(0, 3, 0), SUIT)
 	d("Pack", V(1.6, 1.6, 0.9), CF(0, 3.1, 1), Color3.fromRGB(70, 66, 54))
 	d(
 		"Head",
@@ -367,7 +372,7 @@ local function trooper(f: Instance, cf: CFrame)
 			"Arm",
 			V(0.7, 0.7, 2),
 			CF(x, 3.3, -0.8) * CFrame.Angles(0, math.rad(if x < 0 then -22 else 12), 0),
-			ARMY
+			SUIT
 		)
 	end
 	d(

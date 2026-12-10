@@ -159,8 +159,8 @@ local function start(root: BasePart)
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 40
 	local text = Instance.new("TextLabel")
-	text.AnchorPoint = Vector2.new(0.5, 1)
-	text.Position = UDim2.new(0.5, 0, 1, -110)
+	text.AnchorPoint = Vector2.new(0.5, 0)
+	text.Position = UDim2.new(0.5, 0, 0, 90)
 	text.Size = UDim2.fromOffset(520, 26)
 	text.BackgroundTransparency = 1
 	text.Font = Enum.Font.Code

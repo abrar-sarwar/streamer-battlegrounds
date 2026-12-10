@@ -398,7 +398,7 @@ local function dressHull(f: Instance)
 					V(0.5, 7, 7.2),
 					V(side * (HALF_W - 0.3), 5, z),
 					if first then CREAM else WHITE,
-					Enum.Material.Fabric,
+					Enum.Material.SmoothPlastic,
 					DECO
 				)
 				box(
@@ -407,7 +407,7 @@ local function dressHull(f: Instance)
 					V(0.5, 5, 7.2),
 					V(side * (HALF_W - 0.3), 12, z),
 					if first then WHITE else CREAM,
-					Enum.Material.Fabric,
+					Enum.Material.SmoothPlastic,
 					DECO
 				)
 			end
