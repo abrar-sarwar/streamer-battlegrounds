@@ -570,7 +570,7 @@ local function buildCockpit(f: Instance)
 			V(x, (y0 + y1) / 2, FRONT),
 			Color3.fromRGB(150, 190, 215),
 			Enum.Material.Glass,
-			{ Transparency = 0.88 }
+			{ Transparency = 1 } -- invisible pane: the Glass material tinted the view and hid the planets
 		)
 		for _, y in { y0, y1 } do
 			box(

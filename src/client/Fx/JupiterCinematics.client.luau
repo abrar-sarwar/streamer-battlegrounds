@@ -197,7 +197,7 @@ local dome: Model? = nil
 local earth: { Part: Part, Gui: BillboardGui }? = nil
 local jupiter: { Part: Part, Gui: BillboardGui }? = nil
 local stars: { { Part: Part, Dir: Vector3 } } = {}
-local R = 480 -- near enough to stay inside the render distance at low graphics levels
+local R = 200 -- farther backdrops were not drawn in Studio testing, so the sky stayed visible
 local K = R / 1300 -- the planets were sized for a 1300-stud sky
 
 local function disk(name: string, build: (Frame) -> ()): { Part: Part, Gui: BillboardGui }
