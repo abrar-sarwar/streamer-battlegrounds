@@ -13,6 +13,7 @@ local CombatService = require("../Combat/CombatService")
 local Remotes = require("./JupiterRemotes")
 local World = require("./JupiterWorldService")
 local Infected = require("./KeyInfectedService")
+local Objectives = require("./ObjectiveService")
 
 export type Context = {
 	Running: () -> boolean, -- false once the run was cancelled or a stop requested
@@ -20,6 +21,7 @@ export type Context = {
 	Count: () -> number, -- participants in the event (alive or spectating)
 	Revive: () -> (), -- bring spectators back
 	Restart: () -> number?, -- dev: jump to this wave (consumed when read)
+	Warp: (zone: number) -> (), -- bring anyone still behind up to the stage entrance
 	Abort: () -> boolean, -- dev: stop the waves and go to the boss
 }
 
@@ -40,7 +42,14 @@ end
 local ringParams = RaycastParams.new()
 ringParams.FilterType = Enum.RaycastFilterType.Exclude
 
-local function pickSpawn(alive: { CombatService.Entity }): Vector3
+local function pickSpawn(alive: { CombatService.Entity }, stage: number): Vector3
+	local zone = World.Zones[stage]
+	local function inStage(p: Vector3): boolean
+		local rel = p - World.Origin
+		return math.abs(rel.X) < zone.HalfWidth - 6
+			and rel.Z < zone.ZStart - 6
+			and rel.Z > zone.ZEnd + 6
+	end
 	if #alive > 0 then
 		local anchor = alive[math.random(1, #alive)].Root.Position
 		local filter = {}
@@ -50,17 +59,21 @@ local function pickSpawn(alive: { CombatService.Entity }): Vector3
 		ringParams.FilterDescendantsInstances = filter
 		for _ = 1, 8 do
 			local a = math.random() * math.pi * 2
-			local r = 38 + math.random() * 24
+			local r = 32 + math.random() * 26
 			local from = anchor + Vector3.new(math.cos(a) * r, 40, math.sin(a) * r)
 			local hit = Workspace:Raycast(from, Vector3.new(0, -120, 0), ringParams)
-			if hit and hit.Normal.Y > 0.7 and math.abs(hit.Position.Y - anchor.Y) < 30 then
+			if
+				hit
+				and hit.Normal.Y > 0.7
+				and math.abs(hit.Position.Y - anchor.Y) < 8
+				and inStage(hit.Position)
+			then
 				return hit.Position + Vector3.new(0, 3, 0)
 			end
 		end
 	end
-	local points = World.EnemySpawns
-	local base = points[math.random(1, #points)]
-	return base + Vector3.new(math.random(-12, 12), 0, math.random(-12, 12))
+	-- fallback: the far end of the current stage
+	return World.Origin + Vector3.new(math.random(-30, 30), 3, zone.ZEnd + math.random(14, 40))
 end
 
 local function sleep(ctx: Context, seconds: number): boolean
@@ -119,31 +132,71 @@ local function runWave(ctx: Context, wave: EnemyDefs.Wave): string
 	attr("Corruption", wave.Corruption)
 	announce("WAVE " .. wave.Id, wave.Name)
 	Remotes.Event:FireAllClients("Transmission", wave.Message)
-	if not sleep(ctx, S.IntermissionSeconds) then
-		return "Stopped"
+	-- push forward: open the way, mark it, and wait for the squad to get there
+	local stage = Objectives.StageOf(wave.Id)
+	for g = 1, stage do
+		World.OpenGate(g)
+	end
+	World.SetCheckpoint(stage)
+	local entrance = World.Origin + Vector3.new(0, 0, World.Zones[stage].ZStart - 20)
+	Objectives.Show(
+		"ADVANCE",
+		"Move into " .. World.Zones[stage].Name,
+		entrance + Vector3.new(0, 10, 0)
+	)
+	local waited = os.clock()
+	while os.clock() - waited < 45 do
+		if not ctx.Running() then
+			return "Stopped"
+		end
+		if ctx.Abort() then
+			return "Aborted"
+		end
+		local arrived = false
+		for _, e in ctx.Alive() do
+			if e.Root.Position.Z < entrance.Z + 14 then
+				arrived = true
+			end
+		end
+		if arrived and os.clock() - waited >= S.IntermissionSeconds then
+			break
+		end
+		task.wait(0.2)
+	end
+	ctx.Warp(stage)
+	local objective = Objectives.Begin(wave.Id)
+	local function finish(result: string): string
+		objective.Cleanup()
+		Objectives.Show(nil, nil, nil)
+		return result
 	end
 	local list = EnemyDefs.SpawnList(wave, ctx.Count(), Config.Scaling)
 	local healthMult = EventRules.EnemyHealthMultiplier(Config.Scaling, ctx.Count())
 	local index = 1
 	local started = os.clock()
 	local nextMeteor = os.clock() + 9
+	local nextReinforce = 0
+	local last = os.clock()
 	attr("Remaining", #list)
 	while true do
 		if not ctx.Running() then
-			return "Stopped"
+			return finish("Stopped")
 		end
 		local alive = ctx.Alive()
 		if #alive == 0 then
-			return "Defeat"
+			return finish("Defeat")
 		end
 		if ctx.Abort() then
-			return "Aborted"
+			return finish("Aborted")
 		end
 		local jump = ctx.Restart()
 		if jump then
 			pendingRestart = jump
-			return "Restart"
+			return finish("Restart")
 		end
+		local now = os.clock()
+		local complete = objective.Update(alive, now - last)
+		last = now
 		if os.clock() >= nextMeteor then
 			nextMeteor = os.clock() + 11 + math.random() * 7
 			meteor(alive)
@@ -156,7 +209,7 @@ local function runWave(ctx: Context, wave: EnemyDefs.Wave): string
 				and index <= #list
 				and Infected.Count() < Config.Scaling.MaxActiveEnemies
 			do
-				local en = Infected.Spawn(list[index], pickSpawn(alive), healthMult, false)
+				local en = Infected.Spawn(list[index], pickSpawn(alive, stage), healthMult, false)
 				if en then
 					spawned += 1
 				end
@@ -165,10 +218,22 @@ local function runWave(ctx: Context, wave: EnemyDefs.Wave): string
 		end
 		local remaining = (#list - index + 1) + Infected.Count()
 		attr("Remaining", remaining)
-		if remaining <= 0 then
+		if complete and remaining <= 0 then
 			break
 		end
-		if index > #list and os.clock() - started > S.MaxWaveSeconds then
+		-- the war does not stop while the job is unfinished
+		if not complete and index > #list and Infected.Count() < 6 and now >= nextReinforce then
+			nextReinforce = now + 8
+			for k = 1, 3 do
+				Infected.Spawn(
+					if k == 1 then "runner" else "walker",
+					pickSpawn(alive, stage),
+					healthMult,
+					false
+				)
+			end
+		end
+		if complete and index > #list and os.clock() - started > S.MaxWaveSeconds then
 			warn("[Jupiter] wave timeout: dissolving unreachable stragglers")
 			Infected.DissolveAll()
 			break
@@ -176,7 +241,7 @@ local function runWave(ctx: Context, wave: EnemyDefs.Wave): string
 		task.wait(S.SpawnInterval)
 	end
 	attr("Remaining", 0)
-	return "Cleared"
+	return finish("Cleared")
 end
 
 -- The last infected stop moving and stand frozen, facing the Cathedral; the world goes quiet.
@@ -188,7 +253,7 @@ local function silence()
 	local n = Config.Survival.FrozenWatchers
 	for i = 1, n do
 		local a = (i / n) * math.pi
-		local pos = World.Origin + Vector3.new(math.cos(a) * 70 - 0, 4, -120 - math.sin(a) * 60)
+		local pos = World.Origin + Vector3.new(math.cos(a) * 44, 4, -640 - math.sin(a) * 50)
 		Infected.SpawnFrozen(if i % 4 == 0 then "brute" else "walker", pos, cathedral)
 	end
 end

@@ -322,7 +322,7 @@ function SpaceshipService.BuildLanded(parent: Instance, groundPos: Vector3)
 	if landed then
 		landed:Destroy()
 	end
-	landed = buildStack(parent, CF(groundPos + V(0, 1, 58)), "JupiterShipLanded")
+	landed = buildStack(parent, CF(groundPos + V(0, 1, 98)), "JupiterShipLanded")
 end
 
 -- ───────────── interior ─────────────

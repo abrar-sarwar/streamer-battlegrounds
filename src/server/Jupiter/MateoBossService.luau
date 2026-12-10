@@ -23,6 +23,7 @@ local Remotes = require("./JupiterRemotes")
 local World = require("./JupiterWorldService")
 local Props = require("./Props")
 local Infected = require("./KeyInfectedService")
+local Objectives = require("./ObjectiveService")
 
 type Entity = CombatService.Entity
 
@@ -921,7 +922,7 @@ attacks.ThousandKeyExecution = function(ctx, _, phase)
 		table.insert(points, flat(t.Root.Position) + Vector3.new(0, floorY(), 0))
 	end
 	while #points < n do
-		table.insert(points, arenaPoint(190) + Vector3.new(0, 0, 0))
+		table.insert(points, arenaPoint(132))
 	end
 	-- the keys gather above the battlefield, then strike the marked points one after another
 	bossFx("KeyRain", points, 0.12, "execution")
@@ -1092,7 +1093,7 @@ attacks.OrbitalKeyRain = function(ctx)
 				0,
 				math.random(-14, 14)
 			)
-			else flat(arenaPoint(195))
+			else flat(arenaPoint(135))
 		table.insert(points, Vector3.new(p.X, floorY(), p.Z))
 	end
 	for _, p in points do
@@ -1366,7 +1367,7 @@ function MateoBossService.Spawn(participants: number): boolean
 		return false
 	end
 	model = m
-	local back = World.ArenaCenter + Vector3.new(0, 0, -250)
+	local back = World.ArenaCenter + Vector3.new(0, 0, -112)
 	m:PivotTo(CFrame.new(back + Vector3.new(0, 16, 0)) * CFrame.Angles(0, math.pi, 0)) -- faces the arena (+Z)
 	m.Parent = Workspace
 	m:ScaleTo(B.Scale)
@@ -1425,7 +1426,7 @@ function MateoBossService.Entrance(ctx: Context): boolean
 		return false
 	end
 	bossFx("Intro", Workspace:GetServerTimeNow(), B.IntroSeconds)
-	local target = World.ArenaCenter + Vector3.new(0, 0, -70)
+	local target = World.ArenaCenter + Vector3.new(0, 0, -40)
 	if not wait(ctx, 7) then
 		return false
 	end
@@ -1483,6 +1484,7 @@ function MateoBossService.Run(ctx: Context): string
 		return "Stopped"
 	end
 	e.InvulnUntil = 0
+	Objectives.BeginWard(e, ctx.Alive)
 	local phase = 1
 	local lastUsed: { [string]: number } = {}
 	local previous: string? = nil
@@ -1598,6 +1600,7 @@ end
 
 function MateoBossService.Cleanup()
 	poseToken += 1
+	Objectives.EndWard()
 	if ent and model then
 		CombatService.Unregister(model)
 	end

@@ -179,7 +179,7 @@ local function reviveAll()
 			R:FireClient(p, "Spectate", false)
 			release(p)
 			if rootOf(p) then
-				moveTo(p, World.LandingCFrame(info.Index))
+				moveTo(p, World.CheckpointCFrame(info.Index))
 			end
 		end
 		local ent = CombatService.ForPlayer(p)
@@ -506,6 +506,15 @@ local function run(id: number)
 			waveRestart = nil
 			return w
 		end,
+		Warp = function(zone)
+			local limit = World.Origin.Z + World.Zones[zone].ZStart + 6
+			for p, info in participants do
+				local root = rootOf(p)
+				if root and not spectators[p] and root.Position.Z > limit then
+					moveTo(p, World.CheckpointCFrame(info.Index))
+				end
+			end
+		end,
 	}
 	local first = waveRestart
 	waveRestart = nil
@@ -539,8 +548,12 @@ local function run(id: number)
 		Revive = reviveAll,
 	}
 	local sctx: Story.Context = { Running = ctx.Running, Participants = participantList }
+	for g = 1, 4 do
+		World.OpenGate(g)
+	end
+	World.SetCheckpoint(4)
 	reviveAll()
-	-- the fight is at the Cathedral, 900+ studs from the landing: bring everyone to the arena rim first
+	-- the fight is inside the Cathedral chamber: bring everyone in through the breached doors
 	local slot = 0
 	for p, info in participants do
 		slot += 1
@@ -601,7 +614,7 @@ local function launch()
 				for p, info in participants do
 					local root = rootOf(p)
 					if root and root.Position.Y < World.FloorY() then
-						moveTo(p, World.LandingCFrame(info.Index))
+						moveTo(p, World.CheckpointCFrame(info.Index))
 					end
 				end
 			end
@@ -926,7 +939,7 @@ function JupiterEventService.Start()
 					task.wait(0.2)
 					sendToDeck(player)
 				else
-					moveTo(player, World.LandingCFrame(info.Index))
+					moveTo(player, World.CheckpointCFrame(info.Index))
 					R:FireClient(player, "World", true)
 				end
 			end
