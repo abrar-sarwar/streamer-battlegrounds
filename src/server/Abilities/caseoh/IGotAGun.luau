@@ -137,7 +137,12 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 			for _, e in victims do
 				local v = e.Root.Position + Vector3.new(0, 0.5, 0) - origin
 				local t = v:Dot(dir)
-				if t > 0 and t <= wall and (v - dir * t).Magnitude <= P.BulletRadius then
+				-- point blank: anyone within CloseRange studs in front of him is inside the (thick) stream whatever the
+				-- exact bullet angle, so a crowd in his face can never slip through the cone
+				local flatOff = Vector3.new(v.X, 0, v.Z)
+				local close = flatOff.Magnitude <= cfg.CloseRange
+					and (flatOff.Magnitude < 2.5 or base:Dot(flatOff.Unit) > 0.1)
+				if close or (t > 0 and t <= wall and (v - dir * t).Magnitude <= P.BulletRadius) then
 					local rec = dealt[e]
 					if not rec then
 						rec = { N = 0, Last = -1e9 }
@@ -187,7 +192,9 @@ return function(ent: CombatService.Entity, ability: any, _ctx: any)
 				+ Vector3.new(0, -0.9, 0)
 			local seed = math.random(1, 2 ^ 30)
 			fx("Ability", ent.Model, id, "Burst", origin, base, seed, big)
-			resolveBurst(origin, base, seed)
+			-- hits are resolved from just in front of his BODY, not the muzzle: a victim standing closer than the muzzle
+			-- (point blank) is still in the stream
+			resolveBurst(ent.Root.Position + base * 0.5 + Vector3.new(0, -0.5, 0), base, seed)
 		end
 		return true
 	end

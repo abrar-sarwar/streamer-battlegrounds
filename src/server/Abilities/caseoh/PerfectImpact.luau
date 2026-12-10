@@ -92,19 +92,29 @@ local runner = function(ent: CombatService.Entity, ability: any, ctx: any)
 		task.wait(0.15)
 		local hitAny = false
 		if alive() then
-			local size = Vector3.new(6.5, 6, 7)
-			for _, v in CombatService.QueryBox(ent, cfg.Reach, size, nil, cfg.Reach + 5) do
+			-- the punch is a wide arc: EVERYONE in front of him is hit, and each victim is thrown away from him
+			local arc = if perfect then cfg.PerfectArc else cfg.NormalArc
+			local size = Vector3.new(arc[1], arc[2], arc[3])
+			local forward = cfg.Reach + (if perfect then 2.5 else 0)
+			for _, v in CombatService.QueryBox(ent, forward, size, nil, cfg.ArcRange) do
+				local off = Vector3.new(
+					v.Root.Position.X - ent.Root.Position.X,
+					0,
+					v.Root.Position.Z - ent.Root.Position.Z
+				)
+				local away = if off.Magnitude > 0.1 then off.Unit else look
+				local dir = (look + away).Unit
 				local r = CombatService.ApplyHit(ent, v, {
 					Base = if perfect then cfg.PerfectDamage else cfg.NormalDamage,
 					Bonus = bonus,
-					Direction = look,
+					Direction = dir,
 					Kind = id .. (if perfect then "_perfect" else "_normal"),
 					Strength = if perfect then 2.2 else 1.2,
 					GuardBreak = perfect,
 					Ragdoll = if perfect then cfg.PerfectRagdoll else cfg.NormalRagdoll,
-					Velocity = look * (if perfect
-						then cfg.PerfectKnockback
-						else cfg.NormalKnockback) + Vector3.new(0, if perfect then 26 else 8, 0),
+					Velocity = dir
+							* (if perfect then cfg.PerfectKnockback else cfg.NormalKnockback)
+						+ Vector3.new(0, if perfect then 26 else 8, 0),
 					PushTime = if perfect then 0.5 else 0.3,
 				})
 				hitAny = hitAny or (r.Hit and not r.Blocked)

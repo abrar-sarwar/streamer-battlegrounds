@@ -11,6 +11,7 @@ local Lab = require("./CombatLab")
 local KaiService = require("../Combat/KaiService")
 local AccessService = require("../Combat/AccessService")
 local ClashDev = require("./ClashDev")
+local JupiterEventService = require("../Jupiter/JupiterEventService")
 local Roster = require(game:GetService("ReplicatedStorage").Shared.Combat.Roster)
 
 local DevTools = {}
@@ -159,6 +160,12 @@ local handlers: { [string]: (player: Player, ent: CombatService.Entity, arg: unk
 	ClashDisconnect = ClashDev.Disconnect,
 	ClashFailCinematic = ClashDev.FailCinematic,
 	ClashReset = ClashDev.Reset,
+	-- "/jupiter <command>" lines from the panel's JUPITER 2011 EVENT section
+	Jupiter = function(player, _ent, arg)
+		if type(arg) == "string" then
+			JupiterEventService.RunDev(player, "/jupiter " .. arg)
+		end
+	end,
 	ToggleDiag = function()
 		state.Diag = not state.Diag
 	end,

@@ -24,6 +24,7 @@ require("./Abilities/Register")
 require("./Combat/ParanoiaService")
 require("./Combat/ClashService")
 require("./Combat/SettingsService")
+require("./Jupiter/JupiterEventService").Start() -- JUPITER 2011 world event (dev-started until AutoSchedule is enabled)
 
 local function onCharacter(player: Player, character: Model)
 	local hum = character:WaitForChild("Humanoid", 10) :: Humanoid?

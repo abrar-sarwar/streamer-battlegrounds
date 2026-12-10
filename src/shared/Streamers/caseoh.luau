@@ -21,11 +21,11 @@ local function stage(frac: number)
 	return HW[#HW]
 end
 
-local function getBonus(frac: number, _awakened: boolean): number
+local function getBonus(frac: number, awakened: boolean): number
 	if frac <= 0 then
 		return 0 -- dead: passive disabled
 	end
-	return stage(frac).Bonus
+	return stage(frac).Bonus + (if awakened then Config.CaseOh.AwakenedBonus else 0) -- Jupiter 2011: hits harder
 end
 
 local function getResistance(frac: number, _awakened: boolean): number
@@ -71,12 +71,12 @@ local streamer: Types.Streamer = {
 			Cooldown = 20,
 		},
 		{ Id = "lego_brick", Name = "1x1 LEGO BRICK", Damage = 25, Hits = { 25 }, Cooldown = 22 },
-		-- Damage is the perfect-hit budget; the normal hit (Config.CaseOh.Perfect.NormalDamage) is 12.
+		-- Damage is the perfect-hit budget; the normal hit (Config.CaseOh.Perfect.NormalDamage) is 14.
 		{
 			Id = "perfect_impact",
 			Name = "PERFECT IMPACT",
-			Damage = 24,
-			Hits = { 24 },
+			Damage = 42,
+			Hits = { 42 },
 			Cooldown = 18,
 		},
 	},

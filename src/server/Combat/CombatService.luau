@@ -62,6 +62,9 @@ export type Entity = {
 	Dev: { NoCooldowns: boolean, PassiveEnabled: boolean },
 	Brain: any?, -- dummy AI state (Dummies.luau)
 	Published: { [string]: any },
+	BaseSpeed: number?, -- walk speed override for server-driven enemies (nil = the player walk speed)
+	HitReach: number?, -- giant targets: horizontal body radius subtracted from the distance in QueryBox (bosses)
+	Heavy: boolean?, -- poise: hits still deal damage but never stun, ragdoll, guard-break-stun or push (bosses, brutes)
 	Protected: boolean, -- exclusive cinematic: no outside hits, pushes, state changes or hitbox contact
 }
 
@@ -72,6 +75,9 @@ CombatService.DiagHits = 0
 CombatService.CanSelect = nil :: ((player: Player, id: string) -> boolean)? -- restricted characters
 CombatService.TargetBonus = nil :: ((attacker: any, target: any) -> number)? -- per-opponent damage bonus
 CombatService.InterceptAwaken = nil :: ((ent: any) -> boolean)? -- true = the awakening press was taken over
+-- Damage gate (world events): return false to veto a hit between two entities (e.g. no player-versus-player
+-- damage during Jupiter 2011). Only consulted when there is an attacker; environmental damage is never vetoed.
+CombatService.CanDamage = nil :: ((attacker: any, target: any) -> boolean)?
 CombatService.FlatLook = function(root: BasePart): Vector3
 	local l = root.CFrame.LookVector
 	local f = Vector3.new(l.X, 0, l.Z)
@@ -255,7 +261,7 @@ end
 local function applySpeed(ent: Entity)
 	local h = ent.Humanoid
 	local s = ent.State
-	local speed = Config.Movement.WalkSpeed
+	local speed = ent.BaseSpeed or Config.Movement.WalkSpeed -- BaseSpeed: server-driven enemies (Jupiter)
 	if
 		not ent.Alive
 		or s == "Stunned"
@@ -375,6 +381,16 @@ end
 local function setState(ent: Entity, state: string, duration: number?)
 	if ent.Protected and state ~= "Dead" then
 		return -- the protecting system clears Protected before it changes state
+	end
+	-- An awakened fighter in the middle of a move cannot be stunned or knocked down out of it, whatever caused it
+	-- (a hit, a trade, another ability): the move always plays out. Grabs, cinematics and death still apply.
+	if
+		(state == "Stunned" or state == "Ragdolled")
+		and ent.Awakened
+		and ent.Alive
+		and (ent.State == "Casting" or ent.State == "Attacking")
+	then
+		return
 	end
 	local prev = ent.State
 	if prev == "Ragdolled" and state ~= "Ragdolled" then
@@ -533,6 +549,10 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 	if not target.Alive or target.State == "Dead" or target.Protected then
 		return result
 	end
+	local gate = CombatService.CanDamage
+	if gate and attacker and attacker ~= target and not gate(attacker, target) then
+		return result
+	end
 	local counter = counters[target]
 	if
 		counter
@@ -601,7 +621,11 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 		fx("Block", target.Model, target.Root.Position + dir * -1.5, strength)
 		return result
 	end
-	if r.GuardBroken then
+	-- Poise: bosses/brutes (Heavy) and any AWAKENED fighter mid-ability take damage but are never interrupted: a hit
+	-- cannot cancel an ultimate-kit move (no stun, ragdoll, push or guard-break stun while swinging/casting).
+	local armored = target.Heavy
+		or (target.Awakened and (target.State == "Casting" or target.State == "Attacking"))
+	if r.GuardBroken and not armored then
 		setState(target, "Stunned", Config.Block.BreakStun)
 		fx("GuardBreak", target.Model, target.Root.Position)
 	end
@@ -633,25 +657,29 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 		return result
 	end
 
-	-- Reactions (a guard break already stunned the target).
-	if spec.Ragdoll and spec.Ragdoll > 0 then
-		local granted = ComboGuard.Request(target.Chain, t, spec.Ragdoll)
+	-- Reactions (a guard break already stunned the target). Heavy targets take damage only.
+	local sRagdoll, sHitstun, sVelocity = spec.Ragdoll, spec.Hitstun, spec.Velocity
+	if armored then
+		sRagdoll, sHitstun, sVelocity = nil, nil, nil
+	end
+	if sRagdoll and sRagdoll > 0 then
+		local granted = ComboGuard.Request(target.Chain, t, sRagdoll)
 		if granted > 0 then
 			setState(target, "Ragdolled", granted)
 		end
 	elseif
-		spec.Hitstun
-		and spec.Hitstun > 0
+		sHitstun
+		and sHitstun > 0
 		and not r.GuardBroken
 		and target.State ~= "Ragdolled" -- a light hit never stands a knocked-down fighter back up
 	then
-		local granted = ComboGuard.Request(target.Chain, t, spec.Hitstun)
+		local granted = ComboGuard.Request(target.Chain, t, sHitstun)
 		if granted > 0 then
 			setState(target, "Stunned", granted)
 		end
 	end
 	local slam = target.State == "Ragdolled"
-		and (spec.Slam == true or (spec.Velocity ~= nil and spec.Velocity.Y < 0))
+		and (spec.Slam == true or (sVelocity ~= nil and sVelocity.Y < 0))
 	if slam then
 		pinVictim(target)
 		if spec.Crater then
@@ -663,8 +691,8 @@ function CombatService.ApplyHit(attacker: Entity?, target: Entity, spec: HitSpec
 				strength
 			)
 		end
-	elseif spec.Velocity then
-		CombatService.Push(target, spec.Velocity, spec.PushTime or 0.25, spec.Brake)
+	elseif sVelocity then
+		CombatService.Push(target, sVelocity, spec.PushTime or 0.25, spec.Brake)
 	end
 	CombatService.Hit:Fire(attacker, target, spec, result)
 	return result
@@ -726,7 +754,11 @@ function CombatService.QueryBox(
 			and not e.Protected
 			and not (exclude and exclude[e])
 		then
-			if (e.Root.Position - ent.Root.Position).Magnitude <= range and lineClear(ent, e) then
+			local off = e.Root.Position - ent.Root.Position
+			local reach = if e.HitReach
+				then math.max(0, Vector3.new(off.X, 0, off.Z).Magnitude - e.HitReach)
+				else off.Magnitude
+			if reach <= range and lineClear(ent, e) then
 				found[e] = true
 				table.insert(list, e)
 			end
@@ -1176,8 +1208,12 @@ function CombatService.Awaken(ent: Entity, force: boolean?): boolean
 				if off.Magnitude <= Config.Ultimate.BlastRadius then
 					local dir = if off.Magnitude > 1e-3 then off.Unit else Vector3.zAxis
 					local falloff = 1 - 0.5 * off.Magnitude / Config.Ultimate.BlastRadius
+					local streamerDef = ent.Streamer
+					local popDamage = if streamerDef and streamerDef.Id == "caseoh"
+						then Config.CaseOh.UltBlastDamage * falloff
+						else 0
 					CombatService.ApplyHit(ent, other, {
-						Base = 0,
+						Base = popDamage,
 						Direction = dir,
 						Kind = "ultimate_pop",
 						Uncounterable = true,

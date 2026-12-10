@@ -127,8 +127,12 @@ for _, r in rows do
 	near(hw.GetBonus(r[1], false), r[2], `heavyweight bonus @{r[1]}`)
 	near(hw.GetResistance(r[1], false), r[3], `heavyweight resistance @{r[1]}`)
 	near(hw.GetSpeedMultiplier(r[1], false), r[4], `heavyweight speed @{r[1]}`)
-	-- awakening never changes the stage (no double application)
-	near(hw.GetBonus(r[1], true), r[2], `heavyweight awakened bonus @{r[1]}`)
+	-- awakening never changes the stage; it adds the flat Jupiter-2011 bonus on top (no double application)
+	near(
+		hw.GetBonus(r[1], true),
+		r[2] + Config.CaseOh.AwakenedBonus,
+		`heavyweight awakened bonus @{r[1]}`
+	)
 end
 near(hw.GetBonus(0, false), 0, "dead: passive off")
 near(hw.GetBonus(0 / 0, false), 0, "NaN health: neutral")
@@ -177,8 +181,8 @@ for _, a in caseoh.Awakened do
 	local burst = if a.Id == "i_got_a_gun" then math.max(table.unpack(a.Hits)) else a.Damage
 	check(burst * 1.35 < 100, `{a.Name} cannot one-shot from full health`)
 end
-near(Config.CaseOh.Perfect.NormalDamage, 12, "perfect impact normal damage")
-near(Config.CaseOh.Perfect.PerfectDamage, 24, "perfect impact perfect damage")
+near(Config.CaseOh.Perfect.NormalDamage, 14, "perfect impact normal damage")
+near(Config.CaseOh.Perfect.PerfectDamage, 42, "perfect impact perfect damage")
 near(Config.CaseOh.Perfect.WindowMs, 150, "perfect window")
 
 -- Gun barrage: per-victim budget is exactly the ability damage, and the stream cannot out-run it

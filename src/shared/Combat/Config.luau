@@ -101,6 +101,10 @@ local Config = {
 	-- CaseOh ("The Heavyweight"). Every tunable for his kit lives here (provisional numbers, balance later).
 	CaseOh = {
 		-- HEAVYWEIGHT: first row whose Above < health fraction wins. Speed is the fractional movement penalty.
+		-- THE 2011 JUPITER INCIDENT (his ultimate): the arena blast at the cinematic's pop deals this much at the centre
+		-- (halves at the edge of Ultimate.BlastRadius), and every move he makes while awakened gets AwakenedBonus.
+		UltBlastDamage = 45,
+		AwakenedBonus = 0.5,
 		Heavyweight = {
 			{ Above = 0.75, Bonus = 0, Resistance = 0, Speed = 0, Tier = 0 },
 			{ Above = 0.50, Bonus = 0.10, Resistance = 0.05, Speed = 0.10, Tier = 1 },
@@ -165,15 +169,21 @@ local Config = {
 			Lift = 18,
 			Ragdoll = 1.7,
 			ChainImmunity = 5, -- the same attacker cannot be countered again for this long
+			SizeUp = 0.7, -- after the first trigger he grows while the attackers are held, then bricks them all
+			SizeScale = 1.7, -- peak size multiplier
+			BrickFall = 0.25, -- the brick drops on each held attacker this long before the hit lands
 		},
 		Perfect = {
 			WindupLength = 1.0, -- press 4 -> cue peak
 			WindowMs = 150, -- total width of the perfect window, centred on the cue
 			LatencyCompMax = 0.12, -- max one-way latency (s) credited to the player's press
 			AutoResolve = 0.14, -- normal punch fires this long after the window closes if no second press
-			NormalDamage = 12,
-			PerfectDamage = 24,
+			NormalDamage = 14,
+			PerfectDamage = 42,
 			Reach = 5.5,
+			PerfectArc = { 18, 8, 14 }, -- hit box (w, h, d) of a PERFECT punch: everyone in front of him gets thrown
+			NormalArc = { 9, 6, 8 },
+			ArcRange = 15, -- max root distance for a victim in that box
 			NormalKnockback = 52,
 			PerfectKnockback = 120,
 			PerfectRagdoll = 2.0,
@@ -198,7 +208,8 @@ local Config = {
 			BulletsPerTick = 14,
 			Spread = 10, -- degrees (half-angle, yaw): a thick stream out of the barrel, not a fan
 			PitchSpread = 5, -- degrees up and down
-			BulletRange = 170,
+			BulletRange = 260, -- studs (was 170)
+			CloseRange = 14, -- anyone this close in front of him is always hit (point blank)
 			BulletRadius = 5.5, -- hit radius around a victim's centre
 			BulletSpeed = 380, -- client tracer speed (cosmetic)
 			TargetHits = 10, -- phase 1: per-victim budget is split in this many hits
@@ -206,7 +217,7 @@ local Config = {
 			Big = {
 				BulletsPerTick = 12,
 				Spread = 14,
-				BulletRange = 190,
+				BulletRange = 280,
 				BulletRadius = 10,
 				TargetHits = 10, -- phase 2: 65 / 10 = 6.5 base per hit (phase 1 is 3.5 per hit)
 				Scale = 2.1, -- bullet size multiplier (cosmetic)

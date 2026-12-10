@@ -242,6 +242,23 @@ function JoeKeys.Get(scale: number?, parent: Instance?): Model
 	return model
 end
 
+-- True once the faced mesh has been sculpted (it never is when the place disallows the mesh APIs).
+function JoeKeys.Sculpted(): boolean
+	return sculpted
+end
+
+-- A key that is never tracked: no living face, no per-frame cost. For the many scenery keys (Jupiter's wastelands).
+-- Its parts stay Anchored; callers that need it to follow a moving body re-anchor and weld it themselves.
+function JoeKeys.GetStatic(scale: number?, parent: Instance?): Model
+	if not base then
+		base = build()
+	end
+	local model = (base :: Model):Clone()
+	model:ScaleTo(scale or 1)
+	model.Parent = parent or Workspace
+	return model
+end
+
 function JoeKeys.Release(m: Model?)
 	if not m then
 		return
