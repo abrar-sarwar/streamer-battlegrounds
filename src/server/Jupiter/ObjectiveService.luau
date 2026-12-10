@@ -383,15 +383,17 @@ local function cannon(): Objective
 				boom(World.ArenaCenter + V(0, 14, World.ArenaRadius + 6), 90)
 				World.OpenGate(4)
 			end
-			local state = if progress >= 1
-				then "  stand by"
-				elseif escort > 0 then ""
-				else "  (stay beside it to push)"
-			ObjectiveService.Show(
-				"BREACH THE CATHEDRAL",
-				`Escort the cannon  {math.floor(progress * 100)}%{state}`,
-				at + V(0, 15, 0)
-			)
+			if fired then
+				local doors = World.ArenaCenter + V(0, 20, World.ArenaRadius)
+				ObjectiveService.Show("DOORS BREACHED", "Finish off the keys", doors)
+			else
+				local state = if progress >= 1
+					then "  stand by"
+					elseif escort > 0 then ""
+					else "  (stay beside it to push)"
+				local detail = `Escort the cannon  {math.floor(progress * 100)}%{state}`
+				ObjectiveService.Show("BREACH THE CATHEDRAL", detail, at + V(0, 15, 0))
+			end
 			return fired
 		end,
 		Cleanup = function() end,

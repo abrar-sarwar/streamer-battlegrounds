@@ -101,3 +101,16 @@ Client UI never looked at (no screenshot), `Player.Chatted` dev commands (driven
 - Performance was not measured.
 
 **Not built yet:** Phase 6 (Forgotten Key, temporary playable Mateo samurai, his abilities), Phase 7 (audio manifest, accessibility pass), `spawnkey/equipmateo/awakening` commands. `AutoSchedule` stays false.
+
+## Revamp (2026-12-10)
+
+- **Boss look:** head, jaw and astronaut torso built by `assets/blender/mateo_boss.py` (run headless), written to
+  `src/client/Fx/Lib/MateoMesh{Head,Jaw,Torso}.luau` and built in game with EditableMesh. A published game needs
+  "Allow Mesh and Image APIs". The likeness follows Abrar's reference photos: needs the usual rights review.
+- **Ship:** Apollo-style exterior; first-person zero-g capsule with hatches for CaseOh, Speed, Mateo, Kreek and a
+  chained Joe hatch. The voyage is 50 s.
+- **World:** forward base, trench (2 generators), colony (3 spires, then hold the uplink), siege line (escort the
+  breaching cannon), sealed boss chamber. Gates open as the squad advances. One objective per wave
+  (`ObjectiveService`), with an on-screen marker.
+- **Boss:** invulnerable behind a Key Ward; turn 3 locks (4 once possessed) to open a 20 s damage window.
+- Not tested: 2+ players, mobile, performance, a full uninterrupted run at normal difficulty.
